@@ -81,6 +81,7 @@ describe("runTurn with the grader and Clueless agents", () => {
     // Concept 1, turn 1 always plants, whatever the score.
     expect(promptOf(persona)).toContain("Write replies for: planted_mistake.");
     expect(promptOf(persona)).toContain(`MISCONCEPTION TO PLANT if asked: "${hashing.misconceptions[0]}"`);
+    expect(promptOf(persona)).toMatch(/MOOD THIS TURN: \w+: /);
     expect(Object.keys(persona.mock.calls[0][1].structuredOutput.schema.shape.replies.shape)).toEqual([
       "plantedMistake",
     ]);

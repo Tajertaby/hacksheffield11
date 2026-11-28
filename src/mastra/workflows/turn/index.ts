@@ -259,6 +259,16 @@ function replySchema(moves: TurnMove[]) {
   return z.object({ replies: z.object(r) });
 }
 
+/** A random mood per turn, so Clueless doesn't sound the same every time. */
+export const MOODS = [
+  "curious: genuinely intrigued, asking the obvious beginner thing",
+  "sceptical: politely unconvinced, wants a reason or an example",
+  "excited: something just half-clicked and you're into it",
+  "comparing: relate their words to something from everyday life and check if that's right",
+  "muddled: you've slightly tangled up what they said and want it untangled",
+  "dramatic: mock-overwhelmed by how much you missed, but keen",
+];
+
 const persona = createStep({
   id: "persona",
   description: "Clueless agent: an in-character reply for every move the turn could end up making.",
@@ -279,6 +289,7 @@ const persona = createStep({
         ? `MISCONCEPTION TO PLANT if asked: "${c.misconception}"`
         : "",
       next ? `NEXT TOPIC: ${next.name}` : "",
+      `MOOD THIS TURN: ${MOODS[Math.floor(Math.random() * MOODS.length)]}`,
       ``,
       `CONVERSATION SO FAR ON THIS TOPIC:`,
       ...conversation(c),
@@ -292,7 +303,8 @@ const persona = createStep({
       const { value, info } = await callLlm(async (signal) => {
         const res = await cluelessAgent.generate(prompt, {
           structuredOutput: { schema: replySchema(c.possible) },
-          modelSettings: { temperature: 0.4 },
+          // Higher than the grader's 0: wording should vary, and the leak guard checks every reply.
+          modelSettings: { temperature: 0.9 },
           providerOptions,
           abortSignal: signal,
         });
