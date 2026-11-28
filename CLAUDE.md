@@ -84,6 +84,12 @@ Errors are currently `{ error: string }` with an HTTP status.
 
 **Shared** (change only with team agreement): `src/shared/**` (contract, engine, voices, gemini, fixtures).
 
+**Python ML service** (`ml-service/`, FastAPI, runs offline, SQLite): Thompson-sampling hint
+bandit (`/bandit/pick`, `/bandit/reward`), Bayesian Knowledge Tracing mastery (`/mastery`), and
+TF-IDF auto-chaptering (`/chapters`). Built and tested (`.venv/bin/python -m pytest -q` in
+`ml-service/`), but **not wired into the app yet**. Calling it needs an `ML_SERVICE_URL` and a
+fallback to the TypeScript logic, agreed with P2–P4. See `ml-service/README.md`.
+
 ## Rules (built, keep them true)
 
 - Clueless replies are spoken: **max 2 short sentences, never explains the answer**. Planted mistakes
