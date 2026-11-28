@@ -521,13 +521,40 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               {log.map((m, i) => (
                 <li key={i} className={`flex flex-col ${m.role === "student" ? "items-end" : "items-start"}`}>
                   <span className="mb-1 text-xs text-zinc-500">{m.role === "student" ? "You" : voiceName}</span>
-                  <p
-                    className={`max-w-[85%] rounded-md px-4 py-2.5 ${
-                      m.role === "student" ? "bg-ink text-white" : "border border-rule bg-white text-ink"
-                    }`}
+                  <div
+                    className={`flex w-full items-end gap-2 ${m.role === "student" ? "justify-end" : "justify-start"}`}
                   >
-                    {m.text}
-                  </p>
+                    <p
+                      className={`w-fit max-w-[85%] break-words whitespace-pre-wrap rounded-md px-4 py-2.5 ${
+                        m.role === "student"
+                          ? "rounded-tr-sm bg-indigo-600 text-white"
+                          : "rounded-tl-sm border border-rule bg-white text-ink"
+                      }`}
+                    >
+                      {m.text}
+                    </p>
+                    {m.role === "clueless" && (
+                      <button
+                        type="button"
+                        aria-label="Replay this message"
+                        title="Replay this message"
+                        onClick={() => void speak(m.text)}
+                        className="mb-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          className="h-4 w-4"
+                        >
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M11 5 6 9H3v6h3l5 4V5Z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
                   {m.tag === "caught" && (
                     <span className="mt-1 rounded bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
                       🎯 You caught Clueless&apos;s mistake!
