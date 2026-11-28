@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatMessage, StudyPack, TurnRequest, TurnResponse } from "@/shared/contract";
-import { createSession, getStudyPack, sendTurn, speak, stopSpeaking, MOCK } from "@/lib/client/api";
+import { createSession, getStudyPack, sendTurn, speak, speakLocally, stopSpeaking, MOCK } from "@/lib/client/api";
 import { cachePack, getCachedPack, getUserId } from "@/lib/client/identity";
 import { readSlides } from "@/lib/client/slides-cache";
 import { isLocalSession, localCreateSession, localTurn, rememberTurn } from "@/lib/client/local-engine";
@@ -75,6 +76,11 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   // Refs so async turn handlers see the latest pocket setting / submit function.
   const pocketRef = useRef(false);
   const submitRef = useRef<(text: string) => Promise<void>>(async () => {});
+
+  const speakText = useCallback(
+    (text: string) => (deviceOnly ? speakLocally(text, voiceKey) : speak(text, voiceKey)),
+    [deviceOnly, voiceKey],
+  );
   // Bumped whenever the student takes over: a reply that was cut off mustn't then reset the phase.
   const turnRef = useRef(0);
   // The student can answer while Clueless is still talking; answering cuts it off.
@@ -153,11 +159,11 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
 
   const say = useCallback(
     async (text: string) => {
-      if (deviceOnly || (!voiceOn && !pocketRef.current)) return; // pocket mode is always voiced
+      if (!voiceOn && !pocketRef.current) return; // pocket mode is always voiced
       setPhase("speaking");
-      await speak(text);
+      await speakText(text);
     },
-    [voiceOn, deviceOnly],
+    [voiceOn, speakText],
   );
 
   /** Hand the turn to the student; in pocket mode that also opens the mic. */
@@ -429,20 +435,44 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   aria-expanded={slidesOpen}
                   className="btn btn-secondary min-h-10 px-3 py-1.5"
                 >
-                  📖 View slides
+                  <Image src="/book.png" alt="" width={512} height={512} className="h-5 w-5 object-contain" />
+                  <span>View slides</span>
                 </button>
               )}
-              {!deviceOnly && phase !== "ready" && voiceOn && <VoiceSelect />}
+              {phase !== "ready" && <VoiceSelect />}
               <button
                 onClick={() => {
                   if (voiceOn) stopSpeaking();
                   setVoiceOn((v) => !v);
                 }}
-                disabled={deviceOnly}
-                aria-pressed={voiceOn && !deviceOnly}
+                aria-pressed={voiceOn}
                 className="btn btn-secondary min-h-10 px-3 py-1.5"
               >
-                {voiceOn && !deviceOnly ? "🔊 Voice on" : "🔇 Voice off"}
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-5 w-5 text-ink"
+                >
+                  <path
+                    fill="currentColor"
+                    stroke="none"
+                    d="M3.5 9.5c0-.55.45-1 1-1H7l4.6-3.4c.66-.48 1.6-.01 1.6.8v12.2c0 .81-.94 1.28-1.6.8L7 15.5H4.5a1 1 0 0 1-1-1v-5Z"
+                  />
+                  {voiceOn ? (
+                    <>
+                      <path d="M16 9a5 5 0 0 1 0 6" />
+                      <path d="M18.5 6.5a9 9 0 0 1 0 11" />
+                    </>
+                  ) : (
+                    <path d="m16 9 5 6m0-6-5 6" />
+                  )}
+                </svg>
+                <span>{voiceOn ? "Voice on" : "Voice off"}</span>
               </button>
             </div>
           </div>
@@ -492,7 +522,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 />{" "}
                 On-device practice (typed answers and local grading)
               </label>
-              {!deviceOnly && <VoicePicker />}
+              <VoicePicker localOnly={deviceOnly} />
               <div className="flex flex-col gap-3 sm:flex-row">
                 <button onClick={start} className="btn btn-primary px-6">
                   Start teaching
@@ -538,7 +568,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                         type="button"
                         aria-label="Replay this message"
                         title="Replay this message"
-                        onClick={() => void speak(m.text)}
+                        onClick={() => voiceOn && void speakText(m.text)}
                         className="mb-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                       >
                         <svg
