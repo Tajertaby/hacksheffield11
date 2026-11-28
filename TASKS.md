@@ -18,7 +18,7 @@ Markers: `[ ]` todo · `[~]` in progress (add your initial) · `[?]` built, not 
 
 ## Built so far: verify each one
 
-- [x] Unit tests pass. ✓ when: `npm test` is green (96 tests passed on 28 Nov)
+- [x] Unit tests pass. ✓ when: `npm test` is green (166 tests passed on 28 Nov)
 - [x] `npm run check` passes. ✓ when: prettier + eslint + tests all green
 - [?] Mock mode. ✓ when: with `NEXT_PUBLIC_MOCK_API=true`, upload → teach → report clicks through with no backend
 - [x] Upload + ingest (`POST /api/lectures`). ✓ when: a real PDF + 2-min audio returns a sensible StudyPack
@@ -33,6 +33,7 @@ Markers: `[ ]` todo · `[~]` in progress (add your initial) · `[?]` built, not 
 - [?] Report page + concept map. ✓ when: matches what happened in a real session, rewatch links jump correctly
 - [x] In-memory db. ✓ when: the app works with `DATABASE_URL` empty
 - [x] Tiger Data. ✓ when: `scripts/migrate.ts` + `scripts/seed.ts` run clean and events appear in the DB
+- [x] Optional accounts (`/sign-in`, `/api/account`). ✓ when: sign up, sign in, "Recent practice" lists the session, wrong password is refused, sign out revokes the login, and a signed-out visitor can't open that session's report
 
 ### 🎯 M1 check (whole team, H12)
 
@@ -87,3 +88,4 @@ Markers: `[ ]` todo · `[~]` in progress (add your initial) · `[?]` built, not 
 - 28 Nov · Keep the current shared contract. Planned changes to profiles, hint moves, streaming, escalation and traces await team approval.
 - 28 Nov · Reading settings and typed on-device practice are implemented. Full keyboard navigation, offline browser cache recovery and data export/deletion remain open.
 - 28 Nov · The isolated progress page rendered 14 daily scores, rising from 8% to 87%. Pitch, Devpost and social drafts are in DEMO.md. Live timing, rehearsals, the backup recording and publication are team checks.
+- 28 Nov · Account tables migrated on the shared Tiger DB. The account flow passed against Postgres, and the test accounts were deleted. A production build tested as an iPhone in headless Chrome over the tunnel: home, teach (start, typed answer, planted mistake), sign-up and progress all worked with no console errors. Mic, speech-to-text and audio playback still need a real phone.
