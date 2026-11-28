@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ownerFor } from "@/lib/auth/limits";
 import { getGuestDb } from "@/lib/db";
 import { buildProgress } from "@/lib/db/progress";
+import { isValidId } from "@/lib/db/validate";
 import { mlEnabled, traceMastery, type MlMastery } from "@/lib/ml/client";
 
 const MAX_LECTURES = 8;
@@ -69,5 +70,26 @@ export async function GET(request: Request) {
   } catch (err) {
     console.error("[progress] couldn't load progress:", err instanceof Error ? err.message : String(err));
     return NextResponse.json({ error: "Progress is unavailable right now. Try again in a minute." }, { status: 503 });
+  }
+}
+
+/**
+ * DELETE /api/progress?lectureId= → remove a lecture from your history: your sessions and teach
+ * events for it go, so it disappears from progress and "Recent practice". The lecture itself
+ * (shared content) stays. Needs the x-clueless-account header so another site can't trigger it.
+ */
+export async function DELETE(request: Request) {
+  const lectureId = new URL(request.url).searchParams.get("lectureId");
+  if (request.headers.get("x-clueless-account") !== "1" || !lectureId || !isValidId(lectureId)) {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+  const owner = await ownerFor(request);
+  if (!owner) return NextResponse.json({ error: "Nothing to remove." }, { status: 400 });
+  try {
+    const deleted = await getGuestDb().deleteUserLecture(owner.id, lectureId);
+    return NextResponse.json({ ok: true, deleted }, { headers: { "Cache-Control": "no-store" } });
+  } catch (err) {
+    console.error("[progress] couldn't remove lecture:", err instanceof Error ? err.message : String(err));
+    return NextResponse.json({ error: "Couldn't remove it just now. Try again in a minute." }, { status: 503 });
   }
 }

@@ -119,6 +119,18 @@ export class GuestDb implements AppDb {
     return deleted;
   }
 
+  async deleteUserLecture(userId: string, lectureId: string) {
+    const deleted = await this.mainDb().deleteUserLecture(userId, lectureId);
+    for (const [id, s] of this.sessions) {
+      if (s.userId !== userId || s.lectureId !== lectureId) continue;
+      deleted.events += this.events.get(id)?.length ?? 0;
+      deleted.sessions++;
+      this.sessions.delete(id);
+      this.events.delete(id);
+    }
+    return deleted;
+  }
+
   private prune() {
     const cutoff = this.now() - GUEST_TTL_MS;
     for (const [id, s] of this.sessions) {

@@ -23,11 +23,21 @@ export async function getStudyPack(lectureId: string): Promise<StudyPack | null>
  * Upload title/slides/audio for ingest. Uses XHR so we can report upload progress (0..1);
  * once the upload completes the server is still processing, which can take a while.
  */
-export function uploadLecture(form: FormData, onProgress?: (fraction: number) => void): Promise<StudyPack> {
+export function uploadLecture(
+  form: FormData,
+  onProgress?: (fraction: number) => void,
+  signal?: AbortSignal,
+): Promise<StudyPack> {
+  const cancelled = () => new DOMException("Upload cancelled", "AbortError");
+  if (signal?.aborted) return Promise.reject(cancelled());
   if (MOCK) {
     // Fake a realistic upload + processing delay; the demo never runs ingest live.
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       let p = 0;
+      signal?.addEventListener("abort", () => {
+        clearInterval(t);
+        reject(cancelled());
+      });
       const t = setInterval(() => {
         p = Math.min(1, p + 0.2);
         onProgress?.(p);
@@ -40,6 +50,10 @@ export function uploadLecture(form: FormData, onProgress?: (fraction: number) =>
   }
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
+    signal?.addEventListener("abort", () => {
+      xhr.abort();
+      reject(cancelled());
+    });
     xhr.open("POST", "/api/lectures");
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress?.(e.loaded / e.total);

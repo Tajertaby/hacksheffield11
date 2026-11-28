@@ -63,10 +63,13 @@ export default function ReadingPreferences() {
         className="btn group min-h-11 cursor-pointer list-none gap-1.5 px-2 py-2 text-zinc-600 transition-colors hover:text-ink [&::-webkit-details-marker]:hidden"
         title="Accessibility settings"
       >
-        <span aria-hidden className="flex h-5 w-5 items-center justify-center text-xl leading-none font-black text-black">
+        <span
+          aria-hidden
+          className="flex h-5 w-5 items-center justify-center text-xl leading-none font-black text-black"
+        >
           ♿︎
         </span>
-        <span className="hover:underline hover:decoration-pen hover:decoration-2 hover:underline-offset-[6px] group-focus-visible:underline group-focus-visible:decoration-pen group-focus-visible:decoration-2 group-focus-visible:underline-offset-[6px]">
+        <span className="group-focus-visible:underline group-focus-visible:decoration-pen group-focus-visible:decoration-2 group-focus-visible:underline-offset-[6px] hover:underline hover:decoration-pen hover:decoration-2 hover:underline-offset-[6px]">
           Accessibility
         </span>
       </summary>

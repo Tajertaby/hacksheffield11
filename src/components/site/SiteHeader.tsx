@@ -2,9 +2,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import AccountMenu from "./AccountMenu";
 import CompactHeaderMenu from "./CompactHeaderMenu";
-import LanguagePicker from "./LanguagePicker";
 import Logo from "./Logo";
 import NavLinks, { StaticNavLinks } from "./NavLinks";
+import UploadStatus from "./UploadStatus";
 import ReadingPreferences from "@/components/settings/ReadingPreferences";
 
 export default function SiteHeader() {
@@ -23,8 +23,13 @@ export default function SiteHeader() {
             <NavLinks />
           </Suspense>
         </nav>
-        <div className="ml-auto hidden items-center gap-1 md:flex">
-          <LanguagePicker />
+        {/* The upload pill shows at every size: uploads carry on in the background on phones too. */}
+        <div className="ml-auto flex items-center">
+          <Suspense fallback={null}>
+            <UploadStatus />
+          </Suspense>
+        </div>
+        <div className="hidden items-center gap-1 md:flex">
           <ReadingPreferences />
           <AccountMenu />
         </div>

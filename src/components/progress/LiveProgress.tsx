@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { masteryStatus } from "@/shared/contract";
 import { DEMO_LECTURE_ID } from "@/shared/fixtures/demo-pack";
 import { getUserId } from "@/lib/client/identity";
+import { removeLectureFromHistory } from "@/lib/client/history";
 
 interface LectureProgress {
   lectureId: string;
@@ -62,6 +63,20 @@ function Trend({ days }: { days: LectureProgress["days"] }) {
 export default function LiveProgress() {
   const [data, setData] = useState<ProgressData | null>(null);
   const [error, setError] = useState("");
+  const [removing, setRemoving] = useState<string | null>(null);
+
+  async function remove(l: LectureProgress) {
+    if (!window.confirm(`Remove "${l.title}" from your history and progress?`)) return;
+    setRemoving(l.lectureId);
+    try {
+      await removeLectureFromHistory(l.lectureId);
+      setData((d) => (d ? { ...d, lectures: d.lectures.filter((x) => x.lectureId !== l.lectureId) } : d));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't remove it.");
+    } finally {
+      setRemoving(null);
+    }
+  }
   // Set after mount: reading the clock during prerender is not allowed.
   const [now, setNow] = useState(0);
 
@@ -227,12 +242,22 @@ export default function LiveProgress() {
                       )}
                     </div>
                   )}
-                  <Link
-                    href={`/teach/${encodeURIComponent(l.lectureId)}`}
-                    className="mt-5 inline-flex min-h-11 items-center font-semibold text-ink underline decoration-rule decoration-2 underline-offset-4 hover:decoration-ink"
-                  >
-                    Practise {l.title} again
-                  </Link>
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+                    <Link
+                      href={`/teach/${encodeURIComponent(l.lectureId)}`}
+                      className="inline-flex min-h-11 items-center font-semibold text-ink underline decoration-rule decoration-2 underline-offset-4 hover:decoration-ink"
+                    >
+                      Practise {l.title} again
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => void remove(l)}
+                      disabled={removing === l.lectureId}
+                      className="btn btn-ghost min-h-11 px-3 text-sm hover:text-pen"
+                    >
+                      {removing === l.lectureId ? "Removing…" : "Remove from history"}
+                    </button>
+                  </div>
                 </li>
               );
             })}

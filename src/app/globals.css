@@ -241,16 +241,6 @@ html.contrast :focus-visible {
     transform: translate(-50%, -50%) rotate(-10deg) scale(1);
   }
 }
-@keyframes shake {
-  20%,
-  60% {
-    transform: translateX(-6px);
-  }
-  40%,
-  80% {
-    transform: translateX(6px);
-  }
-}
 @keyframes note-in {
   from {
     opacity: 0;
@@ -285,9 +275,6 @@ html.contrast :focus-visible {
 .stamp {
   animation: stamp-in 0.32s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
-.shake {
-  animation: shake 0.4s ease-in-out;
-}
 .note-in {
   animation: note-in 0.35s ease-out both;
 }
@@ -299,7 +286,6 @@ html.contrast :focus-visible {
   .mascot-mouth,
   .mascot-sparkle,
   .waveform-idle,
-  .shake,
   .note-in,
   .fill-bar {
     animation: none;

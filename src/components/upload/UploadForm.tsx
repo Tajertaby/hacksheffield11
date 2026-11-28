@@ -2,15 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { formatTime, type StudyPack } from "@/shared/contract";
-import { MOCK, uploadLecture } from "@/lib/client/api";
-import { saveRecording } from "@/lib/client/recording-cache";
-import { saveSlides } from "@/lib/client/slides-cache";
-import { cachePack } from "@/lib/client/identity";
+import { formatTime } from "@/shared/contract";
+import { MOCK } from "@/lib/client/api";
+import { cancelUpload, clearUpload, startUpload, useUpload } from "@/lib/client/upload-store";
 import { useOnline } from "@/lib/client/useOnline";
 import SavedLectures from "@/components/offline/SavedLectures";
-
-type Phase = "idle" | "uploading" | "processing" | "done" | "error";
 
 const AUDIO_ACCEPT = "audio/*,video/mp4,.mp3,.m4a,.wav,.webm,.ogg";
 const SLIDES_ACCEPT = ".pdf,application/pdf";
@@ -98,57 +94,40 @@ export default function UploadForm() {
   const [keepRecording, setKeepRecording] = useState(false);
   const [audio, setAudio] = useState<File | null>(null);
   const [slides, setSlides] = useState<File | null>(null);
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [progress, setProgress] = useState(0);
+  // The upload itself lives in a store outside this page, so it keeps going if the student
+  // browses elsewhere and is still here when they come back.
+  const upload = useUpload();
+  const { phase, progress, pack } = upload;
+  const [formError, setFormError] = useState<string | null>(null);
+  const error = formError ?? upload.error;
   const [step, setStep] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const [pack, setPack] = useState<StudyPack | null>(null);
   const statusRef = useRef<HTMLDivElement>(null);
   const online = useOnline();
 
   useEffect(() => {
-    if (phase !== "processing") return;
-    const t = setInterval(() => setStep((s) => Math.min(s + 1, PROCESSING_STEPS.length - 1)), 4000);
+    if (phase !== "processing" || !upload.processingSince) return;
+    const since = upload.processingSince;
+    const tick = () => setStep(Math.min(Math.floor((Date.now() - since) / 4000), PROCESSING_STEPS.length - 1));
+    tick();
+    const t = setInterval(tick, 1000);
     return () => clearInterval(t);
-  }, [phase]);
+  }, [phase, upload.processingSince]);
 
-  async function submit(e: React.FormEvent) {
+  function submit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
+    setFormError(null);
     const source = audio ?? slides;
-    if (!source) return setError("Add lecture slides or a recording.");
+    if (!source) return setFormError("Add lecture slides or a recording.");
     if ((audio?.size ?? 0) + (slides?.size ?? 0) > MAX_MB * 1024 * 1024)
-      return setError(`Upload up to ${MAX_MB} MB in total.`);
-
-    const form = new FormData();
-    form.set("title", title.trim() || source.name.replace(/\.[^.]+$/, ""));
-    if (audio) form.set("audio", audio);
-    if (slides) form.set("slides", slides);
-
-    setPhase("uploading");
-    setProgress(0);
+      return setFormError(`Upload up to ${MAX_MB} MB in total.`);
     setStep(0);
     statusRef.current?.focus();
-    try {
-      const result = await uploadLecture(form, (p) => {
-        setProgress(p);
-        if (p >= 1) setPhase("processing");
-      });
-      cachePack(result);
-      if (slides && !MOCK)
-        await saveSlides(result.lectureId, slides).catch(() => {
-          // Storage may be full. Keep the generated study pack usable even without the original PDF.
-        });
-      if (audio && keepRecording && !MOCK)
-        await saveRecording(result.lectureId, audio).catch(() => {
-          // Storage may be full. The timestamped transcript remains available for review.
-        });
-      setPack(result);
-      setPhase("done");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
-      setPhase("error");
-    }
+    void startUpload({
+      title: title.trim() || source.name.replace(/\.[^.]+$/, ""),
+      audio,
+      slides,
+      keepRecording,
+    });
   }
 
   const busy = phase === "uploading" || phase === "processing";
@@ -187,8 +166,7 @@ export default function UploadForm() {
           </Link>
           <button
             onClick={() => {
-              setPhase("idle");
-              setPack(null);
+              clearUpload();
               setAudio(null);
               setKeepRecording(false);
               setSlides(null);
@@ -254,6 +232,7 @@ export default function UploadForm() {
         />
 
         <div ref={statusRef} tabIndex={-1} role="status" aria-live="polite" className="outline-none">
+          {busy && upload.title && <p className="mb-2 text-sm font-semibold">Building &ldquo;{upload.title}&rdquo;</p>}
           {phase === "uploading" && (
             <div>
               <p className="mb-1 text-sm">Uploading… {Math.round(progress * 100)}%</p>
@@ -274,9 +253,26 @@ export default function UploadForm() {
           {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
 
-        <button type="submit" disabled={busy || (!audio && !slides) || !online} className="btn btn-primary">
-          {busy ? "Working…" : "Build my study pack"}
-        </button>
+        {busy ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm text-zinc-600">
+              You can keep using Clueless while this builds: it carries on in the background.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm("Cancel this upload? You'll need to start it again.")) cancelUpload();
+              }}
+              className="btn btn-secondary"
+            >
+              Cancel upload
+            </button>
+          </div>
+        ) : (
+          <button type="submit" disabled={(!audio && !slides) || !online} className="btn btn-primary">
+            Build my study pack
+          </button>
+        )}
         {MOCK && <p className="text-center text-xs text-amber-700">Mock mode: any upload returns the demo pack.</p>}
       </form>
 

@@ -2,7 +2,6 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import AccountMenu from "./AccountMenu";
-import LanguagePicker from "./LanguagePicker";
 import NavLinks, { StaticNavLinks } from "./NavLinks";
 import ReadingPreferences from "@/components/settings/ReadingPreferences";
 
@@ -55,7 +54,7 @@ export default function CompactHeaderMenu() {
       <div
         id="compact-header-menu"
         hidden={!open}
-        className="card absolute left-0 top-full z-50 mt-2 flex w-max min-w-40 flex-col gap-2 p-3 shadow-lg"
+        className="card absolute top-full left-0 z-50 mt-2 flex w-max min-w-40 flex-col gap-2 p-3 shadow-lg"
       >
         <nav aria-label="Main" className="flex flex-col" onClick={() => setOpen(false)}>
           <Suspense fallback={<StaticNavLinks />}>
@@ -63,7 +62,6 @@ export default function CompactHeaderMenu() {
           </Suspense>
         </nav>
         <div className="flex flex-col">
-          <LanguagePicker />
           <ReadingPreferences />
         </div>
         <div onClick={() => setOpen(false)}>
