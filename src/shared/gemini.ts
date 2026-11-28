@@ -2,10 +2,31 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 
 const google = createGoogleGenerativeAI({
-  apiKey: process.env.GEMINI_API_KEY,
+  // GEMINI_KEY accepted as an alias.
+  apiKey: process.env.GEMINI_API_KEY ?? process.env.GEMINI_KEY,
 });
 
-// Fast model by default to hit the < 2.5s turn latency target.
-export const GEMINI_MODEL_ID = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-
+// Fast model for turns, to hit the < 2.5s latency target (measured ~1-3.5s on the free tier).
+export const GEMINI_MODEL_ID = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
 export const geminiModel = google(GEMINI_MODEL_ID);
+
+// Ingest isn't latency-sensitive and only makes 2 calls per lecture, so use a stronger model.
+export const GEMINI_INGEST_MODEL_ID = process.env.GEMINI_INGEST_MODEL || "gemini-3.8-flash";
+export const geminiIngestModel = google(GEMINI_INGEST_MODEL_ID);
+
+export const hasGeminiKey = () => Boolean(process.env.GEMINI_API_KEY ?? process.env.GEMINI_KEY);
+
+/** Thinking level for latency-sensitive calls (not every model accepts "minimal"). */
+// Lite models accept "minimal"; full flash models (e.g. 3.8) reject it and need "low".
+const THINKING_LEVEL = (process.env.GEMINI_THINKING_LEVEL || (GEMINI_MODEL_ID.includes("lite") ? "minimal" : "low")) as
+  | "minimal"
+  | "low"
+  | "medium"
+  | "high";
+
+/** Provider options that switch off (or minimise) "thinking" for latency-sensitive calls. */
+export const fastGoogleOptions = {
+  google: GEMINI_MODEL_ID.startsWith("gemini-2")
+    ? { thinkingConfig: { thinkingBudget: 0 } }
+    : { thinkingConfig: { thinkingLevel: THINKING_LEVEL } },
+};

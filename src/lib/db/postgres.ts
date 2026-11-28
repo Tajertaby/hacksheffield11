@@ -1,0 +1,94 @@
+// Tiger Data (Postgres + TimescaleDB) Db. Schema: db/schema.sql.
+import { Pool } from "pg";
+import type { Db, GapReport, Session, StudyPack, TeachEvent } from "@/shared/contract";
+import { buildGapReport } from "@/shared/engine";
+
+export class PostgresDb implements Db {
+  constructor(private pool: Pool) {}
+
+  static fromUrl(url: string) {
+    return new PostgresDb(
+      new Pool({
+        connectionString: url,
+        max: 5,
+        connectionTimeoutMillis: 3000,
+        // Tiger Cloud requires TLS; local Postgres usually doesn't.
+        ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : { rejectUnauthorized: false },
+      }),
+    );
+  }
+
+  async saveStudyPack(pack: StudyPack) {
+    await this.pool.query(
+      `INSERT INTO study_packs (lecture_id, title, pack, created_at) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (lecture_id) DO UPDATE SET title = EXCLUDED.title, pack = EXCLUDED.pack`,
+      [pack.lectureId, pack.title, JSON.stringify(pack), pack.createdAt],
+    );
+  }
+
+  async getStudyPack(lectureId: string) {
+    const r = await this.pool.query<{ pack: StudyPack }>(`SELECT pack FROM study_packs WHERE lecture_id = $1`, [lectureId]);
+    return r.rows[0]?.pack ?? null;
+  }
+
+  async createSession(userId: string, lectureId: string): Promise<Session> {
+    const r = await this.pool.query<{ session_id: string; created_at: Date }>(
+      `INSERT INTO sessions (session_id, user_id, lecture_id) VALUES ($1, $2, $3) RETURNING session_id, created_at`,
+      [crypto.randomUUID(), userId, lectureId],
+    );
+    return { sessionId: r.rows[0].session_id, userId, lectureId, createdAt: r.rows[0].created_at.toISOString() };
+  }
+
+  async getSession(sessionId: string): Promise<Session | null> {
+    const r = await this.pool.query<{ session_id: string; user_id: string; lecture_id: string; created_at: Date }>(
+      `SELECT session_id, user_id, lecture_id, created_at FROM sessions WHERE session_id = $1`,
+      [sessionId],
+    );
+    const row = r.rows[0];
+    return row
+      ? { sessionId: row.session_id, userId: row.user_id, lectureId: row.lecture_id, createdAt: row.created_at.toISOString() }
+      : null;
+  }
+
+  async logTeachEvent(e: TeachEvent) {
+    await this.pool.query(
+      `INSERT INTO teach_events (time, session_id, user_id, lecture_id, concept_id, event_type, score, detail)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [e.time, e.sessionId, e.userId, e.lectureId, e.conceptId, e.eventType, e.score, e.detail ?? null],
+    );
+  }
+
+  async getSessionEvents(sessionId: string): Promise<TeachEvent[]> {
+    const r = await this.pool.query<{
+      time: Date;
+      session_id: string;
+      user_id: string;
+      lecture_id: string;
+      concept_id: string;
+      event_type: TeachEvent["eventType"];
+      score: number;
+      detail: string | null;
+    }>(
+      `SELECT time, session_id, user_id, lecture_id, concept_id, event_type, score, detail
+       FROM teach_events WHERE session_id = $1 ORDER BY time`,
+      [sessionId],
+    );
+    return r.rows.map((row) => ({
+      time: row.time.toISOString(),
+      sessionId: row.session_id,
+      userId: row.user_id,
+      lectureId: row.lecture_id,
+      conceptId: row.concept_id,
+      eventType: row.event_type,
+      score: row.score,
+      ...(row.detail ? { detail: row.detail } : {}),
+    }));
+  }
+
+  async getGapReport(sessionId: string): Promise<GapReport | null> {
+    const s = await this.getSession(sessionId);
+    if (!s) return null;
+    const pack = await this.getStudyPack(s.lectureId);
+    return pack ? buildGapReport(pack, sessionId, await this.getSessionEvents(sessionId)) : null;
+  }
+}

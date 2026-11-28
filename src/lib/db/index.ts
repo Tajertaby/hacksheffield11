@@ -1,0 +1,47 @@
+// getDb(): Postgres when DATABASE_URL is set, else in-memory. If Postgres errors at runtime,
+// each call falls back to the in-memory db so the demo never dies (writes made during an
+// outage live only in memory).
+import type { Db } from "@/shared/contract";
+import { MemoryDb } from "./memory";
+import { PostgresDb } from "./postgres";
+
+class ResilientDb implements Db {
+  constructor(
+    private primary: Db,
+    private fallback: Db,
+  ) {}
+
+  private async run<K extends keyof Db>(method: K, ...args: Parameters<Db[K]>): Promise<Awaited<ReturnType<Db[K]>>> {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return await (this.primary[method] as any)(...args);
+    } catch (err) {
+      console.error(`[db] postgres ${String(method)} failed, using in-memory fallback:`, (err as Error).message);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (this.fallback[method] as any)(...args);
+    }
+  }
+
+  saveStudyPack = (...a: Parameters<Db["saveStudyPack"]>) => this.run("saveStudyPack", ...a);
+  createSession = (...a: Parameters<Db["createSession"]>) => this.run("createSession", ...a);
+  logTeachEvent = (...a: Parameters<Db["logTeachEvent"]>) => this.run("logTeachEvent", ...a);
+  getSessionEvents = (...a: Parameters<Db["getSessionEvents"]>) => this.run("getSessionEvents", ...a);
+  // Reads also consult the fallback when Postgres has no row (e.g. the session was created during an outage,
+  // or the demo pack hasn't been seeded).
+  getStudyPack = async (id: string) => (await this.run("getStudyPack", id)) ?? this.fallback.getStudyPack(id);
+  getSession = async (id: string) => (await this.run("getSession", id)) ?? this.fallback.getSession(id);
+  getGapReport = async (id: string) => (await this.run("getGapReport", id)) ?? this.fallback.getGapReport(id);
+}
+
+// Keep one instance across hot reloads in dev.
+const g = globalThis as unknown as { __cluelessDb?: Db };
+
+export function getDb(): Db {
+  if (!g.__cluelessDb) {
+    const memory = new MemoryDb();
+    const url = process.env.DATABASE_URL;
+    g.__cluelessDb = url ? new ResilientDb(PostgresDb.fromUrl(url), memory) : memory;
+    console.log(`[db] using ${url ? "Postgres (Tiger Data) with in-memory fallback" : "in-memory db"}`);
+  }
+  return g.__cluelessDb;
+}

@@ -117,6 +117,9 @@ export interface Db {
   createSession(userId: string, lectureId: string): Promise<Session>;
   logTeachEvent(event: TeachEvent): Promise<void>;
   getGapReport(sessionId: string): Promise<GapReport | null>;
+  // Added for /api/turn: the decide step needs earlier turns' events (turn count, mistakes planted).
+  getSession(sessionId: string): Promise<Session | null>;
+  getSessionEvents(sessionId: string): Promise<TeachEvent[]>;
 }
 
 // Rules shared by agent, data and frontend.
