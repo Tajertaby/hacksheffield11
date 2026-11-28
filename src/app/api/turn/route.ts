@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { TurnRequest } from "@/shared/contract";
 import { privateSession } from "@/lib/auth/account";
-import { getDb } from "@/lib/db";
+import { getGuestDb } from "@/lib/db";
 import { invalidIds } from "@/lib/db/validate";
 import { runTurn, TurnError } from "@/mastra/agents/clueless/turn";
 
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    let db = getDb();
+    let db = getGuestDb();
     if (body.sessionId.startsWith("acct-")) {
       const owned = await privateSession(request, body.sessionId);
       if (!owned || owned.session.lectureId !== body.lectureId)

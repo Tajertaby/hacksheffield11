@@ -23,6 +23,16 @@ import CloseSlides from "@/components/teach/CloseSlides";
 /** In pocket mode, this much silence after speaking sends the explanation. */
 const SILENCE_MS = 2500;
 
+/** Clueless's first line, picked at random so sessions don't all open the same way. */
+const OPENERS: ((lecture: string, topic: string) => string)[] = [
+  (l, t) => `Okay, I overslept and missed ${l} completely. Where do we even start with ${t}?`,
+  (l, t) => `Right, I've got zero notes on ${l}. What's the deal with ${t}?`,
+  (l, t) => `Everyone keeps talking about ${l} and I just nod along. Can you explain ${t} to me?`,
+  (l, t) => `Help, I skipped ${l} and I'm already lost. What's ${t} about?`,
+  (l, t) => `Quick confession: I wasn't at the ${l} lecture. Walk me through ${t}?`,
+  (l, t) => `Teach me ${l} like I've never heard of it, because I haven't. What's ${t}?`,
+];
+
 type Phase = "loading" | "not_found" | "ready" | "thinking" | "speaking" | "your_turn" | "complete";
 
 interface LogEntry {
@@ -53,6 +63,8 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [flash, setFlash] = useState<string | null>(null);
   // Offline sessions show their report in place: /report/<new id> was never cached, so navigating would fail.
   const [inlineReport, setInlineReport] = useState(false);
+  // True while Clueless says its closing line: there's nothing left to reply to.
+  const [finalReply, setFinalReply] = useState(false);
 
   const online = useOnline();
   const router = useRouter();
@@ -63,6 +75,10 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   // Refs so async turn handlers see the latest pocket setting / submit function.
   const pocketRef = useRef(false);
   const submitRef = useRef<(text: string) => Promise<void>>(async () => {});
+  // Bumped whenever the student takes over: a reply that was cut off mustn't then reset the phase.
+  const turnRef = useRef(0);
+  // The student can answer while Clueless is still talking; answering cuts it off.
+  const canTalk = phase === "your_turn" || (phase === "speaking" && !finalReply);
 
   useWakeLock(pocket && phase !== "ready");
 
@@ -198,23 +214,28 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       setOffline(true);
     }
     const first = pack.concepts[0];
-    const intro = `Hey, I totally missed the lecture on ${pack.title}! Can you explain ${first.name.toLowerCase()} to me?`;
+    const opener = OPENERS[Math.floor(Math.random() * OPENERS.length)];
+    const intro = opener(pack.title, first.name.toLowerCase());
     setSessionId(sid);
     setConceptId(first.id);
     setHistory([{ role: "clueless", text: intro }]);
     setLog([{ role: "clueless", text: intro }]);
+    const turn = ++turnRef.current;
     await say(intro);
-    yourTurn();
+    if (turn === turnRef.current) yourTurn();
   }
 
   async function submit(raw: string) {
     const text = raw.trim();
-    if (!text || !pack || !sessionId || !conceptId || phase !== "your_turn") return;
+    if (!text || !pack || !sessionId || !conceptId || !canTalk) return;
+    if (phase === "speaking") stopSpeaking();
+    const turn = ++turnRef.current;
 
     if (pocketRef.current && isRepeatCommand(text)) {
       const last = [...log].reverse().find((m) => m.role === "clueless");
       if (last) await say(last.text);
-      return yourTurn();
+      if (turn === turnRef.current) yourTurn();
+      return;
     }
     if (pocketRef.current) earcon("send");
 
@@ -278,7 +299,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       setHistory((h) => [...h, { role: "student", text }, { role: "clueless", text: res.reply }]);
     }
 
+    if (res.move === "session_complete") setFinalReply(true);
     await say(res.reply);
+    if (turn !== turnRef.current) return; // they answered before Clueless finished
 
     if (res.move === "session_complete") {
       setDone((d) => new Set(d).add(conceptId));
@@ -294,7 +317,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     if (stt.listening) {
       const heard = await stt.stop();
       if (heard) void submit(heard);
-    } else if (phase === "your_turn") {
+    } else if (canTalk) {
       stopSpeaking();
       stt.start();
     }
@@ -316,7 +339,6 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
 
   const currentIdx = pack.concepts.findIndex((c) => c.id === conceptId);
   const voiceName = getVoice(voiceKey).name;
-  const canTalk = phase === "your_turn";
   const reportInPlace = sessionId !== null && isLocalSession(sessionId) && (!MOCK || deviceOnly);
 
   const recordedAnswer = cloudRecording && canTalk && (
@@ -367,7 +389,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     phase === "thinking"
       ? "Clueless is thinking…"
       : phase === "speaking"
-        ? "Clueless is talking…"
+        ? "Clueless is talking. Jump in whenever you like."
         : stt.listening
           ? "Listening. Tap to finish."
           : phase === "your_turn"
@@ -580,8 +602,32 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                     e.preventDefault();
                     void submit(draft);
                   }}
-                  className="flex gap-2"
+                  className="flex items-stretch gap-2"
                 >
+                  {!deviceOnly && (cloudRecording || stt.supported) && (
+                    <button
+                      type="button"
+                      onClick={() => setTyping(false)}
+                      aria-label="Use microphone"
+                      title="Use microphone"
+                      className="flex w-11 shrink-0 items-center justify-center rounded-lg border border-zinc-300 text-zinc-600 transition-colors hover:border-zinc-500 hover:text-ink dark:border-zinc-700 dark:text-zinc-300"
+                    >
+                      <svg
+                        aria-hidden
+                        viewBox="0 0 24 24"
+                        className="h-5 w-5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <rect x="9" y="2" width="6" height="12" rx="3" />
+                        <path d="M5 10v1a7 7 0 0 0 14 0v-1" />
+                        <path d="M12 18v4" />
+                      </svg>
+                    </button>
+                  )}
                   <label htmlFor="explain" className="sr-only">
                     Your explanation
                   </label>
@@ -600,20 +646,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                     placeholder="Explain it to Clueless…"
                     className="flex-1 resize-none rounded-lg border border-zinc-300 bg-transparent p-2 dark:border-zinc-700"
                   />
-                  <div className="flex flex-col gap-1">
-                    <button type="submit" disabled={!canTalk || !draft.trim()} className="btn btn-primary px-4 py-2">
-                      Send
-                    </button>
-                    {!deviceOnly && (cloudRecording || stt.supported) && (
-                      <button
-                        type="button"
-                        onClick={() => setTyping(false)}
-                        className="text-xs text-zinc-500 underline"
-                      >
-                        Use mic
-                      </button>
-                    )}
-                  </div>
+                  <button type="submit" disabled={!canTalk || !draft.trim()} className="btn btn-primary px-4 py-2">
+                    Send
+                  </button>
                 </form>
               )}
             </footer>

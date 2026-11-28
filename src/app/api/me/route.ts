@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { accountFor, accountPool, COOKIE } from "@/lib/auth/account";
 import { ownerFor } from "@/lib/auth/limits";
 import { getChatStore } from "@/lib/chat/store";
-import { getDb } from "@/lib/db";
+import { getGuestDb } from "@/lib/db";
 
 const reason = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const noStore = { "Cache-Control": "private, no-store" };
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
         ? { username: account.username, fullName: account.fullName, email: account.email, phone: account.phone }
         : null,
       learnerId: owner.id,
-      practice: await getDb().exportUserData(owner.id),
+      practice: await getGuestDb().exportUserData(owner.id),
       chats,
     };
     return new NextResponse(JSON.stringify(data, null, 2), {
@@ -53,7 +53,7 @@ export async function DELETE(request: Request) {
   const owner = await ownerFor(request);
   if (!owner) return NextResponse.json({ error: "Nothing to delete." }, { status: 400 });
   try {
-    const practice = await getDb().deleteUserData(owner.id);
+    const practice = await getGuestDb().deleteUserData(owner.id);
     const chats = await getChatStore().deleteAllThreads(owner.id);
     let account = false;
     if (owner.signedIn) {

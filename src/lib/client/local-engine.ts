@@ -7,16 +7,16 @@ interface LocalState {
   events: TeachEvent[];
 }
 
-// localStorage in the browser, a Map in tests.
+// sessionStorage in the browser (cleared when the tab closes, so offline sessions aren't saved), a Map in tests.
 const mem = new Map<string, string>();
-const hasLS = () => typeof localStorage !== "undefined";
+const hasLS = () => typeof sessionStorage !== "undefined";
 const key = (sessionId: string) => `clueless:local:${sessionId}`;
 
 function load(sessionId: string): LocalState | null {
   const cached = mem.get(key(sessionId));
   if (cached) return JSON.parse(cached) as LocalState;
   try {
-    const raw = hasLS() ? localStorage.getItem(key(sessionId)) : null;
+    const raw = hasLS() ? sessionStorage.getItem(key(sessionId)) : null;
     return raw ? (JSON.parse(raw) as LocalState) : null;
   } catch {
     return null;
@@ -27,7 +27,7 @@ function save(sessionId: string, s: LocalState) {
   const raw = JSON.stringify(s);
   try {
     if (hasLS()) {
-      localStorage.setItem(key(sessionId), raw);
+      sessionStorage.setItem(key(sessionId), raw);
       mem.delete(key(sessionId));
     } else mem.set(key(sessionId), raw);
   } catch {

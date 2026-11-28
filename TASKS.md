@@ -18,7 +18,7 @@ Markers: `[ ]` todo · `[~]` in progress (add your initial) · `[?]` built, not 
 
 ## Built so far: verify each one
 
-- [x] Unit tests pass. ✓ when: `npm test` is green (194 tests passed on 28 Nov)
+- [x] Unit tests pass. ✓ when: `npm test` is green (215 tests passed on 28 Nov)
 - [x] `npm run check` passes. ✓ when: prettier + eslint + tests all green
 - [?] Mock mode. ✓ when: with `NEXT_PUBLIC_MOCK_API=true`, upload → teach → report clicks through with no backend
 - [x] Upload + ingest (`POST /api/lectures`). ✓ when: a real PDF + 2-min audio returns a sensible StudyPack

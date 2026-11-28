@@ -2,6 +2,7 @@
 // each call falls back to the in-memory db so the demo never dies (writes made during an
 // outage live only in memory).
 import type { Db } from "@/shared/contract";
+import { GuestDb } from "./guest";
 import { MemoryDb } from "./memory";
 import { PostgresDb } from "./postgres";
 import type { ProgressReader } from "./progress";
@@ -51,7 +52,13 @@ class ResilientDb implements AppDb {
 }
 
 // Keep one instance across hot reloads in dev.
-const g = globalThis as unknown as { __cluelessDb?: AppDb };
+const g = globalThis as unknown as { __cluelessDb?: AppDb; __cluelessGuestDb?: AppDb };
+
+/** Where sessions without an account go: memory only, never saved (see guest.ts). */
+export function getGuestDb(): AppDb {
+  g.__cluelessGuestDb ??= new GuestDb(getDb);
+  return g.__cluelessGuestDb;
+}
 
 export function getDb(): AppDb {
   if (!g.__cluelessDb) {

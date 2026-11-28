@@ -37,6 +37,7 @@ TimescaleDB) via `pg`. APIs change fast: check current docs before writing Mastr
 
 Env (`.env.local`, never commit; keep `.env.example` current): `GEMINI_API_KEY GEMINI_MODEL
 GEMINI_INGEST_MODEL ELEVENLABS_API_KEY ELEVENLABS_VOICE_ID DATABASE_URL NEXT_PUBLIC_MOCK_API`
+and, for optional Auth0 sign-in, `AUTH0_DOMAIN AUTH0_CLIENT_ID AUTH0_CLIENT_SECRET AUTH0_SECRET APP_BASE_URL`
 
 Commands: `npm run dev` · `npm test` (vitest) · `npm run check` (prettier + eslint + tests, run
 before every PR) · `npm run format` · `npx tsx scripts/migrate.ts` · `npx tsx scripts/seed.ts` ·

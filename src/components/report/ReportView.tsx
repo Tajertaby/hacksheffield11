@@ -43,14 +43,14 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
         try {
           r = await getReport(sessionId);
           try {
-            if (!sessionId.startsWith("acct-")) localStorage.setItem(reportKey(sessionId), JSON.stringify(r));
+            if (!sessionId.startsWith("acct-")) sessionStorage.setItem(reportKey(sessionId), JSON.stringify(r));
           } catch {
             /* live report is still available */
           }
           void getProgress(sessionId).then((p) => !cancelled && setProgress(p));
         } catch {
           try {
-            const cached = !sessionId.startsWith("acct-") && localStorage.getItem(reportKey(sessionId));
+            const cached = !sessionId.startsWith("acct-") && sessionStorage.getItem(reportKey(sessionId));
             if (cached) {
               r = JSON.parse(cached) as GapReport;
               setSource("cache");

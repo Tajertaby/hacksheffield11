@@ -5,7 +5,7 @@ import { demoPack } from "@/shared/fixtures/demo-pack";
 
 const db = new MemoryDb();
 const chats = new MemoryChatStore();
-vi.mock("@/lib/db", () => ({ getDb: () => db }));
+vi.mock("@/lib/db", () => ({ getDb: () => db, getGuestDb: () => db }));
 vi.mock("@/lib/chat/store", async (orig) => ({ ...(await orig()), getChatStore: () => chats }));
 vi.mock("@/lib/auth/limits", () => ({ ownerFor: async () => ({ id: "anon-me", signedIn: false }) }));
 vi.mock("@/lib/auth/account", () => ({

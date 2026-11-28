@@ -4,7 +4,7 @@ import { demoPack } from "@/shared/fixtures/demo-pack";
 
 const db = new MemoryDb();
 let owner: { id: string; signedIn: boolean } | null = { id: "anon-live", signedIn: false };
-vi.mock("@/lib/db", () => ({ getDb: () => db }));
+vi.mock("@/lib/db", () => ({ getDb: () => db, getGuestDb: () => db }));
 vi.mock("@/lib/auth/limits", () => ({ ownerFor: async () => owner }));
 
 const { GET } = await import("./route");

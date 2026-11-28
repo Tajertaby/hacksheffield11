@@ -20,7 +20,7 @@ const SESSION = [
 const FAQ: { q: string; a: React.ReactNode }[] = [
   {
     q: "Do I need an account?",
-    a: "No. You can teach, see your reports and ask questions straight away. An account just keeps your practice history and chats when you switch devices.",
+    a: "No. You can teach, see your report and ask questions straight away. An account saves your practice history and chats so you can come back to them on any device.",
   },
   {
     q: "How does Clueless know whether my explanation is right?",
@@ -44,7 +44,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Who can see my practice and chats?",
-    a: "Signed in, your practice and chats are tied to your account, and only you can open them. Signed out, they're tied to this browser, and a report can be opened by anyone you share its link with.",
+    a: "Signed in, your practice and chats are saved to your account, and only you can open them. Signed out, your practice isn't saved: it's kept for a few hours so you can read your report, then it's gone. Ask AI chats are kept for this browser.",
   },
   {
     q: "Can I trust the answers in Ask AI?",
