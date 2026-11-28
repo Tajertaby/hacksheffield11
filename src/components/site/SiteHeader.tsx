@@ -11,7 +11,7 @@ import ReadingPreferences from "@/components/settings/ReadingPreferences";
 export default function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-rule bg-white">
-      <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-2 px-5 sm:px-8 2xl:max-w-6xl">
+      <div className="flex h-14 w-full items-center gap-2 px-5 sm:px-8">
         <Link href="/" aria-label="Clueless home" className="flex min-h-11 shrink-0 items-center">
           <Logo />
         </Link>

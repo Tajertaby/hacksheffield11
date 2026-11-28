@@ -2,6 +2,7 @@
 
 /** Keep tutor dialogue and evidence separate from the novice teaching assessment. */
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import TutorPocket from "./TutorPocket";
 import type { StudyPack } from "@/shared/contract";
@@ -149,6 +150,7 @@ export default function LectureTutor({
       <p role="status">{busy ? "One moment…" : error}</p>
       <div className="border-t border-rule pt-4">
         <button className="btn btn-secondary" onClick={() => switchRoles(false)}>
+          <Image src="/teacher-purple.png" alt="" width={20} height={20} className="h-5 w-5 shrink-0 object-contain" />
           I’m ready to teach
         </button>
         <p className="mt-1 text-sm text-zinc-600">Switch to teaching {character}.</p>

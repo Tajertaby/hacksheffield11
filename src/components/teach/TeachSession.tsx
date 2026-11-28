@@ -41,8 +41,8 @@ import CloseSlides from "@/components/teach/CloseSlides";
 
 /** In pocket mode, this much silence after speaking sends the explanation. */
 const SILENCE_MS = 2500;
-const TEACH_INTRO =
-  "Clueless has skipped a lecture.\nExplain the ideas out loud.\nCall them out when they’re confidently wrong.";
+const TEACH_INTRO = (voiceName: string) =>
+  `${voiceName} has skipped a lecture.\nExplain the ideas out loud.\nCall them out when they’re confidently wrong.`;
 
 /** Clueless's first line, picked at random so sessions don't all open the same way. */
 const OPENERS: ((lecture: string, topic: string) => string)[] = [
@@ -68,7 +68,6 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [turnStatus, setTurnStatus] = useState("Thinking");
   const [awaitingReview, setAwaitingReview] = useState(false);
   const [tutoring, setTutoring] = useState(false);
-  const [handoff, setHandoff] = useState("");
   const starting = useRef(false);
   const [phase, setPhase] = useState<Phase>("loading");
   const [introText, setIntroText] = useState("");
@@ -172,20 +171,21 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
 
   useEffect(() => {
     if (phase !== "ready") return;
+    const teachIntro = TEACH_INTRO(getVoice(voiceKey).name);
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setIntroText(TEACH_INTRO);
+      setIntroText(teachIntro);
       return;
     }
 
     let index = 0;
     const timer = window.setInterval(() => {
-      index = Math.min(index + 1, TEACH_INTRO.length);
-      setIntroText(TEACH_INTRO.slice(0, index));
-      if (index === TEACH_INTRO.length) window.clearInterval(timer);
+      index = Math.min(index + 1, teachIntro.length);
+      setIntroText(teachIntro.slice(0, index));
+      if (index === teachIntro.length) window.clearInterval(timer);
     }, 18);
     return () => window.clearInterval(timer);
-  }, [phase]);
+  }, [phase, voiceKey]);
 
   useEffect(() => {
     if (!slidesOpen) return;
@@ -299,15 +299,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     const first = pack.concepts[0];
     const opener = OPENERS[Math.floor(Math.random() * OPENERS.length)];
     const intro = opener(pack.title, first.name.toLowerCase());
-    if (tutorCompleted !== undefined) {
-      const character = getVoice(voiceKey).name;
-      const transition =
-        (tutorCompleted ? "You’ve got it. You’re ready to teach. " : "") +
-        `${character} missed this lecture. Can you walk them through it?`;
-      setHandoff(transition);
-      if (pocketRef.current) await speakText(transition);
-      setTutoring(false);
-    }
+    if (tutorCompleted !== undefined) setTutoring(false);
     setSessionId(sid);
     setConceptId(first.id);
     setHistory([{ role: "clueless", text: intro }]);
@@ -717,11 +709,6 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               {stamp.text}
             </p>
           )}
-          {handoff && (
-            <p role="status" className="mb-3 rounded-lg bg-violet-100 p-3">
-              {handoff}
-            </p>
-          )}
           {phase === "ready" ? (
             <div className="flex min-h-full flex-col items-center justify-evenly gap-4 py-4 text-center">
               {selectedVoice.icon ? (
@@ -740,7 +727,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 <p
                   className="text-xl text-zinc-600 dark:text-zinc-400"
                   style={{ fontFamily: "var(--font-oswald), sans-serif" }}
-                  aria-label={TEACH_INTRO}
+                  aria-label={TEACH_INTRO(voiceName)}
                 >
                   {introText.split("\n").map((line, index) => (
                     <span key={index}>
@@ -765,7 +752,14 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 On-device practice (typed answers and local grading)
               </label>
               <div className="flex flex-col gap-3 sm:flex-row">
-                <button onClick={() => void start()} className="btn btn-primary px-6">
+                <button onClick={() => void start()} className="btn btn-secondary px-6">
+                  <Image
+                    src="/teacher-purple.png"
+                    alt=""
+                    width={20}
+                    height={20}
+                    className="h-5 w-5 shrink-0 object-contain"
+                  />
                   Start teaching
                 </button>
                 <button
@@ -777,6 +771,13 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   }}
                   className="btn btn-secondary px-6"
                 >
+                  <Image
+                    src="/graduation-cap-purple.png"
+                    alt=""
+                    width={20}
+                    height={20}
+                    className="h-5 w-5 shrink-0 object-contain"
+                  />
                   Teach me first
                 </button>
                 {!deviceOnly && (stt.supported || cloudRecording) && (
@@ -785,7 +786,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                       setPocketMode(true);
                       void start();
                     }}
-                    className="rounded-lg border border-zinc-300 px-6 py-3 font-medium dark:border-zinc-700"
+                    className="btn btn-secondary px-6"
                   >
                     <span className="inline-flex items-center gap-1.5">
                       <Image src="/notebook-purple.png" alt="" width={20} height={20} className="h-5 w-5 shrink-0" />
