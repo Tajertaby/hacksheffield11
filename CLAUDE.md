@@ -87,9 +87,11 @@ Errors are currently `{ error: string }` with an HTTP status.
 
 **Python ML service** (`ml-service/`, FastAPI, runs offline, SQLite): Thompson-sampling hint
 bandit (`/bandit/pick`, `/bandit/reward`), Bayesian Knowledge Tracing mastery (`/mastery`), and
-TF-IDF auto-chaptering (`/chapters`). Built and tested (`.venv/bin/python -m pytest -q` in
-`ml-service/`), but **not wired into the app yet**. Calling it needs an `ML_SERVICE_URL` and a
-fallback to the TypeScript logic, agreed with P2–P4. See `ml-service/README.md`.
+TF-IDF auto-chaptering (`/chapters`). Tested with `.venv/bin/python -m pytest -q` in `ml-service/`.
+**Wired in when `ML_SERVICE_URL` is set** (`src/lib/ml/client.ts`, 1.5 s timeout, every call falls back
+to the TypeScript behaviour): knowledge tracing on `/progress`, chapters on the report
+(`/api/lectures/[id]/chapters`), the bandit picks Ask AI's answer style and learns from 👍/👎
+(`/api/chat/feedback`), and "delete my data" clears it. The planned analogy-hint bandit can reuse the client.
 
 ## Rules (built, keep them true)
 

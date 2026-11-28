@@ -16,6 +16,8 @@ interface LectureProgress {
   days: { day: string; mastery: number }[];
   mistakesCaught: number;
   mistakesMissed: number;
+  /** From the ML service's knowledge tracing; null when it isn't running. */
+  knowledge: { readiness: number; pKnown: Record<string, number>; reviewNext: string[] } | null;
 }
 interface ProgressData {
   signedIn: boolean;
@@ -190,6 +192,11 @@ export default function LiveProgress() {
                           <span className="text-sm text-zinc-600 tabular-nums">
                             {pct(c.mastery)} <span className="sr-only">{s.label}</span>
                           </span>
+                          {l.knowledge?.pKnown[c.conceptId] !== undefined && (
+                            <span className="col-span-2 text-xs text-zinc-500">
+                              {pct(l.knowledge.pKnown[c.conceptId])} chance you really know it
+                            </span>
+                          )}
                           <span className="col-span-2 h-2 overflow-hidden rounded-full bg-zinc-200" aria-hidden>
                             <span
                               className={`block h-full rounded-full transition-[width] duration-700 ${s.bar}`}
@@ -200,6 +207,26 @@ export default function LiveProgress() {
                       );
                     })}
                   </ul>
+                  {l.knowledge && (
+                    <div className="mt-5 rounded-md bg-zinc-50 p-4 text-sm">
+                      <p>
+                        <strong>Exam readiness: {pct(l.knowledge.readiness)}</strong>
+                        <span className="text-zinc-500">
+                          {" "}
+                          (knowledge tracing over all {plural(l.sessions, "session")}, so one lucky answer doesn&apos;t
+                          count as knowing it)
+                        </span>
+                      </p>
+                      {l.knowledge.reviewNext.length > 0 && (
+                        <p className="mt-1 text-zinc-600">
+                          Review next:{" "}
+                          {l.knowledge.reviewNext
+                            .map((id) => l.concepts.find((c) => c.conceptId === id)?.name ?? id)
+                            .join(", ")}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <Link
                     href={`/teach/${encodeURIComponent(l.lectureId)}`}
                     className="mt-5 inline-flex min-h-11 items-center font-semibold text-ink underline decoration-rule decoration-2 underline-offset-4 hover:decoration-ink"

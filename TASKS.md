@@ -18,7 +18,7 @@ Markers: `[ ]` todo · `[~]` in progress (add your initial) · `[?]` built, not 
 
 ## Built so far: verify each one
 
-- [x] Unit tests pass. ✓ when: `npm test` is green (215 tests passed on 28 Nov)
+- [x] Unit tests pass. ✓ when: `npm test` is green (240 tests passed on 28 Nov)
 - [x] `npm run check` passes. ✓ when: prettier + eslint + tests all green
 - [?] Mock mode. ✓ when: with `NEXT_PUBLIC_MOCK_API=true`, upload → teach → report clicks through with no backend
 - [x] Upload + ingest (`POST /api/lectures`). ✓ when: a real PDF + 2-min audio returns a sensible StudyPack
@@ -35,6 +35,12 @@ Markers: `[ ]` todo · `[~]` in progress (add your initial) · `[?]` built, not 
 - [x] Tiger Data. ✓ when: `scripts/migrate.ts` + `scripts/seed.ts` run clean and events appear in the DB
 - [x] Optional accounts (`/sign-in`, `/api/account`). ✓ when: sign up, sign in, "Recent practice" lists the session, wrong password is refused, sign out revokes the login, and a signed-out visitor can't open that session's report
 - [x] Account profile + site header. ✓ when: sign-up requires full name, email and phone (country code picker), sign-in works with username or email, a duplicate email is refused, and the header shows the username straight after sign-in and "Sign in" after sign-out
+- [x] Website in 12 languages. ✓ when: choosing Spanish or Arabic translates the pages (Arabic right-to-left with no sideways scroll), a second visitor gets the cached translation, and chats and lecture text stay untranslated
+- [x] Clueless speaks the lecture's language. ✓ when: the teach page detects the lecture language (unit-tested for all 12) and a Spanish explanation gets a Spanish reply
+- [x] Ask AI attachments. ✓ when: an attached image and text file are read correctly, saved with the chat, and another identity gets 404 for them
+- [!] Ask AI image creation. ✓ when: "draw a diagram of…" returns an image in the chat (blocked: the Gemini key's free tier has 0 image quota; see Known issues)
+- [x] Teach game layer (mascot, notebook, objection button, meters, report reveal). ✓ when: a planted mistake shows in Clueless's notes with "?", "Hold on, that's wrong!" plus a correction stamps "Caught it!", strikes the note through and moves the meter to 💡
+- [x] Python ML service connected (optional, `ML_SERVICE_URL`). ✓ when: /progress shows knowledge tracing (P(knows) per idea, readiness, review next), the report shows auto-chapters, Ask AI's answer style is picked by the bandit and learns from 👍/👎, delete clears its stats, and with the service down everything falls back
 
 ### 🎯 M1 check (whole team, H12)
 
@@ -95,3 +101,6 @@ Markers: `[ ]` todo · `[~]` in progress (add your initial) · `[?]` built, not 
 - 28 Nov · Privacy: /privacy exports practice, chats and profile as JSON and deletes them. Live check on the shared DB: export held 1 session, 1 event and 1 chat; after delete 0 sessions, 0 events and 0 chats remained for that learner. On-device only is the teach page's On-device practice option (local engine, no server writes).
 - 28 Nov · Keyboard-only (Tab/Enter/Space/Escape) passed in headless Chrome: skip link first, home → demo lecture, start teaching, typed answer sent, reading menu, FAQ, sign-in error announced, Ask AI box reachable, focus ring visible on every stop. Reaching the report by keyboard (all three concepts) is not yet checked, so Accessibility stays open.
 - 28 Nov · New and verified live: Ask AI (/ask) answers and saves chats (reopen, follow-up, delete); /progress updates by itself within ~5s of a turn (today's mastery now read from raw events, the aggregate lagged up to 15 min); username change refuses taken names; /contact saves reports; FAQ on home; every page fits 320px–1920px with no sideways scroll.
+- 28 Nov · Ask AI image creation is built (createImage tool, GEMINI_IMAGE_MODEL, default gemini-2.5-flash-image) but every Gemini image model returns 429 with a free-tier limit of 0 for this key. Next step: enable billing on the Gemini project; no code change needed. Until then the chat says image creation isn't available.
+- 28 Nov · PR #15 verified through the phone link (headless Chrome): all pages load, French translation works, and a full catch loop ran (planted mistake → objection → Caught it! → notebook strike-through). Mic ring, waveform and spoken replies in other languages still need a real-phone check.
+- 28 Nov · ML service live check: knowledge tracing scored one perfect first explanation at 60% P(knows) (score 100%), the demo lecture split into 4 chapters (0–300s hash/integer/function, 300–560s keys/bucket/collision, …), the bandit picked step_by_step and after three 👍 reported it as the favourite (mean 0.8), and delete left no stats. With ML_SERVICE_URL pointing at a dead port, progress, chat and delete all still worked. To run it: `cd ml-service && .venv/bin/uvicorn app.main:app --port 8000`, then set ML_SERVICE_URL=http://127.0.0.1:8000.

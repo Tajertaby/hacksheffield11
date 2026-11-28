@@ -16,6 +16,9 @@ interface Message {
   attachments?: Attachment[];
   /** Files picked on this device, shown until the saved copies load. */
   local?: { name: string; mediaType: string; url: string }[];
+  /** How this answer was written, picked by the ML bandit; rated once with 👍/👎. */
+  style?: string;
+  rated?: "up" | "down";
 }
 
 const ACCEPT =
@@ -143,6 +146,7 @@ export default function AskChat() {
       const response = await fetch("/api/chat", { method: "POST", headers: init, body });
       if (!response.ok || !response.body) throw new Error(await errorText(response));
       const id = response.headers.get("X-Thread-Id");
+      const style = response.headers.get("X-Answer-Style") ?? undefined;
       if (id) setActiveId(id);
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let received = "";
@@ -163,8 +167,17 @@ export default function AskChat() {
         : null;
       if (saved?.ok) {
         const thread = (await saved.json()) as { messages: Message[] };
-        setMessages(thread.messages.map(({ role, content, attachments }) => ({ role, content, attachments })));
+        const reloaded: Message[] = thread.messages.map(({ role, content, attachments }) => ({
+          role,
+          content,
+          attachments,
+        }));
+        const last = reloaded[reloaded.length - 1];
+        if (last?.role === "assistant") last.style = style;
+        setMessages(reloaded);
         local.forEach((f) => URL.revokeObjectURL(f.url));
+      } else if (received.trim()) {
+        setMessages((m) => m.map((msg, i) => (i === m.length - 1 ? { ...msg, style } : msg)));
       } else if (!received.trim()) {
         setMessages((m) => m.slice(0, -1));
         setError("No answer came back. Try asking again.");
@@ -179,6 +192,29 @@ export default function AskChat() {
       setBusy(false);
     }
   }
+
+  async function rate(index: number, helpful: boolean) {
+    const style = messages[index]?.style;
+    if (!style) return;
+    setMessages((m) => m.map((msg, i) => (i === index ? { ...msg, rated: helpful ? "up" : "down" } : msg)));
+    await fetch("/api/chat/feedback", {
+      method: "POST",
+      headers: { ...headers(), "content-type": "application/json" },
+      body: JSON.stringify({ style, helpful }),
+    }).catch(() => {});
+    void loadFavourite();
+  }
+
+  const [favourite, setFavourite] = useState<string | null>(null);
+  const loadFavourite = useCallback(async () => {
+    const r = await fetch("/api/chat/feedback", { headers: headers() }).catch(() => null);
+    const d = (await r?.json().catch(() => null)) as { favourite: { label: string } | null } | null;
+    setFavourite(d?.favourite?.label ?? null);
+  }, []);
+  useEffect(() => {
+    // The learned style comes from the ML service, so it's fetched after mount.
+    void loadFavourite();
+  }, [loadFavourite]);
 
   const list = (
     <nav aria-label="Saved chats" className="flex min-h-0 flex-1 flex-col">
@@ -198,6 +234,11 @@ export default function AskChat() {
           </>
         )}
       </p>
+      {favourite && (
+        <p className="mt-2 text-sm text-zinc-600">
+          Ask AI has learned you like <strong className="text-ink">{favourite}</strong>.
+        </p>
+      )}
       <ul className="mt-3 min-h-0 flex-1 overflow-y-auto border-t border-rule">
         {threads === null && <li className="py-3 text-sm text-zinc-500">Loading chats…</li>}
         {threads?.length === 0 && <li className="py-3 text-sm text-zinc-500">Your chats will appear here.</li>}
@@ -319,10 +360,39 @@ export default function AskChat() {
                       </p>
                     )
                   ) : (
-                    <div translate="no" className="max-w-[70ch] leading-relaxed whitespace-pre-wrap text-ink">
-                      {m.content ||
-                        (busy && i === messages.length - 1 ? <span className="text-zinc-500">Thinking…</span> : null)}
-                    </div>
+                    <>
+                      <div translate="no" className="max-w-[70ch] leading-relaxed whitespace-pre-wrap text-ink">
+                        {m.content ||
+                          (busy && i === messages.length - 1 ? <span className="text-zinc-500">Thinking…</span> : null)}
+                      </div>
+                      {m.style && m.content && (
+                        <div className="flex items-center gap-1 text-sm text-zinc-500">
+                          {m.rated ? (
+                            <span role="status">Thanks: Ask AI will learn from that.</span>
+                          ) : (
+                            <>
+                              <span className="me-1">Was this explained well for you?</span>
+                              <button
+                                type="button"
+                                onClick={() => void rate(i, true)}
+                                aria-label="Yes, this was explained well"
+                                className="flex h-11 w-11 items-center justify-center rounded-md hover:bg-zinc-100"
+                              >
+                                👍
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void rate(i, false)}
+                                aria-label="No, explain things differently"
+                                className="flex h-11 w-11 items-center justify-center rounded-md hover:bg-zinc-100"
+                              >
+                                👎
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </>
                   )}
                 </li>
               ))}

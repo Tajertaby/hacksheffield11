@@ -31,8 +31,16 @@ services:
         required: false
     environment:
       DATABASE_URL: postgres://clueless:local-clueless@db:5432/clueless?sslmode=disable
+      ML_SERVICE_URL: http://ml:8000
     depends_on:
       initialize:
         condition: service_completed_successfully
+      ml:
+        condition: service_started
+  ml:
+    build: ./ml-service
+    volumes:
+      - ml-data:/data
 volumes:
   study-data:
+  ml-data:

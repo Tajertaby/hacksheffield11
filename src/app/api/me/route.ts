@@ -3,6 +3,7 @@ import { accountFor, accountPool, COOKIE } from "@/lib/auth/account";
 import { ownerFor } from "@/lib/auth/limits";
 import { getChatStore } from "@/lib/chat/store";
 import { getGuestDb } from "@/lib/db";
+import { armStats, forgetUser } from "@/lib/ml/client";
 
 const reason = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const noStore = { "Cache-Control": "private, no-store" };
@@ -24,6 +25,8 @@ export async function GET(request: Request) {
       learnerId: owner.id,
       practice: await getGuestDb().exportUserData(owner.id),
       chats,
+      // What the ML service has learned about how you like answers (empty when it isn't running).
+      answerStyles: (await armStats(owner.id))?.stats ?? [],
     };
     return new NextResponse(JSON.stringify(data, null, 2), {
       headers: {
@@ -55,6 +58,7 @@ export async function DELETE(request: Request) {
   try {
     const practice = await getGuestDb().deleteUserData(owner.id);
     const chats = await getChatStore(owner.signedIn).deleteAllThreads(owner.id);
+    await forgetUser(owner.id); // the ML service's answer-style stats; a no-op when it isn't running
     let account = false;
     if (owner.signedIn) {
       const pool = accountPool();

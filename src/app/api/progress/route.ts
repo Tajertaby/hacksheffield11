@@ -2,8 +2,24 @@ import { NextResponse } from "next/server";
 import { ownerFor } from "@/lib/auth/limits";
 import { getGuestDb } from "@/lib/db";
 import { buildProgress } from "@/lib/db/progress";
+import { mlEnabled, traceMastery, type MlMastery } from "@/lib/ml/client";
 
 const MAX_LECTURES = 8;
+// The knowledge-tracing prior (ml-service/app/mastery.py P_INIT): what an untaught idea counts as.
+const UNTAUGHT_P_KNOWN = 0.2;
+
+/**
+ * The service only scores ideas it has seen events for. Readiness covers the whole lecture, so
+ * untaught ideas count at the prior, and they're reviewed after the weak ones already practised.
+ */
+function knowledgeFor(concepts: { id: string }[], traced: MlMastery) {
+  const pKnown = Object.fromEntries(traced.concepts.map((c) => [c.conceptId, c.pKnown]));
+  const readiness = concepts.length
+    ? concepts.reduce((sum, c) => sum + (pKnown[c.id] ?? UNTAUGHT_P_KNOWN), 0) / concepts.length
+    : 0;
+  const untaught = concepts.filter((c) => pKnown[c.id] === undefined).map((c) => c.id);
+  return { readiness, pKnown, reviewNext: [...traced.reviewNext, ...untaught] };
+}
 
 /**
  * GET /api/progress → the asker's own progress across every lecture they've practised:
@@ -15,6 +31,8 @@ export async function GET(request: Request) {
   try {
     const db = getGuestDb();
     const practised = (await db.listPractisedLectures(owner.id)).slice(0, MAX_LECTURES);
+    // Knowledge tracing (ML service) looks at the whole event history, per lecture.
+    const history = mlEnabled() ? (await db.exportUserData(owner.id)).events : [];
     const lectures = (
       await Promise.all(
         practised.map(async (p) => {
@@ -23,6 +41,11 @@ export async function GET(request: Request) {
           const rows = await db.getDailyMastery(owner.id, p.lectureId);
           const progress = buildProgress(pack, rows);
           const latest = progress.days.at(-1);
+          const traced = await traceMastery(
+            history
+              .filter((e) => e.lectureId === p.lectureId)
+              .map(({ time, conceptId, eventType, score }) => ({ time, conceptId, eventType, score })),
+          );
           return {
             lectureId: p.lectureId,
             title: pack.title,
@@ -33,6 +56,8 @@ export async function GET(request: Request) {
             days: progress.days.map((d) => ({ day: d.day, mastery: d.mastery })),
             mistakesCaught: rows.reduce((n, r) => n + r.mistakesCaught, 0),
             mistakesMissed: rows.reduce((n, r) => n + r.mistakesMissed, 0),
+            // Null when the ML service is off or unreachable: the page then shows only the scores above.
+            knowledge: traced ? knowledgeFor(pack.concepts, traced) : null,
           };
         }),
       )
