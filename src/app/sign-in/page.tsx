@@ -1,10 +1,12 @@
 "use client";
 
+/** Sign-in and profile settings for the current account. */
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { accountChanged, displayName, initials, readAccount, type AccountView } from "@/lib/client/account";
 import { COUNTRIES, DEFAULT_COUNTRY, flag, toE164 } from "@/lib/client/countries";
 
+/** Display the signed-in profile or the sign-in and registration forms. */
 export default function SignInPage() {
   const [view, setView] = useState<AccountView | null>(null);
   const [register, setRegister] = useState(false);
@@ -102,13 +104,18 @@ export default function SignInPage() {
                 </>
               )}
               <dt className="font-medium text-zinc-500">Username</dt>
-              <dd className="truncate">{account.username}</dd>
-              {account.email && (
-                <>
-                  <dt className="font-medium text-zinc-500">Email</dt>
-                  <dd className="truncate">{account.email}</dd>
-                </>
-              )}
+              <dd className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                <span className="[overflow-wrap:anywhere]">{account.username}</span>
+                <ChangeUsername
+                  current={account.username}
+                  onChanged={(username) => {
+                    setView((v) => (v?.account ? { ...v, account: { ...v.account, username } } : v));
+                    accountChanged();
+                  }}
+                />
+              </dd>
+              <dt className="font-medium text-zinc-500">Email</dt>
+              <dd className="min-w-0 [overflow-wrap:anywhere]">{account.email || "No email on file"}</dd>
               {account.phone && (
                 <>
                   <dt className="font-medium text-zinc-500">Phone</dt>
@@ -126,14 +133,6 @@ export default function SignInPage() {
             </button>
           </div>
         </section>
-
-        <ChangeUsername
-          current={account.username}
-          onChanged={(username) => {
-            setView((v) => (v?.account ? { ...v, account: { ...v.account, username } } : v));
-            accountChanged();
-          }}
-        />
 
         <Link href="/onboarding" className="font-semibold underline">
           Learning preferences
@@ -470,6 +469,8 @@ function ErrorText({ children }: { children: React.ReactNode }) {
 }
 
 function ChangeUsername({ current, onChanged }: { current: string; onChanged: (username: string) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   async function save(form: HTMLFormElement) {
@@ -485,6 +486,7 @@ function ChangeUsername({ current, onChanged }: { current: string; onChanged: (u
       const result = await response.json();
       if (!response.ok) throw new Error(result.error?.message);
       onChanged(result.username);
+      dialog.current?.close();
       setMessage({ ok: true, text: `Your username is now ${result.username}.` });
     } catch (err) {
       setMessage({ ok: false, text: err instanceof Error ? err.message : "Couldn’t reach the server." });
@@ -493,48 +495,73 @@ function ChangeUsername({ current, onChanged }: { current: string; onChanged: (u
     }
   }
   return (
-    <section aria-labelledby="rename-heading" className="card p-6">
-      <h2 id="rename-heading" className="text-lg font-bold">
-        Change username
-      </h2>
-      <form
-        className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save(e.currentTarget);
+    <>
+      <button
+        type="button"
+        className="min-h-9 font-semibold text-ink underline underline-offset-4"
+        aria-label="Edit username"
+        aria-haspopup="dialog"
+        onClick={() => {
+          setMessage(null);
+          if (input.current) input.current.value = current;
+          dialog.current?.showModal();
+          input.current?.select();
         }}
       >
-        <label className="field flex-1">
-          New username
-          <input
-            className="input"
-            name="username"
-            required
-            defaultValue={current}
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            minLength={3}
-            maxLength={32}
-            pattern={"[A-Za-z0-9_\\-]+"}
-            aria-describedby="rename-hint"
-          />
-        </label>
-        <button className="btn btn-primary min-h-11" disabled={busy}>
-          {busy ? "Saving…" : "Save username"}
-        </button>
-      </form>
-      <p id="rename-hint" className="mt-2 text-sm text-zinc-500">
-        3–32 letters, numbers, underscores or hyphens. You stay signed in.
-      </p>
-      {message &&
-        (message.ok ? (
-          <p role="status" className="mt-3 text-sm font-semibold text-tick">
-            {message.text}
+        Edit
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby="rename-heading"
+        onCancel={(event) => {
+          if (busy) event.preventDefault();
+        }}
+        className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl border border-rule bg-white p-6 text-ink shadow-xl backdrop:bg-black/40"
+      >
+        <h2 id="rename-heading" className="text-lg font-bold">
+          Change username
+        </h2>
+        <form
+          className="mt-4 flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save(e.currentTarget);
+          }}
+        >
+          <label className="field flex-1">
+            New username
+            <input
+              className="input"
+              name="username"
+              required
+              ref={input}
+              disabled={busy}
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              minLength={3}
+              maxLength={32}
+              pattern={"[A-Za-z0-9_\\-]+"}
+              aria-describedby="rename-hint"
+            />
+          </label>
+          <p id="rename-hint" className="text-sm text-zinc-600">
+            Use 3–32 letters, numbers, underscores or hyphens.
           </p>
-        ) : (
-          <ErrorText>{message.text}</ErrorText>
-        ))}
-    </section>
+          {message && !message.ok && <ErrorText>{message.text}</ErrorText>}
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => dialog.current?.close()}>
+              Cancel
+            </button>
+            <button className="btn btn-primary" disabled={busy}>
+              {busy ? "Saving…" : "Save username"}
+            </button>
+          </div>
+        </form>
+      </dialog>
+      <span role="status" className="sr-only">
+        {message?.ok ? message.text : ""}
+      </span>
+    </>
   );
 }
