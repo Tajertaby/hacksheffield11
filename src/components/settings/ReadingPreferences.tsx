@@ -36,20 +36,24 @@ export default function ReadingPreferences() {
     }
   }
   return (
-    <details className="relative text-sm">
-      <summary className="inline-flex h-10 cursor-pointer list-none items-center rounded-lg border border-white bg-white px-3 font-medium text-black hover:bg-zinc-100 [&::-webkit-details-marker]:hidden">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="mr-2 h-5 w-5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 7v14m0-14C10.5 5.7 8.6 5 6.5 5 5.3 5 4.1 5.2 3 5.7v14c1.1-.5 2.3-.7 3.5-.7 2.1 0 4 .7 5.5 2m0-14c1.5-1.3 3.4-2 5.5-2 1.2 0 2.4.2 3.5.7v14c-1.1-.5-2.3-.7-3.5-.7-2.1 0-4 .7-5.5 2" />
-        </svg>
-        <span>Reading settings</span>
+    <details className="relative">
+      <summary
+        className="btn btn-ghost cursor-pointer list-none px-3 py-2 [&::-webkit-details-marker]:hidden"
+        title="Reading settings"
+      >
+        <span aria-hidden className="font-serif text-base">
+          Aa
+        </span>
+        <span className="sr-only sm:not-sr-only">Reading</span>
       </summary>
-      <fieldset className="absolute top-full right-0 z-10 mt-2 flex min-w-max flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 text-zinc-900 shadow-lg dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100">
+      <fieldset className="card absolute right-0 z-50 mt-2 flex w-64 flex-col gap-3 p-4 text-sm">
         <legend className="sr-only">Reading settings</legend>
+        <p className="font-semibold">Reading settings</p>
         {keys.map((k) => (
           <label key={k} className="flex items-center gap-2">
             <input
               type="checkbox"
-              className="accent-zinc-900 dark:accent-zinc-100"
+              className="h-4 w-4 accent-indigo-600"
               checked={selected.includes(k)}
               onChange={() => toggle(k)}
             />

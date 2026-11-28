@@ -116,10 +116,10 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
   const weakest = [...report.concepts].sort((a, b) => a.mastery - b.mastery)[0];
 
   return (
-    <main className="mx-auto w-full max-w-2xl p-4 pb-16">
+    <main className="page max-w-3xl">
       <header className="mb-6">
-        <p className="text-xs tracking-wide text-zinc-500 uppercase">Gap report</p>
-        <h1 className="text-2xl font-bold">{pack?.title ?? "Your session"}</h1>
+        <p className="eyebrow">Gap report</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight">{pack?.title ?? "Your session"}</h1>
         {source === "cache" && <p className="mt-1 text-sm text-zinc-500">Offline: showing your saved report.</p>}
         {source === "local" && (
           <p className="mt-2 rounded-lg bg-zinc-100 p-3 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
@@ -130,11 +130,11 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
       </header>
 
       <section className="mb-6 grid grid-cols-2 gap-3" aria-label="Summary">
-        <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+        <div className="card p-5">
           <p className="text-sm text-zinc-500">Overall understanding</p>
           <p className="text-3xl font-bold">{Math.round(overall * 100)}%</p>
         </div>
-        <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+        <div className="card p-5">
           <p className="text-sm text-zinc-500">Mistakes caught</p>
           <p className="text-3xl font-bold">
             {report.mistakesCaught}
@@ -163,11 +163,7 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
           const segments = (pack?.transcript ?? []).filter((t) => t.end > c.rewatch.tStart && t.start < c.rewatch.tEnd);
           const isOpen = open === c.conceptId;
           return (
-            <article
-              key={c.conceptId}
-              id={`concept-${c.conceptId}`}
-              className="scroll-mt-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
-            >
+            <article key={c.conceptId} id={`concept-${c.conceptId}`} className="card scroll-mt-4 p-5">
               <div className="flex items-start justify-between gap-2">
                 <h2 className="font-semibold">{c.name}</h2>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${s.pill}`}>
@@ -253,13 +249,10 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
       </section>
 
       <div className="mt-8 flex justify-center gap-3">
-        <Link
-          href={`/teach/${encodeURIComponent(report.lectureId)}`}
-          className="rounded-lg bg-black px-5 py-3 font-medium text-white dark:bg-white dark:text-black"
-        >
+        <Link href={`/teach/${encodeURIComponent(report.lectureId)}`} className="btn btn-primary">
           Teach it again
         </Link>
-        <Link href="/" className="rounded-lg border px-5 py-3 font-medium">
+        <Link href="/" className="btn btn-secondary">
           Home
         </Link>
       </div>

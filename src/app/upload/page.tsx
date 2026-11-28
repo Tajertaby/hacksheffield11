@@ -4,12 +4,15 @@ export const metadata = { title: "Upload a lecture · Clueless" };
 
 export default function UploadPage() {
   return (
-    <main className="mx-auto w-full max-w-xl p-6 pb-16">
-      <h1 className="mt-4 text-2xl font-bold">Upload a lecture</h1>
-      <p className="mt-1 mb-6 text-zinc-600 dark:text-zinc-400">
+    <main className="page max-w-2xl">
+      <p className="eyebrow">New study pack</p>
+      <h1 className="mt-2 text-3xl font-bold tracking-tight">Upload a lecture</h1>
+      <p className="mt-2 mb-8 text-zinc-600 dark:text-zinc-400">
         Build your study pack from lecture slides, a recording, or both. Upload up to 19 MB in total.
       </p>
-      <UploadForm />
+      <div className="card p-6">
+        <UploadForm />
+      </div>
     </main>
   );
 }
