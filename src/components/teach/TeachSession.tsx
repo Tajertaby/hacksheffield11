@@ -342,9 +342,22 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     <div className="mx-auto flex h-dvh w-full max-w-2xl flex-col">
       <header className="border-b border-zinc-200 p-4 dark:border-zinc-800">
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <p className="text-xs tracking-wide text-zinc-500 uppercase">Teaching Clueless</p>
-            <h1 className="text-lg font-semibold">{pack.title}</h1>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              aria-label="Home"
+              title="Home"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-zinc-300 px-3 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z" />
+              </svg>
+              <span>Home</span>
+            </Link>
+            <div className="min-w-0">
+              <p className="text-xs tracking-wide text-zinc-500 uppercase">Teaching Clueless</p>
+              <h1 className="truncate text-lg font-semibold">{pack.title}</h1>
+            </div>
           </div>
           <div className="flex items-center gap-2 text-sm">
             {MOCK && <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">mock</span>}
