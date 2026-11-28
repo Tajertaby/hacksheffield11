@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { speak, speakLocally, stopSpeaking } from "@/lib/client/api";
 import { setVoicePref, useVoicePref } from "@/lib/client/voice-pref";
 import { getVoice, VOICES, type VoiceKey } from "@/shared/voices";
@@ -32,8 +33,12 @@ export default function VoicePicker({ localOnly = false }: { localOnly?: boolean
                 isSelected ? "border-ink" : "border-rule hover:border-zinc-400"
               }`}
             >
-              <span className="text-2xl" aria-hidden>
-                {v.emoji}
+              <span className="flex h-8 w-8 items-center justify-center" aria-hidden>
+                {v.icon ? (
+                  <Image src={v.icon} alt="" width={32} height={32} className="h-8 w-8 object-contain" />
+                ) : (
+                  <span className="text-2xl">{v.emoji}</span>
+                )}
               </span>
               <span className="font-semibold">{v.name}</span>
               <span className="text-xs leading-snug text-zinc-500">{v.vibe}</span>
@@ -50,20 +55,74 @@ export default function VoicePicker({ localOnly = false }: { localOnly?: boolean
 
 export function VoiceSelect() {
   const selected = useVoicePref();
+  const voice = getVoice(selected);
+  const menu = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    const close = (event: Event) => {
+      const el = menu.current;
+      if (!el?.open) return;
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== "Escape") return;
+        el.open = false;
+        el.querySelector("summary")?.focus();
+      } else if (!el.contains(event.target as Node)) {
+        el.open = false;
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
+
   return (
-    <label className="flex items-center gap-1">
-      <span className="sr-only">Clueless voice</span>
-      <select
-        value={selected}
-        onChange={(e) => setVoicePref(e.target.value as VoiceKey)}
-        className="rounded-md border border-zinc-400 bg-white px-2 py-1.5 text-sm"
+    <details ref={menu} className="relative">
+      <summary
+        aria-label={`Clueless voice: ${voice.name}`}
+        className="btn btn-secondary min-h-10 cursor-pointer list-none gap-2 px-2 py-1.5 text-sm [&::-webkit-details-marker]:hidden"
+      >
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center" aria-hidden>
+          {voice.icon ? (
+            <Image src={voice.icon} alt="" width={24} height={24} className="h-6 w-6 object-contain" />
+          ) : (
+            <span>{voice.emoji}</span>
+          )}
+        </span>
+        <span className="max-w-20 truncate">{voice.name}</span>
+        <span aria-hidden className="text-xs">▾</span>
+      </summary>
+      <div
+        role="group"
+        aria-label="Choose Clueless voice"
+        className="card absolute left-1/2 top-full z-50 mt-2 flex w-max -translate-x-1/2 flex-col gap-1 p-2"
       >
         {VOICES.map((v) => (
-          <option key={v.key} value={v.key}>
-            {v.emoji} {v.name}
-          </option>
+          <button
+            key={v.key}
+            type="button"
+            aria-pressed={v.key === selected}
+            onClick={() => {
+              setVoicePref(v.key);
+              if (menu.current) menu.current.open = false;
+            }}
+            className={`flex min-h-11 items-center gap-3 whitespace-nowrap rounded-md px-2 py-1 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
+              v.key === selected ? "bg-zinc-100 dark:bg-zinc-800" : ""
+            }`}
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center" aria-hidden>
+              {v.icon ? (
+                <Image src={v.icon} alt="" width={36} height={36} className="h-9 w-9 object-contain" />
+              ) : (
+                <span className="text-2xl">{v.emoji}</span>
+              )}
+            </span>
+            <span className="font-semibold">{v.name}</span>
+          </button>
         ))}
-      </select>
-    </label>
+      </div>
+    </details>
   );
 }

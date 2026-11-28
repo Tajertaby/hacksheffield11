@@ -2,6 +2,7 @@
 import Link from "next/link";
 import type { StudyPack } from "@/shared/contract";
 import { speak } from "@/lib/client/api";
+import SpeakerIcon from "./SpeakerIcon";
 
 export type PocketState = "speaking" | "thinking" | "listening" | "idle" | "complete";
 
@@ -131,17 +132,7 @@ export default function PocketView({
                 onClick={() => void speak(lastReply)}
                 className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-300 hover:bg-zinc-800 hover:text-white"
               >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  className="h-5 w-5"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M11 5 6 9H3v6h3l5 4V5Z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" />
-                </svg>
+                <SpeakerIcon className="h-5 w-5" />
               </button>
             </div>
           )

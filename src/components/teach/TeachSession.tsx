@@ -23,6 +23,7 @@ import { useOnline } from "@/lib/client/useOnline";
 import { useSpeechRecognition } from "@/lib/client/useSpeechRecognition";
 import { demoPack } from "@/shared/fixtures/demo-pack";
 import PocketView, { type PocketState } from "./PocketView";
+import SpeakerIcon from "./SpeakerIcon";
 import RecordedAnswer from "./RecordedAnswer";
 import Mascot, { type Mood } from "./Mascot";
 import Notebook, { type Note } from "./Notebook";
@@ -37,6 +38,8 @@ import CloseSlides from "@/components/teach/CloseSlides";
 
 /** In pocket mode, this much silence after speaking sends the explanation. */
 const SILENCE_MS = 2500;
+const TEACH_INTRO =
+  "Clueless has slept through the lecture.\nExplain the ideas out loud.\nCall them out when they’re confidently wrong.";
 
 /** Clueless's first line, picked at random so sessions don't all open the same way. */
 const OPENERS: ((lecture: string, topic: string) => string)[] = [
@@ -59,6 +62,7 @@ interface LogEntry {
 export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [pack, setPack] = useState<StudyPack | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
+  const [introText, setIntroText] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [userId, setUserId] = useState("");
   const [conceptId, setConceptId] = useState<string | null>(null);
@@ -175,6 +179,23 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       cancelled = true;
     };
   }, [lectureId]);
+
+  useEffect(() => {
+    if (phase !== "ready") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setIntroText(TEACH_INTRO);
+      return;
+    }
+
+    let index = 0;
+    const timer = window.setInterval(() => {
+      index = Math.min(index + 1, TEACH_INTRO.length);
+      setIntroText(TEACH_INTRO.slice(0, index));
+      if (index === TEACH_INTRO.length) window.clearInterval(timer);
+    }, 18);
+    return () => window.clearInterval(timer);
+  }, [phase]);
 
   useEffect(() => {
     if (!slidesOpen) return;
@@ -598,30 +619,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 aria-pressed={voiceOn}
                 className="btn btn-secondary min-h-10 px-3 py-1.5"
               >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-5 w-5 text-ink"
-                >
-                  <path
-                    fill="currentColor"
-                    stroke="none"
-                    d="M3.5 9.5c0-.55.45-1 1-1H7l4.6-3.4c.66-.48 1.6-.01 1.6.8v12.2c0 .81-.94 1.28-1.6.8L7 15.5H4.5a1 1 0 0 1-1-1v-5Z"
-                  />
-                  {voiceOn ? (
-                    <>
-                      <path d="M16 9a5 5 0 0 1 0 6" />
-                      <path d="M18.5 6.5a9 9 0 0 1 0 11" />
-                    </>
-                  ) : (
-                    <path d="m16 9 5 6m0-6-5 6" />
-                  )}
-                </svg>
+                <SpeakerIcon voiceOn={voiceOn} />
                 <span>{voiceOn ? "Voice on" : "Voice off"}</span>
               </button>
             </div>
@@ -680,25 +678,22 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
             </p>
           )}
           {phase === "ready" ? (
-            <div className="flex min-h-full flex-col items-center justify-center gap-4 py-4 text-center">
+            <div className="flex min-h-full flex-col items-center justify-evenly gap-4 py-4 text-center">
               <Mascot mood="idle" persona={voiceKey} size={140} />
-              <p className="max-w-sm text-zinc-600 dark:text-zinc-400">
-                Clueless missed this lecture. Explain each idea out loud. Listen carefully: sometimes they&apos;ll say
-                something wrong with total confidence. Can you catch it?
-              </p>
-              <label className="flex min-h-11 items-center gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  className="h-5 w-5 shrink-0 accent-ink"
-                  checked={deviceOnly}
-                  onChange={(e) => {
-                    stopSpeaking();
-                    setDeviceOnly(e.target.checked);
-                    setTyping(e.target.checked);
-                  }}
-                />{" "}
-                On-device practice (typed answers and local grading)
-              </label>
+              <blockquote className="w-full max-w-sm border-l-2 border-ink py-1 pl-4 text-left">
+                <p
+                  className="text-xl text-zinc-600 dark:text-zinc-400"
+                  style={{ fontFamily: "var(--font-oswald), sans-serif" }}
+                  aria-label={TEACH_INTRO}
+                >
+                  {introText.split("\n").map((line, index) => (
+                    <span key={index}>
+                      {index > 0 && <br />}
+                      {line}
+                    </span>
+                  ))}
+                </p>
+              </blockquote>
               <label className="flex items-center gap-3 text-sm">
                 <span className="font-semibold">Clueless speaks</span>
                 <select
@@ -716,6 +711,19 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 </select>
               </label>
               <VoicePicker localOnly={deviceOnly} />
+              <label className="flex min-h-11 items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 shrink-0 accent-ink"
+                  checked={deviceOnly}
+                  onChange={(e) => {
+                    stopSpeaking();
+                    setDeviceOnly(e.target.checked);
+                    setTyping(e.target.checked);
+                  }}
+                />{" "}
+                On-device practice (typed answers and local grading)
+              </label>
               <div className="flex flex-col gap-3 sm:flex-row">
                 <button onClick={start} className="btn btn-primary px-6">
                   Start teaching
@@ -764,21 +772,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                         onClick={() => voiceOn && void speakText(m.text)}
                         className="mb-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                       >
-                        <svg
-                          aria-hidden="true"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          className="h-4 w-4"
-                        >
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M11 5 6 9H3v6h3l5 4V5Z" />
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"
-                          />
-                        </svg>
+                        <SpeakerIcon className="h-4 w-4" />
                       </button>
                     )}
                   </div>
