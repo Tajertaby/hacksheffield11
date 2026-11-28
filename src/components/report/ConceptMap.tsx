@@ -47,7 +47,7 @@ export default function ConceptMap({
 
   return (
     <div
-      className="h-64 w-full rounded-xl border border-zinc-200 dark:border-zinc-800"
+      className="h-64 w-full overflow-hidden rounded-[3px] border border-rule"
       role="img"
       aria-label="Concept map. The same information is listed below."
     >
@@ -62,8 +62,9 @@ export default function ConceptMap({
         panOnScroll={false}
         zoomOnScroll={false}
         proOptions={{ hideAttribution: true }}
+        style={{ background: "white" }}
       >
-        <Background gap={16} />
+        <Background gap={16} color="#c5d2e3" bgColor="#ffffff" />
       </ReactFlow>
     </div>
   );

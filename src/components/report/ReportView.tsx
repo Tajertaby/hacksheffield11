@@ -10,6 +10,7 @@ import { isLocalSession, localReport, localSessionLectureId } from "@/lib/client
 import { readRecording } from "@/lib/client/recording-cache";
 import { getCachedPack } from "@/lib/client/identity";
 import ConceptMap from "./ConceptMap";
+import ConfidenceReveal from "./ConfidenceReveal";
 import ProgressChart from "./ProgressChart";
 import { STATUS_STYLE } from "./status";
 
@@ -141,6 +142,8 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
           </p>
         </div>
       </section>
+
+      <ConfidenceReveal understanding={overall} caught={report.mistakesCaught} planted={report.mistakesPlanted} />
 
       {weakest && weakest.status !== "green" && (
         <p className="mb-6 rounded-xl bg-zinc-100 p-4 text-sm dark:bg-zinc-900">
