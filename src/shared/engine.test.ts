@@ -1,5 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { decide, type DecideInput } from "./engine";
+import { decide, looksLikeCorrection, plantLine, type DecideInput } from "./engine";
+
+describe("looksLikeCorrection", () => {
+  it("spots real corrections", () => {
+    for (const t of ["No, that's wrong", "Actually it's not sorted", "That isn't how it works", "It never does that"]) {
+      expect(looksLikeCorrection(t)).toBe(true);
+    }
+  });
+  it("ignores hedges", () => {
+    for (const t of ["I'm not sure, what else do you want to know?", "I don't really remember that part.", "Not sure, something about conditions?", "I don't know", "no idea tbh"]) {
+      expect(looksLikeCorrection(t)).toBe(false);
+    }
+  });
+  it("still catches a correction next to a hedge", () => {
+    expect(looksLikeCorrection("I'm not sure why, but that's wrong")).toBe(true);
+  });
+});
+
+describe("plantLine", () => {
+  it("doesn't double the full stop", () => {
+    expect(plantLine("Binary search checks every element.")).toBe("Oh I get it! So basically, binary search checks every element.");
+    expect(plantLine("It is sorted")).toBe("Oh I get it! So basically, it is sorted.");
+  });
+});
 
 const base: DecideInput = {
   conceptIndex: 0,

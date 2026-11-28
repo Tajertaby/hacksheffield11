@@ -3,7 +3,7 @@
 // rougher than the real LLM grader, but decide rules and reports come from src/shared/engine,
 // exactly like the server.
 import type { GapReport, Session, StudyPack, TeachEvent, TurnMove, TurnRequest, TurnResponse } from "@/shared/contract";
-import { buildGapReport, conceptProgress, decide, eventsForTurn, heuristicGrade } from "@/shared/engine";
+import { buildGapReport, conceptProgress, decide, eventsForTurn, heuristicGrade, plantLine } from "@/shared/engine";
 
 interface LocalState {
   lectureId: string;
@@ -50,7 +50,7 @@ export function localCreateSession(userId: string, lectureId: string): Session {
 function templateReply(move: TurnMove, pack: StudyPack, idx: number, turn: number, plant: string | null): string {
   const concept = pack.concepts[idx];
   const next = pack.concepts[idx + 1];
-  if (move === "planted_mistake" && plant) return `Oh I get it! So basically, ${plant.charAt(0).toLowerCase()}${plant.slice(1)}.`;
+  if (move === "planted_mistake" && plant) return plantLine(plant);
   if (move === "understood" && next) return `Ahh, that makes sense now. So what's the deal with ${next.name.toLowerCase()}?`;
   if (move === "session_complete") return `Okay, I think I actually get ${pack.title.toLowerCase()} now. Thanks!`;
   const qs = concept.naiveQuestions.length ? concept.naiveQuestions : ["Wait, can you say that another way?"];

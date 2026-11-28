@@ -3,7 +3,7 @@
 // step could pick this turn; TS then picks the move and its reply.
 import { z } from "zod";
 import type { Db, TurnMove, TurnRequest, TurnResponse } from "@/shared/contract";
-import { conceptProgress, decide, eventsForTurn, heuristicGrade, scoreOf, type DecideInput } from "@/shared/engine";
+import { conceptProgress, decide, eventsForTurn, heuristicGrade, plantLine, scoreOf, type DecideInput } from "@/shared/engine";
 import { fastGoogleOptions, hasGeminiKey } from "@/shared/gemini";
 import { cluelessAgent } from "./agent";
 
@@ -81,7 +81,7 @@ export async function runTurn(req: TurnRequest, db: Db): Promise<TurnResponse> {
       possible.has("planted_mistake") && misconception ? `MISCONCEPTION TO PLANT if asked: "${misconception}"` : "",
       next ? `NEXT TOPIC: ${next.name}` : "",
       ``,
-      `CONVERSATION SO FAR ON THIS TOPIC:`,
+      `CONVERSATION SO FAR ON THIS TOPIC (only Classmate lines count for grading):`,
       ...req.history.slice(-8).map((m) => `${m.role === "student" ? "Classmate" : "You"}: ${m.text}`),
       `Classmate (just now): ${req.studentText}`,
       ``,
@@ -121,7 +121,7 @@ export async function runTurn(req: TurnRequest, db: Db): Promise<TurnResponse> {
 
   const fallbackReply: Record<TurnMove, string> = {
     naive_question: concept.naiveQuestions[(turn - 1) % Math.max(1, concept.naiveQuestions.length)] ?? "Wait, how does that work?",
-    planted_mistake: `Oh I get it! So basically, ${misconception ? misconception.charAt(0).toLowerCase() + misconception.slice(1) : ""}.`,
+    planted_mistake: plantLine(misconception ?? ""),
     understood: `Ahh, that makes sense now. So what's the deal with ${next?.name.toLowerCase()}?`,
     session_complete: `Okay, I think I actually get ${pack.title.toLowerCase()} now. Thanks!`,
   };
