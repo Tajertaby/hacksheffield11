@@ -20,25 +20,40 @@ const pool = {
   }),
 };
 const authenticate = vi.fn();
+const accountFor = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => null);
 
 vi.mock("@/lib/auth/account", () => ({
   COOKIE: "clueless_login",
   SESSION_SECONDS: 60,
   accountPool: () => pool,
-  accountFor: vi.fn(async () => null),
+  accountFor: (...a: unknown[]) => accountFor(...a),
   authenticate: (...a: unknown[]) => authenticate(...a),
   endLogin: vi.fn(async () => {}),
 }));
 
-const { POST } = await import("./route");
+const { GET, POST } = await import("./route");
 
-const call = (action: string, username: string, password = "correct horse battery", ip = "1.1.1.1") =>
+const post = (body: Record<string, unknown>, ip = "1.1.1.1") =>
   POST(
     new Request("http://localhost/api/account", {
       method: "POST",
       headers: { "content-type": "application/json", "x-clueless-account": "1", "cf-connecting-ip": ip },
-      body: JSON.stringify({ action, username, password }),
+      body: JSON.stringify(body),
     }),
+  );
+const call = (action: string, username: string, password = "correct horse battery", ip = "1.1.1.1") =>
+  post(
+    action === "register"
+      ? {
+          action,
+          username,
+          password,
+          email: `${username}@example.ac.uk`,
+          fullName: "Sam Student",
+          phone: "+447700900123",
+        }
+      : { action, username, password },
+    ip,
   );
 
 beforeEach(() => {
@@ -91,5 +106,70 @@ describe("POST /api/account failures", () => {
     expect(JSON.stringify(await res.json())).not.toContain("learner_accounts");
     expect(spy.mock.calls.flat().join(" ")).toContain('relation "learner_accounts" does not exist');
     spy.mockRestore();
+  });
+});
+
+describe("POST /api/account sign-up details", () => {
+  const register = (extra: Record<string, unknown>) =>
+    post({ action: "register", username: "new_student", password: "correct horse battery", ...extra });
+
+  it("requires a full name and a valid email", async () => {
+    authenticate.mockResolvedValue("d".repeat(64));
+    const ok = { fullName: "Sam Student", email: "sam@uni.ac.uk", phone: "+447700900123" };
+    expect((await register({ ...ok, fullName: undefined })).status).toBe(400);
+    expect((await register({ ...ok, email: undefined })).status).toBe(400);
+    expect((await register({ ...ok, email: "not-an-email" })).status).toBe(400);
+    expect((await register({ ...ok, fullName: "<script>" })).status).toBe(400);
+    expect((await register({ ...ok, phone: undefined })).status).toBe(400);
+    expect((await register({ ...ok, phone: "07700900123" })).status).toBe(400); // no country code
+    expect((await register({ ...ok, phone: "+44 77" })).status).toBe(400); // too short
+    expect(authenticate).not.toHaveBeenCalled();
+  });
+
+  it("passes a normalised profile to account creation", async () => {
+    authenticate.mockResolvedValue("e".repeat(64));
+    const res = await register({
+      fullName: "  Zoë   O’Brien-Smith ",
+      email: " Zoe@Uni.AC.uk ",
+      phone: "+357 99 123-456",
+    });
+    expect(res.status).toBe(200);
+    expect(authenticate).toHaveBeenCalledWith("new_student", "correct horse battery", {
+      username: "new_student",
+      email: "zoe@uni.ac.uk",
+      fullName: "Zoë O’Brien-Smith",
+      phone: "+35799123456",
+    });
+  });
+
+  it("says when the username or email is taken", async () => {
+    authenticate.mockResolvedValue(null);
+    const res = await register({ fullName: "Sam Student", email: "sam@uni.ac.uk", phone: "+447700900123" });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/username or email/);
+  });
+
+  it("lets people sign in with their email instead of their username", async () => {
+    authenticate.mockResolvedValue("f".repeat(64));
+    const res = await post({ action: "login", username: "Sam@Uni.ac.uk", password: "correct horse battery" });
+    expect(res.status).toBe(200);
+    expect(authenticate).toHaveBeenCalledWith("sam@uni.ac.uk", "correct horse battery", undefined);
+  });
+});
+
+describe("GET /api/account", () => {
+  it("returns the signed-in profile for the header and account page", async () => {
+    accountFor.mockResolvedValueOnce({
+      id: "acct-1",
+      username: "sam",
+      fullName: "Sam Student",
+      email: "sam@uni.ac.uk",
+      phone: "+447700900123",
+    });
+    const res = await GET(new Request("http://localhost/api/account"));
+    expect(await res.json()).toEqual({
+      account: { username: "sam", fullName: "Sam Student", email: "sam@uni.ac.uk", phone: "+447700900123" },
+      history: [],
+    });
   });
 });

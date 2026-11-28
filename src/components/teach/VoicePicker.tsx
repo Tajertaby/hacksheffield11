@@ -58,7 +58,7 @@ export function VoiceSelect() {
       <select
         value={selected}
         onChange={(e) => setVoicePref(e.target.value as VoiceKey)}
-        className="rounded border border-zinc-300 bg-transparent px-1 py-1 dark:border-zinc-700"
+        className="rounded-xl border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
       >
         {VOICES.map((v) => (
           <option key={v.key} value={v.key}>

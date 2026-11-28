@@ -17,6 +17,18 @@ export function accountPool() {
 export interface Account {
   id: string;
   username: string;
+  fullName: string | null;
+  email: string | null;
+  phone: string | null;
+}
+
+/** What a new account provides at sign-up (already validated and normalised by the route). */
+export interface NewProfile {
+  username: string;
+  email: string;
+  fullName: string;
+  /** International (E.164) format, e.g. +447700900123. */
+  phone: string;
 }
 function tokenFrom(request: Request) {
   const token = new NextRequest(request.url, { headers: request.headers }).cookies.get(COOKIE)?.value;
@@ -26,20 +38,25 @@ export async function accountFor(request: Request): Promise<Account | null> {
   const token = tokenFrom(request);
   if (!token) return null;
   const result = await accountPool().query<Account>(
-    "SELECT a.id,a.username FROM learner_accounts a JOIN learner_logins l ON l.account_id=a.id WHERE l.token_hash=$1 AND l.expires_at>now()",
+    'SELECT a.id,a.username,a.full_name AS "fullName",a.email,a.phone FROM learner_accounts a JOIN learner_logins l ON l.account_id=a.id WHERE l.token_hash=$1 AND l.expires_at>now()',
     [digest(token)],
   );
   return result.rows[0] ?? null;
 }
 
-export async function authenticate(username: string, password: string, register: boolean) {
+/**
+ * Signs in (`login` is a username or email) or, with `profile`, creates the account and signs in.
+ * Returns a login token, or null for a wrong password or a username/email that's already taken.
+ */
+export async function authenticate(login: string, password: string, profile?: NewProfile) {
   const db = accountPool();
+  const register = !!profile;
   const existing = register
     ? undefined
     : (
-        await db.query<Account & { password_hash: string }>(
-          "SELECT id,username,password_hash FROM learner_accounts WHERE username=$1",
-          [username],
+        await db.query<{ id: string; password_hash: string }>(
+          "SELECT id,password_hash FROM learner_accounts WHERE username=$1 OR lower(email)=$1 LIMIT 1",
+          [login],
         )
       ).rows[0];
   const [salt, expected] = existing?.password_hash.split(":") ?? [randomBytes(16).toString("hex"), ""];
@@ -51,9 +68,10 @@ export async function authenticate(username: string, password: string, register:
   try {
     await client.query("BEGIN");
     if (register) {
+      // No conflict target: a taken username or a taken email both leave the insert empty.
       const inserted = await client.query(
-        "INSERT INTO learner_accounts(id,username,password_hash) VALUES($1,$2,$3) ON CONFLICT(username) DO NOTHING",
-        [id, username, salt + ":" + hash.toString("hex")],
+        "INSERT INTO learner_accounts(id,username,email,full_name,phone,password_hash) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING",
+        [id, profile.username, profile.email, profile.fullName, profile.phone, salt + ":" + hash.toString("hex")],
       );
       if (!inserted.rowCount) {
         await client.query("ROLLBACK");
