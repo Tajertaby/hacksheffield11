@@ -75,8 +75,9 @@ jobs:
             | jq -e '.concepts | length == 3' > /dev/null || fail "report didn't build"
 
   docs:
-    # Keeps docs/clueless-documentation.pdf in step with the code comments: rebuilt after every push
-    # to main that passes, and committed back only when the documentation actually changed.
+    # Keeps the documentation PDF in step with the code comments: rebuilt after every push to main
+    # that passes, and attached to the "docs" release in place of the old one. Publishing it as a
+    # release file rather than committing it keeps bot commits and binary merge conflicts out of main.
     name: Update documentation PDF
     needs: build_and_test
     if: github.ref == 'refs/heads/main'
@@ -99,21 +100,13 @@ jobs:
 
       # Uses the runner's preinstalled Chrome to print the PDF.
       - name: Build the PDF from the code comments
-        run: npm run docs -- --out docs/clueless-documentation.pdf --if-changed
+        run: npm run docs -- --out .docs-build/clueless-documentation.pdf
 
-      - name: Commit the new PDF
+      - name: Publish it on the docs release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -z "$(git status --porcelain -- docs/)" ]; then
-            echo "Documentation unchanged."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/clueless-documentation.pdf docs/documentation.sha256
-          git commit -m "Update documentation PDF [skip ci]"
-          # Someone may have pushed meanwhile: rebase onto their work and retry.
-          for attempt in 1 2 3; do
-            git pull --rebase origin main && git push origin HEAD:main && exit 0
-            sleep 5
-          done
-          echo "::warning::Couldn't push the documentation PDF; the next push to main will rebuild it."
+          gh release view docs > /dev/null 2>&1 || gh release create docs --target "$GITHUB_SHA" \
+            --title "Documentation" --latest=false \
+            --notes "Code documentation, rebuilt from the code comments on every push to main."
+          gh release upload docs .docs-build/clueless-documentation.pdf --clobber

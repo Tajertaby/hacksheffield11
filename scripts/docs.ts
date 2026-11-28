@@ -1,9 +1,8 @@
 // Project documentation, built from the code's own comments so it can't drift from the code.
 //   npm run docs:check   lists every source file or export that has no comment (fails if any)
-//   npm run docs         builds the PDF (CI commits it to docs/ when the documentation changes)
+//   npm run docs         builds the PDF (CI publishes it on the repo's "docs" release after each push to main)
 // A file is documented by a comment at its top; an export by the comment right above it.
 import { execFileSync, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
@@ -21,7 +20,6 @@ interface FileDoc {
 }
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const HASH_FILE = "docs/documentation.sha256";
 
 // Next.js reads these by name; their meaning is fixed by the framework, so they need no comment.
 const FRAMEWORK_EXPORTS = new Set([
@@ -418,22 +416,12 @@ function main() {
       args[args.indexOf("--out") + 1] && args.includes("--out")
         ? args[args.indexOf("--out") + 1]
         : ".docs-build/documentation.pdf";
-    const html = renderHtml(docs);
-    const hash = createHash("sha256").update(html).digest("hex");
-    // The PDF itself differs on every print (Chrome stamps the time), so compare the content instead.
-    if (args.includes("--if-changed") && existsSync(path.join(ROOT, HASH_FILE))) {
-      if (readFileSync(path.join(ROOT, HASH_FILE), "utf8").trim() === hash) {
-        console.log("Documentation unchanged: keeping the current PDF.");
-        return;
-      }
-    }
-    writePdf(html, out);
-    if (args.includes("--if-changed")) writeFileSync(path.join(ROOT, HASH_FILE), hash + "\n");
+    writePdf(renderHtml(docs), out);
     console.log(`Wrote ${out}`);
     return;
   }
 
-  console.error("Usage: tsx scripts/docs.ts check | build [--out file.pdf] [--if-changed]");
+  console.error("Usage: tsx scripts/docs.ts check | build [--out file.pdf]");
   process.exit(2);
 }
 

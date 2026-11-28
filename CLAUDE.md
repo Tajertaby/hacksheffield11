@@ -106,9 +106,9 @@ to the TypeScript behaviour): knowledge tracing on `/progress`, chapters on the 
 - Document code before committing. Every file you add or change starts with a comment saying what
   it's for, and every export has a comment right above it. Keep them short and natural, and explain
   why rather than restating the code. `npm run check` runs `npm run docs:check -- --changed`,
-  which lists anything you changed that's still undocumented. CI rebuilds
-  `docs/clueless-documentation.pdf` from these comments on every push to main; don't edit or commit
-  that PDF by hand.
+  which lists anything you changed that's still undocumented. CI rebuilds the
+  documentation PDF from these comments on every push to main and attaches it to the repo's "docs"
+  release (`clueless-documentation.pdf`), replacing the old one.
 
 ## Planned (not built yet — agree as a team before changing the contract)
 
