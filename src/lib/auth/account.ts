@@ -105,3 +105,14 @@ export async function privateSession(request: Request, sessionId: string) {
   const session = await db.getSession(sessionId);
   return session?.userId === account.id ? { session, db } : null;
 }
+
+/** Change an account's username. "taken" when another account already has it (case-insensitive by storage). */
+export async function renameAccount(accountId: string, username: string): Promise<"ok" | "taken"> {
+  try {
+    await accountPool().query("UPDATE learner_accounts SET username=$1 WHERE id=$2", [username, accountId]);
+    return "ok";
+  } catch (err) {
+    if ((err as { code?: string }).code === "23505") return "taken"; // unique_violation
+    throw err;
+  }
+}

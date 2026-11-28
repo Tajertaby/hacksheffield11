@@ -8,6 +8,7 @@ const NAV = [
   { href: `/teach/${DEMO_LECTURE_ID}`, label: "Demo lecture", match: "/teach" },
   { href: "/upload", label: "Upload", match: "/upload" },
   { href: "/progress", label: "Progress", match: "/progress" },
+  { href: "/ask", label: "Ask AI", match: "/ask" },
 ];
 
 const base = "inline-flex min-h-11 items-center px-1 font-semibold text-zinc-600 hover:text-ink";

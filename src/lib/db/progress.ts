@@ -24,8 +24,16 @@ export interface Progress {
   days: ProgressDay[];
 }
 
+/** A lecture someone has practised, newest first. */
+export interface PractisedLecture {
+  lectureId: string;
+  sessions: number;
+  lastPractised: string;
+}
+
 export interface ProgressReader {
   getDailyMastery(userId: string, lectureId: string): Promise<DailyConceptMastery[]>;
+  listPractisedLectures(userId: string): Promise<PractisedLecture[]>;
 }
 
 /** The in-memory equivalent of daily_mastery: same columns, same UTC day buckets. */

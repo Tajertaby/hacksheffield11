@@ -34,6 +34,7 @@ class ResilientDb implements AppDb {
   logTeachEvent = (...a: Parameters<Db["logTeachEvent"]>) => this.run("logTeachEvent", ...a);
   getSessionEvents = (...a: Parameters<Db["getSessionEvents"]>) => this.run("getSessionEvents", ...a);
   getDailyMastery = (...a: Parameters<AppDb["getDailyMastery"]>) => this.run("getDailyMastery", ...a);
+  listPractisedLectures = (...a: Parameters<AppDb["listPractisedLectures"]>) => this.run("listPractisedLectures", ...a);
   // Reads also consult the fallback when Postgres has no row (e.g. the session was created during an outage,
   // or the demo pack hasn't been seeded).
   getStudyPack = async (id: string) => (await this.run("getStudyPack", id)) ?? this.fallback.getStudyPack(id);

@@ -20,6 +20,7 @@ const pool = {
   }),
 };
 const authenticate = vi.fn();
+const renameAccount = vi.fn();
 const accountFor = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => null);
 
 vi.mock("@/lib/auth/account", () => ({
@@ -29,6 +30,7 @@ vi.mock("@/lib/auth/account", () => ({
   accountFor: (...a: unknown[]) => accountFor(...a),
   authenticate: (...a: unknown[]) => authenticate(...a),
   endLogin: vi.fn(async () => {}),
+  renameAccount: (...a: unknown[]) => renameAccount(...a),
 }));
 
 const { GET, POST } = await import("./route");
@@ -59,6 +61,9 @@ const call = (action: string, username: string, password = "correct horse batter
 beforeEach(() => {
   limits.clear();
   authenticate.mockReset();
+  renameAccount.mockReset();
+  accountFor.mockReset();
+  accountFor.mockResolvedValue(null);
 });
 
 describe("POST /api/account rate limits", () => {
@@ -171,5 +176,37 @@ describe("GET /api/account", () => {
       account: { username: "sam", fullName: "Sam Student", email: "sam@uni.ac.uk", phone: "+447700900123" },
       history: [],
     });
+  });
+});
+
+describe("POST /api/account rename", () => {
+  const rename = (username: unknown) => post({ action: "rename", username });
+  const signedIn = () =>
+    accountFor.mockResolvedValue({ id: "acct-1", username: "sam", fullName: null, email: null, phone: null });
+
+  it("changes to a free username", async () => {
+    signedIn();
+    renameAccount.mockResolvedValue("ok");
+    const res = await rename(" New_Name ");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, username: "new_name" });
+    expect(renameAccount).toHaveBeenCalledWith("acct-1", "new_name");
+  });
+
+  it("says when the username is taken", async () => {
+    signedIn();
+    renameAccount.mockResolvedValue("taken");
+    const res = await rename("someone");
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/taken/);
+  });
+
+  it("rejects invalid usernames and requires sign-in", async () => {
+    signedIn();
+    expect((await rename("a")).status).toBe(400);
+    expect((await rename("has space")).status).toBe(400);
+    accountFor.mockResolvedValue(null);
+    expect((await rename("fine_name")).status).toBe(401);
+    expect(renameAccount).not.toHaveBeenCalled();
   });
 });

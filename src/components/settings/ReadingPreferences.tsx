@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const choices = {
   largeText: "Larger text",
@@ -25,6 +25,28 @@ export default function ReadingPreferences() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelected(saved);
   }, []);
+  // Close the menu on a tap or click anywhere outside it, or with Escape.
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (event: Event) => {
+      const el = menu.current;
+      if (!el?.open) return;
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== "Escape") return;
+        el.open = false;
+        el.querySelector("summary")?.focus();
+      } else if (!el.contains(event.target as Node)) {
+        el.open = false;
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
+
   function toggle(k: Choice) {
     const next = selected.includes(k) ? selected.filter((v) => v !== k) : [...selected, k];
     document.documentElement.classList.toggle(k, next.includes(k));
@@ -36,7 +58,7 @@ export default function ReadingPreferences() {
     }
   }
   return (
-    <details className="relative">
+    <details ref={menu} className="relative">
       <summary
         className="btn btn-ghost min-h-11 cursor-pointer list-none px-3 py-2 [&::-webkit-details-marker]:hidden"
         title="Reading settings"

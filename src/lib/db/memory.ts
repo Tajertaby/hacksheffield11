@@ -33,6 +33,17 @@ export class MemoryDb implements Db, ProgressReader {
     const since = new Date(Date.now() - PROGRESS_DAYS * 86_400_000).toISOString();
     return bucketDaily(this.events.filter((e) => e.userId === userId && e.lectureId === lectureId && e.time >= since));
   }
+  async listPractisedLectures(userId: string) {
+    const byLecture = new Map<string, { lectureId: string; sessions: number; lastPractised: string }>();
+    for (const s of this.sessions.values()) {
+      if (s.userId !== userId) continue;
+      const row = byLecture.get(s.lectureId) ?? { lectureId: s.lectureId, sessions: 0, lastPractised: s.createdAt };
+      row.sessions++;
+      if (s.createdAt > row.lastPractised) row.lastPractised = s.createdAt;
+      byLecture.set(s.lectureId, row);
+    }
+    return [...byLecture.values()].sort((a, b) => b.lastPractised.localeCompare(a.lastPractised));
+  }
   async getGapReport(sessionId: string): Promise<GapReport | null> {
     const s = this.sessions.get(sessionId);
     const pack = s && this.packs.get(s.lectureId);

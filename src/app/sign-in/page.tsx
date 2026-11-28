@@ -116,6 +116,14 @@ export default function SignInPage() {
           </div>
         </section>
 
+        <ChangeUsername
+          current={account.username}
+          onChanged={(username) => {
+            setView((v) => (v?.account ? { ...v, account: { ...v.account, username } } : v));
+            accountChanged();
+          }}
+        />
+
         <section aria-labelledby="recent-heading" className="flex flex-col gap-3">
           <h2 id="recent-heading" className="text-lg font-semibold">
             Recent practice
@@ -218,7 +226,7 @@ export default function SignInPage() {
                   inputMode="tel"
                   placeholder="7700 900123"
                   maxLength={20}
-                  pattern="[0-9 ()+.\-]{6,20}"
+                  pattern="[0-9 \(\)+.\-]{6,20}"
                 />
               </div>
             </fieldset>
@@ -296,5 +304,75 @@ function ErrorText({ children }: { children: React.ReactNode }) {
     >
       {children}
     </p>
+  );
+}
+
+function ChangeUsername({ current, onChanged }: { current: string; onChanged: (username: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  async function save(form: HTMLFormElement) {
+    const username = String(new FormData(form).get("username") ?? "");
+    setBusy(true);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/account", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-clueless-account": "1" },
+        body: JSON.stringify({ action: "rename", username }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      onChanged(result.username);
+      setMessage({ ok: true, text: `Your username is now ${result.username}.` });
+    } catch (err) {
+      setMessage({ ok: false, text: err instanceof Error ? err.message : "Couldn’t reach the server." });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section aria-labelledby="rename-heading" className="card p-6">
+      <h2 id="rename-heading" className="text-lg font-bold">
+        Change username
+      </h2>
+      <form
+        className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save(e.currentTarget);
+        }}
+      >
+        <label className="field flex-1">
+          New username
+          <input
+            className="input"
+            name="username"
+            required
+            defaultValue={current}
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            minLength={3}
+            maxLength={32}
+            pattern={"[A-Za-z0-9_\\-]+"}
+            aria-describedby="rename-hint"
+          />
+        </label>
+        <button className="btn btn-primary min-h-11" disabled={busy}>
+          {busy ? "Saving…" : "Save username"}
+        </button>
+      </form>
+      <p id="rename-hint" className="mt-2 text-sm text-zinc-500">
+        3–32 letters, numbers, underscores or hyphens. You stay signed in.
+      </p>
+      {message &&
+        (message.ok ? (
+          <p role="status" className="mt-3 text-sm font-semibold text-tick">
+            {message.text}
+          </p>
+        ) : (
+          <ErrorText>{message.text}</ErrorText>
+        ))}
+    </section>
   );
 }

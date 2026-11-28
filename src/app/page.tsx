@@ -17,6 +17,53 @@ const SESSION = [
   },
 ];
 
+const FAQ: { q: string; a: React.ReactNode }[] = [
+  {
+    q: "Do I need an account?",
+    a: "No. You can teach, see your reports and ask questions straight away. An account just keeps your practice history and chats when you switch devices.",
+  },
+  {
+    q: "How does Clueless know whether my explanation is right?",
+    a: "Each lecture is turned into a study pack: its main ideas and the key facts for each one. Clueless marks what you say against those facts, so the report shows exactly which facts you covered and which you missed.",
+  },
+  {
+    q: "What is a planted mistake?",
+    a: "Now and then Clueless says something wrong with total confidence, like a classmate who half-listened. If you notice and correct it, that counts in your favour. If you agree with it, the report flags that idea as one to revisit.",
+  },
+  {
+    q: "What can I upload?",
+    a: "Lecture slides as a PDF, a recording (MP3, M4A, WAV or MP4), or both, up to 19 MB in total. Export PowerPoint or Keynote slides as a PDF first.",
+  },
+  {
+    q: "My microphone isn't working. What can I do?",
+    a: "Allow microphone access when your browser asks, and check no other app is using it. Most up-to-date browsers support speaking answers. If it still won't work, choose Type instead: you're marked exactly the same way.",
+  },
+  {
+    q: "Does it work without internet?",
+    a: "Yes, for lectures saved on your device. With no signal, Clueless marks you on your phone with a simpler keyword check, and you can teach the lecture again online later for full marking.",
+  },
+  {
+    q: "Who can see my practice and chats?",
+    a: "Signed in, your practice and chats are tied to your account, and only you can open them. Signed out, they're tied to this browser, and a report can be opened by anyone you share its link with.",
+  },
+  {
+    q: "Can I trust the answers in Ask AI?",
+    a: "Mostly, but AI can be wrong. Check anything important against your lecture notes, and use Ask AI to understand ideas rather than to write coursework for you.",
+  },
+  {
+    q: "Something isn't working. How do I tell you?",
+    a: (
+      <>
+        Use the{" "}
+        <Link href="/contact?from=%2F" className="font-semibold text-ink underline underline-offset-2">
+          contact form
+        </Link>
+        . Tell us what you clicked and what happened, and we&apos;ll look into it.
+      </>
+    ),
+  },
+];
+
 /** The opening moment: Clueless's confident claim, struck through in red pen and corrected. */
 function MarkedScript() {
   return (
@@ -99,13 +146,35 @@ export default function Home() {
             Lectures saved on this device keep working with no signal. Clueless marks you on your phone instead.
           </p>
           <Link
-            href="/progress"
+            href="/progress/sample"
             className="mt-2 inline-flex min-h-11 items-center font-semibold text-ink underline decoration-rule decoration-2 underline-offset-4 hover:decoration-ink"
           >
             See two weeks of one learner&apos;s progress
           </Link>
         </div>
         <SavedLectures />
+      </section>
+
+      <section aria-labelledby="faq-heading" className="max-w-3xl">
+        <h2 id="faq-heading" className="text-2xl font-extrabold tracking-tight text-ink">
+          Questions students ask
+        </h2>
+        <div className="mt-6 border-t-2 border-ink">
+          {FAQ.map((item) => (
+            <details key={item.q} className="group border-b border-rule">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 font-bold text-ink [&::-webkit-details-marker]:hidden">
+                {item.q}
+                <span
+                  aria-hidden
+                  className="shrink-0 text-2xl leading-none font-normal text-zinc-400 transition-transform group-open:rotate-45"
+                >
+                  +
+                </span>
+              </summary>
+              <p className="max-w-[65ch] pb-5 text-zinc-600">{item.a}</p>
+            </details>
+          ))}
+        </div>
       </section>
     </main>
   );

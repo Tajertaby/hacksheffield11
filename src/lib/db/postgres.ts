@@ -92,6 +92,18 @@ export class PostgresDb implements Db, ProgressReader {
     }));
   }
 
+  async listPractisedLectures(userId: string) {
+    const r = await this.pool.query<{ lecture_id: string; sessions: string; last: Date }>(
+      `SELECT lecture_id, count(*) AS sessions, max(created_at) AS last
+       FROM sessions WHERE user_id = $1 GROUP BY lecture_id ORDER BY last DESC LIMIT 20`,
+      [userId],
+    );
+    return r.rows.map((row) => ({
+      lectureId: row.lecture_id,
+      sessions: Number(row.sessions),
+      lastPractised: row.last.toISOString(),
+    }));
+  }
   async getDailyMastery(userId: string, lectureId: string): Promise<DailyConceptMastery[]> {
     const r = await this.pool.query<{
       day: Date;
@@ -101,9 +113,22 @@ export class PostgresDb implements Db, ProgressReader {
       mistakes_caught: string;
       mistakes_missed: string;
     }>(
+      // Past days come from the daily_mastery aggregate. Today is computed from the raw events:
+      // the refresh policy materialises the current (unfinished) day every 15 minutes, so the
+      // aggregate alone would hide anything taught since the last refresh from the live progress page.
       `SELECT day, concept_id, best_score, explanations, mistakes_caught, mistakes_missed
        FROM daily_mastery
        WHERE user_id = $1 AND lecture_id = $2 AND day >= now() - make_interval(days => $3)
+         AND day < time_bucket(INTERVAL '1 day', now())
+       UNION ALL
+       SELECT time_bucket(INTERVAL '1 day', time) AS day, concept_id,
+              max(CASE WHEN event_type = 'explained' THEN score END) AS best_score,
+              sum(CASE WHEN event_type = 'explained' THEN 1 ELSE 0 END) AS explanations,
+              sum(CASE WHEN event_type = 'caught_mistake' THEN 1 ELSE 0 END) AS mistakes_caught,
+              sum(CASE WHEN event_type = 'fell_for_mistake' THEN 1 ELSE 0 END) AS mistakes_missed
+       FROM teach_events
+       WHERE user_id = $1 AND lecture_id = $2 AND time >= time_bucket(INTERVAL '1 day', now())
+       GROUP BY 1, 2
        ORDER BY day`,
       [userId, lectureId, PROGRESS_DAYS],
     );

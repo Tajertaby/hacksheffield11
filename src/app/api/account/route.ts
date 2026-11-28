@@ -5,9 +5,11 @@ import {
   authenticate,
   COOKIE,
   endLogin,
+  renameAccount,
   SESSION_SECONDS,
   type NewProfile,
 } from "@/lib/auth/account";
+import { clientKey, refund, takeAttempt } from "@/lib/auth/limits";
 
 const USERNAME = /^[a-z0-9_-]{3,32}$/;
 // Deliberately simple: one @, a dot in the domain, no spaces. Real checking would need a confirmation email.
@@ -48,37 +50,8 @@ const LIMITS = {
   username: 10, // failed sign-ins per username (stops password guessing on one account)
   client: 50, // failed attempts per device/network (stops guessing across many usernames)
   registrations: 20, // new accounts per device/network (stops mass sign-ups)
+  renames: 10, // username changes per account
 };
-
-/** Atomically take one attempt from a bucket; false if it's already at its limit. */
-async function takeAttempt(bucket: string, limit: number) {
-  const result = await accountPool().query(
-    `INSERT INTO learner_login_limits AS l(bucket,attempts,resets_at) VALUES($1,1,now()+interval '10 minutes')
-     ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN l.resets_at<=now() THEN 1 ELSE l.attempts+1 END,
-     resets_at=CASE WHEN l.resets_at<=now() THEN excluded.resets_at ELSE l.resets_at END
-     WHERE l.resets_at<=now() OR l.attempts<$2 RETURNING attempts`,
-    [bucket, limit],
-  );
-  return Boolean(result.rowCount);
-}
-
-/** Give an attempt back (it succeeded, or a later check rejected the request first). */
-async function refund(bucket: string) {
-  await accountPool().query("UPDATE learner_login_limits SET attempts=GREATEST(attempts-1,0) WHERE bucket=$1", [
-    bucket,
-  ]);
-}
-
-/**
- * Who is asking, for rate limiting. Behind a proxy (Cloudflare tunnel, Vercel) the first hop is
- * trustworthy; without one these headers can be spoofed, so the per-username limit still applies.
- */
-function clientKey(request: Request) {
-  const h = request.headers;
-  const ip =
-    h.get("cf-connecting-ip") ?? h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  return ip.slice(0, 64);
-}
 
 export async function POST(request: Request) {
   if (
@@ -91,7 +64,23 @@ export async function POST(request: Request) {
   try {
     let token = "";
     if (action === "logout") await endLogin(request);
-    else {
+    else if (action === "rename") {
+      const account = await accountFor(request);
+      if (!account) return json({ error: "Sign in to change your username." }, 401);
+      const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+      if (!USERNAME.test(username)) {
+        return json({ error: "Use a 3–32 character username (letters, numbers, _ or -)." }, 400);
+      }
+      if (username === account.username) return json({ ok: true, username });
+      if (!(await takeAttempt("rename:" + account.id, LIMITS.renames))) {
+        return json({ error: "Too many username changes. Try again in ten minutes." }, 429);
+      }
+      if ((await renameAccount(account.id, username)) === "taken") {
+        return json({ error: `The username “${username}” is taken. Try another.` }, 409);
+      }
+      // Renaming keeps you signed in: the login cookie is tied to the account, not the name.
+      return json({ ok: true, username });
+    } else {
       if (action !== "register" && action !== "login") return json({ error: "Unknown account action." }, 400);
       const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
       const password = body.password;
