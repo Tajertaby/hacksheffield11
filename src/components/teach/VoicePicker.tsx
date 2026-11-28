@@ -1,17 +1,17 @@
 "use client";
 import { useState } from "react";
-import { speak, stopSpeaking } from "@/lib/client/api";
+import { speak, speakLocally, stopSpeaking } from "@/lib/client/api";
 import { setVoicePref, useVoicePref } from "@/lib/client/voice-pref";
 import { getVoice, VOICES, type VoiceKey } from "@/shared/voices";
 
-export default function VoicePicker() {
+export default function VoicePicker({ localOnly = false }: { localOnly?: boolean }) {
   const selected = useVoicePref();
   const [playing, setPlaying] = useState<VoiceKey | null>(null);
 
   async function choose(key: VoiceKey) {
     setVoicePref(key);
     setPlaying(key);
-    await speak(getVoice(key).sample, key);
+    await (localOnly ? speakLocally(getVoice(key).sample, key) : speak(getVoice(key).sample, key));
     setPlaying((p) => (p === key ? null : p));
   }
 

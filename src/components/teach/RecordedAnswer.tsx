@@ -5,6 +5,7 @@ import { stopSpeaking } from "@/lib/client/api";
 
 export default function RecordedAnswer({ onText }: { onText: (text: string) => void }) {
   const [phase, setPhase] = useState<"idle" | "opening" | "recording" | "transcribing">("idle");
+  const [secondsElapsed, setSecondsElapsed] = useState(0);
   const [error, setError] = useState("");
   const active = useRef<AbortController | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -36,11 +37,14 @@ export default function RecordedAnswer({ onText }: { onText: (text: string) => v
         rec.ondataavailable = (e) => chunks.push(e.data);
         rec.onerror = () => reject(new Error("Recording failed. Check your microphone and try again."));
         rec.start();
+        setSecondsElapsed(0);
         setPhase("recording");
         const timer = setTimeout(stop, 120000);
+        const timerDisplay = setInterval(() => setSecondsElapsed((seconds) => Math.min(120, seconds + 1)), 1000);
         controller.signal.addEventListener("abort", stop, { once: true });
         rec.onstop = () => {
           clearTimeout(timer);
+          clearInterval(timerDisplay);
           controller.signal.removeEventListener("abort", stop);
           resolve(new Blob(chunks, { type: mimeType }));
         };
@@ -78,6 +82,11 @@ export default function RecordedAnswer({ onText }: { onText: (text: string) => v
               ? "Transcribing…"
               : "Record with Gemini"}
       </button>
+      {phase === "recording" && (
+        <p role="timer" className="text-center text-sm font-semibold tabular-nums">
+          Recording: {Math.floor(secondsElapsed / 60)}:{String(secondsElapsed % 60).padStart(2, "0")}
+        </p>
+      )}
       <p className="text-center text-xs">
         Record up to two minutes. Gemini transcribes the audio so you can review your answer before sending.
       </p>

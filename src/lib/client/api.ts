@@ -164,6 +164,14 @@ function speakWithBrowser(text: string, voice: VoiceKey): Promise<void> {
   });
 }
 
+/** Use the browser's installed speech engine without requesting cloud audio. */
+export async function speakLocally(text: string, voice: VoiceKey = getVoicePref()): Promise<void> {
+  stopSpeaking();
+  const generation = speechGeneration;
+  await speakWithBrowser(text, voice);
+  if (generation === speechGeneration) finishPlayback = null;
+}
+
 /** Speak as Clueless in the chosen voice: ElevenLabs via /api/tts, else the browser's speechSynthesis. */
 export async function speak(text: string, voice: VoiceKey = getVoicePref()): Promise<void> {
   stopSpeaking(); // never talk over ourselves (e.g. two previews)

@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   const owner = await ownerFor(request);
   if (!owner || !id) return NextResponse.json({ error: "File not found." }, { status: 404 });
   try {
-    const file = await getChatStore().getAttachment(owner.id, id);
+    const file = await getChatStore(owner.signedIn).getAttachment(owner.id, id);
     if (!file) return NextResponse.json({ error: "File not found." }, { status: 404 });
     const inline = file.mediaType.startsWith("image/") || file.mediaType === "application/pdf";
     return new NextResponse(Buffer.from(file.data), {

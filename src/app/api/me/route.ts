@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   if (!owner) return NextResponse.json({ error: "Open the app in a browser to export your data." }, { status: 400 });
   try {
     const account = owner.signedIn ? await accountFor(request) : null;
-    const store = getChatStore();
+    const store = getChatStore(owner.signedIn);
     const summaries = await store.listThreads(owner.id);
     const chats = (await Promise.all(summaries.map((t) => store.getThread(owner.id, t.id)))).filter(Boolean);
     const data = {
@@ -54,7 +54,7 @@ export async function DELETE(request: Request) {
   if (!owner) return NextResponse.json({ error: "Nothing to delete." }, { status: 400 });
   try {
     const practice = await getGuestDb().deleteUserData(owner.id);
-    const chats = await getChatStore().deleteAllThreads(owner.id);
+    const chats = await getChatStore(owner.signedIn).deleteAllThreads(owner.id);
     let account = false;
     if (owner.signedIn) {
       const pool = accountPool();
