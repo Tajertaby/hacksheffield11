@@ -76,7 +76,7 @@ Markers: `[ ]` todo · `[~]` in progress (add your initial) · `[?]` built, not 
 ## M4 · Demo ready (H19–24)
 
 - [ ] Code freeze at H21. No new features after this.
-- [ ] Demo lecture pre-processed and cached. ✓ when: no ingest runs during the demo
+- [x] Demo lecture pre-processed and cached. ✓ when: no ingest runs during the demo
 - [?] Pitch script (hook, live judge moment, report, eval table, risks, close). ✓ when: under 3 minutes
 - [ ] Rehearsed 5+ times. ✓ when: no stumbles twice in a row
 - [ ] Backup video recorded. ✓ when: saved on two laptops
@@ -104,3 +104,5 @@ Markers: `[ ]` todo · `[~]` in progress (add your initial) · `[?]` built, not 
 - 28 Nov · Ask AI image creation is built (createImage tool, GEMINI_IMAGE_MODEL, default gemini-2.5-flash-image) but every Gemini image model returns 429 with a free-tier limit of 0 for this key. Next step: enable billing on the Gemini project; no code change needed. Until then the chat says image creation isn't available.
 - 28 Nov · PR #15 verified through the phone link (headless Chrome): all pages load, French translation works, and a full catch loop ran (planted mistake → objection → Caught it! → notebook strike-through). Mic ring, waveform and spoken replies in other languages still need a real-phone check.
 - 28 Nov · ML service live check: knowledge tracing scored one perfect first explanation at 60% P(knows) (score 100%), the demo lecture split into 4 chapters (0–300s hash/integer/function, 300–560s keys/bucket/collision, …), the bandit picked step_by_step and after three 👍 reported it as the favourite (mean 0.8), and delete left no stats. With ML_SERVICE_URL pointing at a dead port, progress, chat and delete all still worked. To run it: `cd ml-service && .venv/bin/uvicorn app.main:app --port 8000`, then set ML_SERVICE_URL=http://127.0.0.1:8000.
+- 28 Nov · Demo lecture: How Hash Maps Work is bundled (src/shared/fixtures/demo-pack.ts), always present in the in-memory db, and the teach page falls back to it with no network. The live link server ran several full sessions with zero ingest log lines.
+- 28 Nov · PR #16 verified through the phone link with the ML service on: knowledge tracing (readiness 23%, review next), 4 auto-chapters on the report, the bandit learned "worked examples" after three 👍, and delete cleared its stats. The user confirmed the link works on their phone.
