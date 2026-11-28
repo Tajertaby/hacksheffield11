@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatTime, type GapReport, type StudyPack } from "@/shared/contract";
 import { demoPack } from "@/shared/fixtures/demo-pack";
-import { getReport, getStudyPack, MOCK } from "@/lib/client/api";
+import { getProgress, getReport, getStudyPack, MOCK } from "@/lib/client/api";
+import type { Progress } from "@/lib/db/progress";
 import { isLocalSession, localReport, localSessionLectureId } from "@/lib/client/local-engine";
 import { getCachedPack } from "@/lib/client/identity";
 import ConceptMap from "./ConceptMap";
+import ProgressChart from "./ProgressChart";
 import { STATUS_STYLE } from "./status";
 
 const reportKey = (id: string) => `clueless:report:${id}`;
@@ -18,6 +20,7 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
   const [source, setSource] = useState<"server" | "cache" | "local">("server");
   const [open, setOpen] = useState<string | null>(null);
+  const [progress, setProgress] = useState<Progress | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -38,6 +41,7 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
         try {
           r = await getReport(sessionId);
           localStorage.setItem(reportKey(sessionId), JSON.stringify(r));
+          void getProgress(sessionId).then((p) => !cancelled && setProgress(p));
         } catch {
           const cached = localStorage.getItem(reportKey(sessionId));
           if (cached) {
@@ -116,6 +120,8 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
           then teach Clueless again.
         </p>
       )}
+
+      {progress && progress.days.length >= 2 && <ProgressChart progress={progress} />}
 
       <section className="mb-6" aria-label="Concept map">
         <ConceptMap concepts={report.concepts} onSelect={select} />

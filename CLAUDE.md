@@ -140,3 +140,10 @@ traces, escalations and the bandit. **Planned routes**: `/api/users`, `/api/user
 
 H12 **full loop works end-to-end** · H12–16 planned 1–3 · H16–19 planned 4–7, polish ·
 H21 code freeze, rehearse, record backup video, post on Devpost + socials.
+
+<!-- prettier-ignore-start -->
+<!-- entire-agent:begin -->
+Read .entire/agent-guide.md for this repository's workflow, source inspection, and verification guidance.
+@.entire/agent-guide.md
+<!-- entire-agent:end -->
+<!-- prettier-ignore-end -->

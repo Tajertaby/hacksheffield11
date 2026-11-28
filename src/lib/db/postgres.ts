@@ -1,8 +1,9 @@
 import { Pool } from "pg";
 import type { Db, GapReport, Session, StudyPack, TeachEvent } from "@/shared/contract";
 import { buildGapReport } from "@/shared/engine";
+import { PROGRESS_DAYS, type DailyConceptMastery, type ProgressReader } from "./progress";
 
-export class PostgresDb implements Db {
+export class PostgresDb implements Db, ProgressReader {
   constructor(private pool: Pool) {}
 
   static fromUrl(url: string) {
@@ -88,6 +89,32 @@ export class PostgresDb implements Db {
       eventType: row.event_type,
       score: row.score,
       ...(row.detail ? { detail: row.detail } : {}),
+    }));
+  }
+
+  async getDailyMastery(userId: string, lectureId: string): Promise<DailyConceptMastery[]> {
+    const r = await this.pool.query<{
+      day: Date;
+      concept_id: string;
+      best_score: number | null;
+      explanations: string;
+      mistakes_caught: string;
+      mistakes_missed: string;
+    }>(
+      `SELECT day, concept_id, best_score, explanations, mistakes_caught, mistakes_missed
+       FROM daily_mastery
+       WHERE user_id = $1 AND lecture_id = $2 AND day >= now() - make_interval(days => $3)
+       ORDER BY day`,
+      [userId, lectureId, PROGRESS_DAYS],
+    );
+    // sum() comes back as bigint, which pg returns as a string.
+    return r.rows.map((row) => ({
+      day: row.day.toISOString(),
+      conceptId: row.concept_id,
+      bestScore: row.best_score,
+      explanations: Number(row.explanations),
+      mistakesCaught: Number(row.mistakes_caught),
+      mistakesMissed: Number(row.mistakes_missed),
     }));
   }
 
