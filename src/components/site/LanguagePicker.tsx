@@ -2,7 +2,25 @@
 
 import { useEffect, useRef, useState } from "react";
 import { LANGUAGES, languageFor } from "@/lib/client/language";
-import { getSiteLang, setSiteLang } from "./Translator";
+
+const STORAGE_KEY = "clueless:lang";
+
+function getSiteLang() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved && LANGUAGES.some((language) => language.code === saved) ? saved : "en";
+  } catch {
+    return "en";
+  }
+}
+
+function setSiteLang(code: string) {
+  try {
+    localStorage.setItem(STORAGE_KEY, code);
+  } catch {
+    /* lasts for this visit */
+  }
+}
 
 /** Header menu for the website language. Names are shown in their own language and never translated. */
 export default function LanguagePicker() {
@@ -47,7 +65,11 @@ export default function LanguagePicker() {
             <button
               type="button"
               lang={l.code}
-              onClick={() => l.code !== code && setSiteLang(l.code)}
+              onClick={() => {
+                if (l.code === code) return;
+                setSiteLang(l.code);
+                setCode(l.code);
+              }}
               aria-current={l.code === code ? "true" : undefined}
               className={`flex min-h-11 w-full items-center rounded-md px-3 text-left ${l.code === code ? "bg-zinc-100 font-bold text-ink" : "hover:bg-zinc-50"}`}
             >
