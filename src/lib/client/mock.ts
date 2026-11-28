@@ -16,6 +16,25 @@ const events: TeachEvent[] = [];
 const turnsByConcept = new Map<string, number>();
 const plantedByConcept = new Set<string>();
 
+// Persist mock state per tab so a page refresh (e.g. on the report page) keeps the session.
+const STORE_KEY = "clueless:mock";
+const store = typeof sessionStorage === "undefined" ? null : sessionStorage;
+function save() {
+  store?.setItem(STORE_KEY, JSON.stringify({ events, turns: [...turnsByConcept], planted: [...plantedByConcept] }));
+}
+(function load() {
+  try {
+    const raw = store?.getItem(STORE_KEY);
+    if (!raw) return;
+    const s = JSON.parse(raw) as { events: TeachEvent[]; turns: [string, number][]; planted: string[] };
+    events.push(...s.events);
+    s.turns.forEach(([k, v]) => turnsByConcept.set(k, v));
+    s.planted.forEach((k) => plantedByConcept.add(k));
+  } catch {
+    /* ignore corrupt state */
+  }
+})();
+
 const words = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9]+/g) ?? []);
 
 function factCovered(fact: string, text: string): boolean {
@@ -37,6 +56,7 @@ export function mockCreateSession(userId: string, lectureId: string): Session {
   events.length = 0;
   turnsByConcept.clear();
   plantedByConcept.clear();
+  save();
   return { sessionId: `mock-${Date.now()}`, userId, lectureId, createdAt: new Date().toISOString() };
 }
 
@@ -64,6 +84,7 @@ export function mockTurn(req: TurnRequest): TurnResponse {
   if (caughtMistake === false) events.push({ ...base, eventType: "fell_for_mistake", detail: req.pendingMistake! });
 
   const grade = { factStatuses, score, caughtMistake };
+  queueMicrotask(save); // after this turn's events are pushed
 
   // Decide (plain TS): plant on the first turn of concept 1, or on turn 2 of later concepts when doing well.
   const shouldPlant =

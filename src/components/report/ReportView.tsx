@@ -1,0 +1,189 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { formatTime, type GapReport, type StudyPack } from "@/shared/contract";
+import { demoPack } from "@/shared/fixtures/demo-pack";
+import { getReport, getStudyPack } from "@/lib/client/api";
+import { getCachedPack } from "@/lib/client/identity";
+import ConceptMap from "./ConceptMap";
+import { STATUS_STYLE } from "./status";
+
+const reportKey = (id: string) => `clueless:report:${id}`;
+
+export default function ReportView({ sessionId }: { sessionId: string }) {
+  const [report, setReport] = useState<GapReport | null>(null);
+  const [pack, setPack] = useState<StudyPack | null>(null);
+  const [state, setState] = useState<"loading" | "ok" | "error">("loading");
+  const [fromCache, setFromCache] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let r: GapReport | null = null;
+      try {
+        r = await getReport(sessionId);
+        localStorage.setItem(reportKey(sessionId), JSON.stringify(r));
+      } catch {
+        const cached = localStorage.getItem(reportKey(sessionId));
+        if (cached) {
+          r = JSON.parse(cached) as GapReport;
+          setFromCache(true);
+        }
+      }
+      if (cancelled) return;
+      if (!r) return setState("error");
+      let p: StudyPack | null = getCachedPack(r.lectureId) ?? (r.lectureId === demoPack.lectureId ? demoPack : null);
+      if (!p) p = await getStudyPack(r.lectureId).catch(() => null);
+      if (cancelled) return;
+      setReport(r);
+      setPack(p);
+      setState("ok");
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
+
+  function select(conceptId: string) {
+    setOpen(conceptId);
+    document.getElementById(`concept-${conceptId}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  if (state === "loading") return <p className="p-8 text-center text-zinc-500">Building your gap report…</p>;
+  if (state === "error" || !report) {
+    return (
+      <div className="p-8 text-center">
+        <p className="mb-4">We couldn&apos;t load this report.</p>
+        <Link href="/" className="underline">
+          Back home
+        </Link>
+      </div>
+    );
+  }
+
+  const overall = report.concepts.length
+    ? report.concepts.reduce((s, c) => s + c.mastery, 0) / report.concepts.length
+    : 0;
+  const weakest = [...report.concepts].sort((a, b) => a.mastery - b.mastery)[0];
+
+  return (
+    <main className="mx-auto w-full max-w-2xl p-4 pb-16">
+      <header className="mb-6">
+        <p className="text-xs uppercase tracking-wide text-zinc-500">Gap report</p>
+        <h1 className="text-2xl font-bold">{pack?.title ?? "Your session"}</h1>
+        {fromCache && <p className="mt-1 text-sm text-zinc-500">Offline: showing your saved report.</p>}
+      </header>
+
+      <section className="mb-6 grid grid-cols-2 gap-3" aria-label="Summary">
+        <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+          <p className="text-sm text-zinc-500">Overall understanding</p>
+          <p className="text-3xl font-bold">{Math.round(overall * 100)}%</p>
+        </div>
+        <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+          <p className="text-sm text-zinc-500">Mistakes caught</p>
+          <p className="text-3xl font-bold">
+            {report.mistakesCaught}
+            <span className="text-lg text-zinc-400"> / {report.mistakesPlanted}</span>
+          </p>
+        </div>
+      </section>
+
+      {weakest && weakest.status !== "green" && (
+        <p className="mb-6 rounded-xl bg-zinc-100 p-4 text-sm dark:bg-zinc-900">
+          Start with <strong>{weakest.name}</strong>: rewatch {formatTime(weakest.rewatch.tStart)}–
+          {formatTime(weakest.rewatch.tEnd)}, then teach Clueless again.
+        </p>
+      )}
+
+      <section className="mb-6" aria-label="Concept map">
+        <ConceptMap concepts={report.concepts} onSelect={select} />
+      </section>
+
+      <section aria-label="Concepts" className="flex flex-col gap-4">
+        {report.concepts.map((c) => {
+          const s = STATUS_STYLE[c.status];
+          const segments = (pack?.transcript ?? []).filter((t) => t.end > c.rewatch.tStart && t.start < c.rewatch.tEnd);
+          const isOpen = open === c.conceptId;
+          return (
+            <article
+              key={c.conceptId}
+              id={`concept-${c.conceptId}`}
+              className="scroll-mt-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <h2 className="font-semibold">{c.name}</h2>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${s.pill}`}>
+                  {s.icon} {s.label}
+                </span>
+              </div>
+
+              <div
+                className="mt-3 h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
+                role="meter"
+                aria-label={`${c.name} mastery`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(c.mastery * 100)}
+              >
+                <div className={`h-full ${s.bar}`} style={{ width: `${Math.round(c.mastery * 100)}%` }} />
+              </div>
+              <p className="mt-1 text-xs text-zinc-500">{Math.round(c.mastery * 100)}% mastery</p>
+
+              {c.gaps.length > 0 ? (
+                <div className="mt-3">
+                  <p className="text-sm font-medium">What you missed</p>
+                  <ul className="mt-1 list-disc pl-5 text-sm text-zinc-700 dark:text-zinc-300">
+                    {c.gaps.map((g, i) => (
+                      <li key={i}>{g}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">You covered everything here.</p>
+              )}
+
+              <button
+                onClick={() => setOpen(isOpen ? null : c.conceptId)}
+                aria-expanded={isOpen}
+                aria-controls={`rewatch-${c.conceptId}`}
+                className="mt-3 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium dark:border-zinc-700"
+              >
+                ▶ Rewatch {formatTime(c.rewatch.tStart)}–{formatTime(c.rewatch.tEnd)}
+              </button>
+              {isOpen && (
+                <div id={`rewatch-${c.conceptId}`} className="mt-3 rounded-lg bg-zinc-50 p-3 text-sm dark:bg-zinc-900">
+                  {segments.length ? (
+                    <ul className="flex flex-col gap-2">
+                      {segments.map((t) => (
+                        <li key={t.start}>
+                          <span className="mr-2 font-mono text-xs text-zinc-500">{formatTime(t.start)}</span>
+                          {t.text}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-zinc-500">Transcript not available offline.</p>
+                  )}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </section>
+
+      <div className="mt-8 flex justify-center gap-3">
+        <Link
+          href={`/teach/${encodeURIComponent(report.lectureId)}`}
+          className="rounded-lg bg-black px-5 py-3 font-medium text-white dark:bg-white dark:text-black"
+        >
+          Teach it again
+        </Link>
+        <Link href="/" className="rounded-lg border px-5 py-3 font-medium">
+          Home
+        </Link>
+      </div>
+    </main>
+  );
+}
