@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ownerFor } from "@/lib/auth/limits";
-import { getDb } from "@/lib/db";
+import { getGuestDb } from "@/lib/db";
 import { buildProgress } from "@/lib/db/progress";
 
 const MAX_LECTURES = 8;
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   const owner = await ownerFor(request);
   if (!owner) return NextResponse.json({ error: "Open the app in a browser to see your progress." }, { status: 400 });
   try {
-    const db = getDb();
+    const db = getGuestDb();
     const practised = (await db.listPractisedLectures(owner.id)).slice(0, MAX_LECTURES);
     const lectures = (
       await Promise.all(

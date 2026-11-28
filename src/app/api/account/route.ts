@@ -3,6 +3,7 @@ import {
   accountFor,
   accountPool,
   authenticate,
+  changePassword,
   COOKIE,
   endLogin,
   renameAccount,
@@ -10,6 +11,7 @@ import {
   type NewProfile,
 } from "@/lib/auth/account";
 import { clientKey, refund, takeAttempt } from "@/lib/auth/limits";
+import { auth0Configured } from "@/lib/auth/auth0";
 
 const USERNAME = /^[a-z0-9_-]{3,32}$/;
 // Deliberately simple: one @, a dot in the domain, no spaces. Real checking would need a confirmation email.
@@ -31,13 +33,14 @@ function logFailure(where: string, err: unknown) {
 export async function GET(request: Request) {
   try {
     const account = await accountFor(request);
-    if (!account) return json({ account: null });
+    // auth0: whether to offer "Continue with Auth0" on the sign-in page.
+    if (!account) return json({ account: null, auth0: auth0Configured() });
     const history = await accountPool().query<{ id: string; title: string; date: string }>(
       "SELECT s.session_id AS id,p.title,s.created_at AS date FROM sessions s JOIN study_packs p ON p.lecture_id=s.lecture_id WHERE s.user_id=$1 ORDER BY s.created_at DESC LIMIT 50",
       [account.id],
     );
-    const { username, fullName, email, phone } = account;
-    return json({ account: { username, fullName, email, phone }, history: history.rows });
+    const { username, fullName, email, phone, hasPassword } = account;
+    return json({ account: { username, fullName, email, phone, hasPassword }, history: history.rows });
   } catch (err) {
     logFailure("GET /api/account", err);
     return json({ error: "Accounts are temporarily unavailable." }, 503);
@@ -53,6 +56,34 @@ const LIMITS = {
   renames: 10, // username changes per account
 };
 
+/**
+ * Signed-in only. A wrong current password counts against the same per-username limit as failed
+ * sign-ins, so this can't be used to guess passwords faster. The login cookie is left as it is.
+ */
+async function changePasswordAction(request: Request, body: Record<string, unknown>) {
+  const { currentPassword, newPassword } = body;
+  if (typeof currentPassword !== "string" || !currentPassword || currentPassword.length > 128) {
+    return json({ error: "Enter your current password." }, 400);
+  }
+  if (typeof newPassword !== "string" || newPassword.length < 12 || newPassword.length > 128) {
+    return json({ error: "Use a new password of 12 to 128 characters." }, 400);
+  }
+  if (newPassword === currentPassword) {
+    return json({ error: "Your new password must be different from your current one." }, 400);
+  }
+  const account = await accountFor(request);
+  if (!account) return json({ error: "Sign in to change your password." }, 401);
+  const user = "user:" + account.username;
+  if (!(await takeAttempt(user, LIMITS.username))) {
+    return json({ error: "Too many attempts. Try again in ten minutes." }, 429);
+  }
+  if ((await changePassword(request, account.id, currentPassword, newPassword)) === "wrong_password") {
+    return json({ error: "Your current password is incorrect." }, 401);
+  }
+  await refund(user);
+  return json({ ok: true });
+}
+
 export async function POST(request: Request) {
   if (
     request.headers.get("x-clueless-account") !== "1" ||
@@ -62,6 +93,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const action = body?.action;
   try {
+    if (action === "change_password") return await changePasswordAction(request, body);
     let token = "";
     if (action === "logout") await endLogin(request);
     else if (action === "rename") {

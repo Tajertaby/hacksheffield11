@@ -65,7 +65,7 @@ export default function PocketView({
           <p className="text-lg font-semibold">{concept?.name}</p>
         </div>
         <button onClick={onExit} className="rounded-lg border border-zinc-700 px-3 py-2 text-sm">
-          Exit
+          Exit pocket mode
         </button>
       </header>
 

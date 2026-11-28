@@ -14,8 +14,10 @@ export default function PrivacyPage() {
           <li>if you have an account: your name, username, email and phone number</li>
         </ul>
         <p>
-          Signed out, this is tied to this browser. Practising with <strong>On-device practice</strong> switched on
-          keeps everything on your phone and sends nothing to the server.
+          Signed out, your practice isn&apos;t saved: it&apos;s kept on the server for a few hours so you can read your
+          report, then deleted. Ask AI chats are kept for this browser. Practising with{" "}
+          <strong>On-device practice</strong> switched on keeps everything on your phone and sends nothing to the
+          server.
         </p>
       </div>
       <YourData />

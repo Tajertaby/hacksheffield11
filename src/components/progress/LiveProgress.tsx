@@ -150,11 +150,11 @@ export default function LiveProgress() {
             .{" "}
             {!data?.signedIn && (
               <>
-                This is this device&apos;s practice.{" "}
+                You&apos;re signed out, so this practice is only kept for a few hours.{" "}
                 <Link href="/sign-in" className="font-semibold text-ink underline underline-offset-2">
                   Sign in
                 </Link>{" "}
-                to keep it across devices.
+                to save your progress.
               </>
             )}
           </p>

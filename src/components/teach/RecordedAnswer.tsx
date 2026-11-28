@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { stopSpeaking } from "@/lib/client/api";
 
 export default function RecordedAnswer({ onText }: { onText: (text: string) => void }) {
   const [phase, setPhase] = useState<"idle" | "opening" | "recording" | "transcribing">("idle");
@@ -11,6 +12,7 @@ export default function RecordedAnswer({ onText }: { onText: (text: string) => v
 
   async function record() {
     if (active.current) return;
+    stopSpeaking(); // answering cuts Clueless off, and the mic shouldn't record its voice
     const controller = new AbortController();
     active.current = controller;
     setError("");

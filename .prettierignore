@@ -2,3 +2,6 @@
 package-lock.json
 # Rewritten by `next dev`; formatting it would just churn.
 AGENTS.md
+# Entire session scratch files (gitignored)
+.entire/tmp/
+.entire/logs/

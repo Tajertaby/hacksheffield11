@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { privateSession } from "@/lib/auth/account";
-import { getDb } from "@/lib/db";
+import { getGuestDb } from "@/lib/db";
 import { isValidId } from "@/lib/db/validate";
 
 export async function GET(request: Request) {
   const sessionId = new URL(request.url).searchParams.get("sessionId");
   if (!sessionId) return NextResponse.json({ error: "sessionId is required" }, { status: 400 });
   if (!isValidId(sessionId)) return NextResponse.json({ error: "Invalid sessionId" }, { status: 400 });
-  let db = getDb();
+  let db = getGuestDb();
   try {
     if (sessionId.startsWith("acct-")) {
       const owned = await privateSession(request, sessionId);

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { accountFor, accountPool, type Account } from "@/lib/auth/account";
-import { getDb } from "@/lib/db";
+import { getDb, getGuestDb } from "@/lib/db";
 import { isValidId } from "@/lib/db/validate";
 
 const reason = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -53,5 +53,6 @@ export async function POST(request: Request) {
   }
 
   const anonymousId = body.userId.startsWith("acct-") ? crypto.randomUUID() : body.userId;
-  return NextResponse.json(await db.createSession(anonymousId, body.lectureId));
+  // No account: the session lives in memory only and is never saved.
+  return NextResponse.json(await getGuestDb().createSession(anonymousId, body.lectureId));
 }

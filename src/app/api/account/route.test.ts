@@ -21,6 +21,7 @@ const pool = {
 };
 const authenticate = vi.fn();
 const renameAccount = vi.fn();
+const changePassword = vi.fn<(...a: unknown[]) => Promise<string>>(async () => "changed");
 const accountFor = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => null);
 
 vi.mock("@/lib/auth/account", () => ({
@@ -29,6 +30,7 @@ vi.mock("@/lib/auth/account", () => ({
   accountPool: () => pool,
   accountFor: (...a: unknown[]) => accountFor(...a),
   authenticate: (...a: unknown[]) => authenticate(...a),
+  changePassword: (...a: unknown[]) => changePassword(...a),
   endLogin: vi.fn(async () => {}),
   renameAccount: (...a: unknown[]) => renameAccount(...a),
 }));
@@ -64,6 +66,8 @@ beforeEach(() => {
   renameAccount.mockReset();
   accountFor.mockReset();
   accountFor.mockResolvedValue(null);
+  changePassword.mockReset();
+  changePassword.mockResolvedValue("changed");
 });
 
 describe("POST /api/account rate limits", () => {
@@ -208,5 +212,60 @@ describe("POST /api/account rename", () => {
     accountFor.mockResolvedValue(null);
     expect((await rename("fine_name")).status).toBe(401);
     expect(renameAccount).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/account change_password", () => {
+  const sam = { id: "acct-1", username: "sam", fullName: null, email: null, phone: null };
+  const change = (currentPassword: unknown, newPassword: unknown) =>
+    post({ action: "change_password", currentPassword, newPassword });
+
+  it("needs a signed-in account", async () => {
+    accountFor.mockResolvedValueOnce(null);
+    expect((await change("old password", "a brand new password")).status).toBe(401);
+    expect(changePassword).not.toHaveBeenCalled();
+  });
+
+  it("checks the new password before touching the account", async () => {
+    for (const [cur, next] of [
+      ["", "a brand new password"],
+      ["old password", "too short"],
+      ["old password", "x".repeat(129)],
+      ["same password!!", "same password!!"],
+      [42, "a brand new password"],
+    ]) {
+      expect((await change(cur, next)).status).toBe(400);
+    }
+    expect(changePassword).not.toHaveBeenCalled();
+  });
+
+  it("changes it, keeps this device signed in, and doesn't use up an attempt", async () => {
+    accountFor.mockResolvedValueOnce(sam);
+    const res = await change("old password", "a brand new password");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(changePassword).toHaveBeenCalledWith(expect.any(Request), "acct-1", "old password", "a brand new password");
+    expect(limits.get("user:sam")).toBe(0);
+  });
+
+  it("rejects a wrong current password, and those count towards the sign-in limit", async () => {
+    changePassword.mockResolvedValue("wrong_password");
+    for (let i = 0; i < 10; i++) {
+      accountFor.mockResolvedValueOnce(sam);
+      expect((await change("guess " + i, "a brand new password")).status).toBe(401);
+    }
+    accountFor.mockResolvedValueOnce(sam);
+    expect((await change("guess 11", "a brand new password")).status).toBe(429);
+  });
+});
+
+describe("GET /api/account when signed out", () => {
+  it("says whether Auth0 sign-in is available", async () => {
+    for (const k of ["AUTH0_DOMAIN", "AUTH0_CLIENT_ID", "AUTH0_CLIENT_SECRET", "AUTH0_SECRET"]) delete process.env[k];
+    accountFor.mockResolvedValueOnce(null);
+    expect(await (await GET(new Request("http://localhost/api/account"))).json()).toEqual({
+      account: null,
+      auth0: false,
+    });
   });
 });

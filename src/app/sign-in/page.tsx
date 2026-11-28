@@ -12,6 +12,17 @@ export default function SignInPage() {
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
+    const auth0Problem = new URLSearchParams(window.location.search).get("auth0");
+    if (auth0Problem) {
+      // Shown once: drop the flag from the address bar.
+      window.history.replaceState(null, "", window.location.pathname);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setError(
+        auth0Problem === "unavailable"
+          ? "Auth0 signed you in, but accounts are unavailable right now. Please try again."
+          : "Auth0 sign-in didn’t complete. Please try again.",
+      );
+    }
     readAccount()
       .then((data) => {
         if (active) setView(data);
@@ -152,6 +163,7 @@ export default function SignInPage() {
             </p>
           )}
         </section>
+        {account.hasPassword !== false && <ChangePassword />}
         <p className="text-sm text-zinc-600">
           Want a copy of your data, or to delete your account?{" "}
           <Link href="/privacy" className="font-semibold text-ink underline underline-offset-2">
@@ -174,6 +186,18 @@ export default function SignInPage() {
             : "Sign in to see your practice history and reports."}
         </p>
       </div>
+      {view.auth0 && (
+        <div className="flex w-full flex-col gap-3">
+          {/* A plain link, not next/link: prefetching it would start a login. */}
+          <a href="/auth/login" className="btn btn-secondary w-full">
+            Continue with Auth0
+          </a>
+          <p className="text-center text-xs text-zinc-500">Google and other sign-in options, through Auth0.</p>
+          <p className="flex items-center gap-3 text-xs text-zinc-500 uppercase before:h-px before:flex-1 before:bg-zinc-300 after:h-px after:flex-1 after:bg-zinc-300 dark:before:bg-zinc-700 dark:after:bg-zinc-700">
+            or
+          </p>
+        </div>
+      )}
       <form
         key={register ? "register" : "login"}
         className="card flex w-full flex-col gap-4 p-6"
@@ -300,6 +324,129 @@ export default function SignInPage() {
         You don’t need an account to practise. Signing in just keeps your history across devices.
       </p>
     </main>
+  );
+}
+
+function ChangePassword() {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+
+  async function change(form: HTMLFormElement) {
+    const data = new FormData(form);
+    const newPassword = String(data.get("newPassword") ?? "");
+    if (newPassword !== data.get("confirmPassword")) return setError("The new passwords don’t match.");
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/account", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-clueless-account": "1" },
+        body: JSON.stringify({ action: "change_password", currentPassword: data.get("currentPassword"), newPassword }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      form.reset();
+      setOpen(false);
+      setDone(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn’t reach the server.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="password-heading" className="flex flex-col gap-3">
+      <h2 id="password-heading" className="text-lg font-semibold">
+        Password
+      </h2>
+      {done && (
+        <p role="status" className="card p-4 text-sm text-zinc-700 dark:text-zinc-300">
+          Password changed. Any other devices you were signed in on have been signed out.
+        </p>
+      )}
+      {open ? (
+        <form
+          className="card flex flex-col gap-4 p-6"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void change(e.currentTarget);
+          }}
+        >
+          <label className="field">
+            Current password
+            <input
+              className="input"
+              required
+              type="password"
+              name="currentPassword"
+              autoComplete="current-password"
+              maxLength={128}
+            />
+          </label>
+          <label className="field">
+            New password
+            <input
+              className="input"
+              required
+              type="password"
+              name="newPassword"
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={128}
+              aria-describedby="new-password-hint"
+            />
+            <span id="new-password-hint" className="text-xs font-normal text-zinc-500">
+              At least 12 characters.
+            </span>
+          </label>
+          <label className="field">
+            Confirm new password
+            <input
+              className="input"
+              required
+              type="password"
+              name="confirmPassword"
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={128}
+            />
+          </label>
+          {error && <ErrorText>{error}</ErrorText>}
+          <div className="flex gap-2">
+            <button disabled={busy} className="btn btn-primary">
+              {busy ? "Please wait…" : "Change password"}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              className="btn btn-secondary"
+              onClick={() => {
+                setOpen(false);
+                setError("");
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              setOpen(true);
+              setDone(false);
+            }}
+          >
+            Change password
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 
