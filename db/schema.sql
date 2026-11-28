@@ -1,0 +1,62 @@
+-- Clueless schema for Tiger Data (Postgres + TimescaleDB). Idempotent: safe to re-run.
+-- Run with: npx tsx scripts/migrate.ts
+
+CREATE EXTENSION IF NOT EXISTS timescaledb;
+
+CREATE TABLE IF NOT EXISTS study_packs (
+  lecture_id  text PRIMARY KEY,
+  title       text NOT NULL,
+  pack        jsonb NOT NULL,              -- full StudyPack (transcript + concepts)
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  session_id  text PRIMARY KEY,
+  user_id     text NOT NULL,
+  lecture_id  text NOT NULL REFERENCES study_packs (lecture_id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id, created_at DESC);
+
+-- One row per thing that happened while teaching: a time series, so a hypertable.
+CREATE TABLE IF NOT EXISTS teach_events (
+  time        timestamptz NOT NULL,
+  session_id  text NOT NULL,
+  user_id     text NOT NULL,
+  lecture_id  text NOT NULL,
+  concept_id  text NOT NULL,
+  event_type  text NOT NULL CHECK (event_type IN
+                ('explained', 'missed_fact', 'caught_mistake', 'fell_for_mistake', 'understood')),
+  score       double precision NOT NULL CHECK (score >= 0 AND score <= 1),
+  detail      text
+);
+SELECT create_hypertable('teach_events', by_range('time'), if_not_exists => TRUE);
+CREATE INDEX IF NOT EXISTS teach_events_session_idx ON teach_events (session_id, time);
+CREATE INDEX IF NOT EXISTS teach_events_user_idx ON teach_events (user_id, lecture_id, time DESC);
+
+-- Daily mastery per user + concept (continuous aggregate): powers "are you improving?" views.
+CREATE MATERIALIZED VIEW IF NOT EXISTS daily_mastery
+WITH (timescaledb.continuous) AS
+SELECT
+  time_bucket(INTERVAL '1 day', time)                                AS day,
+  user_id,
+  lecture_id,
+  concept_id,
+  max(CASE WHEN event_type = 'explained' THEN score END)             AS best_score,
+  avg(CASE WHEN event_type = 'explained' THEN score END)             AS avg_score,
+  sum(CASE WHEN event_type = 'explained' THEN 1 ELSE 0 END)          AS explanations,
+  sum(CASE WHEN event_type = 'caught_mistake' THEN 1 ELSE 0 END)     AS mistakes_caught,
+  sum(CASE WHEN event_type = 'fell_for_mistake' THEN 1 ELSE 0 END)   AS mistakes_missed,
+  sum(CASE WHEN event_type = 'missed_fact' THEN 1 ELSE 0 END)        AS facts_missed
+FROM teach_events
+GROUP BY day, user_id, lecture_id, concept_id
+WITH NO DATA;
+
+SELECT add_continuous_aggregate_policy('daily_mastery',
+  start_offset      => INTERVAL '30 days',
+  end_offset        => NULL,
+  schedule_interval => INTERVAL '15 minutes',
+  if_not_exists     => TRUE);
+
+-- Show today's (not yet materialized) data too.
+ALTER MATERIALIZED VIEW daily_mastery SET (timescaledb.materialized_only = false);

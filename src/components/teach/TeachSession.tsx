@@ -1,0 +1,516 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ChatMessage, StudyPack, TurnRequest, TurnResponse } from "@/shared/contract";
+import { createSession, getStudyPack, sendTurn, speak, stopSpeaking, MOCK } from "@/lib/client/api";
+import { cachePack, getCachedPack, getUserId } from "@/lib/client/identity";
+import { isLocalSession, localCreateSession, localTurn } from "@/lib/client/local-engine";
+import { earcon, isRepeatCommand, primeAudio, useWakeLock } from "@/lib/client/pocket";
+import { useSpeechRecognition } from "@/lib/client/useSpeechRecognition";
+import { demoPack } from "@/shared/fixtures/demo-pack";
+import PocketView, { type PocketState } from "./PocketView";
+import ReportView from "@/components/report/ReportView";
+
+/** In pocket mode, this much silence after speaking sends the explanation. */
+const SILENCE_MS = 2500;
+
+type Phase = "loading" | "not_found" | "ready" | "thinking" | "speaking" | "your_turn" | "complete";
+
+interface LogEntry {
+  role: ChatMessage["role"];
+  text: string;
+  tag?: "planted" | "caught" | "offline";
+}
+
+export default function TeachSession({ lectureId }: { lectureId: string }) {
+  const [pack, setPack] = useState<StudyPack | null>(null);
+  const [phase, setPhase] = useState<Phase>("loading");
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [userId, setUserId] = useState("");
+  const [conceptId, setConceptId] = useState<string | null>(null);
+  const [done, setDone] = useState<Set<string>>(new Set());
+  const [history, setHistory] = useState<ChatMessage[]>([]); // current concept only
+  const [log, setLog] = useState<LogEntry[]>([]);
+  const [pendingMistake, setPendingMistake] = useState<string | null>(null);
+  const [voiceOn, setVoiceOn] = useState(true);
+  const [offline, setOffline] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [typing, setTyping] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pocket, setPocket] = useState(false);
+  const [flash, setFlash] = useState<string | null>(null);
+  // Offline sessions show their report in place: /report/<new id> was never cached, so navigating would fail.
+  const [inlineReport, setInlineReport] = useState(false);
+
+  const stt = useSpeechRecognition();
+  const logEndRef = useRef<HTMLDivElement>(null);
+  // Refs so async turn handlers see the latest pocket setting / submit function.
+  const pocketRef = useRef(false);
+  const submitRef = useRef<(text: string) => Promise<void>>(async () => {});
+
+  useWakeLock(pocket && phase !== "ready");
+
+  // Pocket mode: auto-send after a pause in speech.
+  const { listening, transcript, stop: sttStop } = stt;
+  useEffect(() => {
+    if (!pocket || !listening || !transcript) return;
+    const t = setTimeout(() => {
+      const heard = sttStop();
+      if (heard) void submitRef.current(heard);
+    }, SILENCE_MS);
+    return () => clearTimeout(t);
+  }, [pocket, listening, transcript, sttStop]);
+
+  // Load the study pack: API → local cache → bundled demo pack.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let p: StudyPack | null = null;
+      try {
+        p = await getStudyPack(lectureId);
+      } catch {
+        setOffline(true);
+      }
+      p ??= getCachedPack(lectureId) ?? (lectureId === demoPack.lectureId ? demoPack : null);
+      if (cancelled) return;
+      if (!p) return setPhase("not_found");
+      cachePack(p);
+      setPack(p);
+      setUserId(getUserId());
+      setPhase("ready");
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [lectureId]);
+
+  useEffect(() => {
+    logEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [log, stt.transcript]);
+
+  const say = useCallback(
+    async (text: string) => {
+      if (!voiceOn && !pocketRef.current) return; // pocket mode is always voiced
+      setPhase("speaking");
+      await speak(text);
+    },
+    [voiceOn],
+  );
+
+  /** Hand the turn to the student; in pocket mode that also opens the mic. */
+  function yourTurn() {
+    setPhase("your_turn");
+    if (pocketRef.current && stt.supported) {
+      earcon("listen");
+      stt.start();
+    }
+  }
+
+  function setPocketMode(on: boolean) {
+    pocketRef.current = on;
+    setPocket(on);
+    if (on) primeAudio();
+    if (!on) {
+      if (stt.listening) stt.stop();
+      return;
+    }
+    if (phase === "your_turn" && !stt.listening && stt.supported) {
+      earcon("listen");
+      stt.start();
+    }
+  }
+
+  function pocketTap() {
+    if (phase === "speaking") return stopSpeaking();
+    if (stt.listening) {
+      const heard = stt.stop();
+      if (heard) void submit(heard);
+      return;
+    }
+    if (phase === "your_turn" && stt.supported) {
+      earcon("listen");
+      stt.start();
+    }
+  }
+
+  function showFlash(text: string) {
+    setFlash(text);
+    setTimeout(() => setFlash(null), 2500);
+  }
+
+  async function start() {
+    if (!pack) return;
+    setError(null);
+    // Offline: run the whole session on this device (graded locally, report built locally).
+    let sid: string;
+    try {
+      if (!navigator.onLine) throw new Error("offline");
+      sid = (await createSession(userId, pack.lectureId)).sessionId;
+    } catch {
+      sid = localCreateSession(userId, pack.lectureId).sessionId;
+      setOffline(true);
+    }
+    const first = pack.concepts[0];
+    const intro = `Hey, I totally missed the lecture on ${pack.title}! Can you explain ${first.name.toLowerCase()} to me?`;
+    setSessionId(sid);
+    setConceptId(first.id);
+    setHistory([{ role: "clueless", text: intro }]);
+    setLog([{ role: "clueless", text: intro }]);
+    await say(intro);
+    yourTurn();
+  }
+
+  async function submit(raw: string) {
+    const text = raw.trim();
+    if (!text || !pack || !sessionId || !conceptId || phase !== "your_turn") return;
+
+    if (pocketRef.current && isRepeatCommand(text)) {
+      const last = [...log].reverse().find((m) => m.role === "clueless");
+      if (last) await say(last.text);
+      return yourTurn();
+    }
+    if (pocketRef.current) earcon("send");
+
+    setDraft("");
+    setError(null);
+    setLog((l) => [...l, { role: "student", text }]);
+    setPhase("thinking");
+
+    const req: TurnRequest = { sessionId, userId, lectureId: pack.lectureId, conceptId, studentText: text, history, pendingMistake };
+    let res: TurnResponse;
+    let wasOffline = false;
+    if (isLocalSession(sessionId) && !MOCK) {
+      res = localTurn(pack, req);
+      wasOffline = true;
+    } else {
+      try {
+        res = await sendTurn(req);
+        setOffline(false);
+      } catch {
+        // Lost connection mid-session: grade this turn on the device so the session keeps going.
+        res = localTurn(pack, req);
+        wasOffline = true;
+        setOffline(true);
+      }
+    }
+
+    const caught = res.grade.caughtMistake === true;
+    if (caught && pocketRef.current) {
+      earcon("caught");
+      showFlash("🎯 You caught it!");
+    }
+    setLog((l) => {
+      const next = [...l];
+      if (caught) next[next.length - 1] = { ...next[next.length - 1], tag: "caught" };
+      next.push({
+        role: "clueless",
+        text: res.reply,
+        tag: wasOffline ? "offline" : res.move === "planted_mistake" ? "planted" : undefined,
+      });
+      return next;
+    });
+    setPendingMistake(res.move === "planted_mistake" ? res.plantedMistake : null);
+
+    if (res.move === "understood" && res.nextConceptId) {
+      setDone((d) => new Set(d).add(conceptId));
+      setConceptId(res.nextConceptId);
+      setHistory([{ role: "clueless", text: res.reply }]);
+    } else {
+      setHistory((h) => [...h, { role: "student", text }, { role: "clueless", text: res.reply }]);
+    }
+
+    await say(res.reply);
+
+    if (res.move === "session_complete") {
+      setDone((d) => new Set(d).add(conceptId));
+      setPhase("complete");
+      if (pocketRef.current) earcon("done");
+    } else {
+      yourTurn();
+    }
+  }
+  submitRef.current = submit;
+
+  function toggleMic() {
+    if (stt.listening) {
+      const heard = stt.stop();
+      if (heard) void submit(heard);
+    } else if (phase === "your_turn") {
+      stopSpeaking();
+      stt.start();
+    }
+  }
+
+  if (phase === "loading") {
+    return <p className="p-8 text-center text-zinc-500">Loading lecture…</p>;
+  }
+  if (phase === "not_found" || !pack) {
+    return (
+      <div className="p-8 text-center">
+        <p className="mb-4">We couldn&apos;t find that lecture.</p>
+        <Link href="/" className="underline">
+          Back home
+        </Link>
+      </div>
+    );
+  }
+
+  const currentIdx = pack.concepts.findIndex((c) => c.id === conceptId);
+  const canTalk = phase === "your_turn";
+  const reportInPlace = sessionId !== null && isLocalSession(sessionId) && !MOCK;
+
+  if (inlineReport && sessionId) return <ReportView sessionId={sessionId} />;
+
+  if (pocket && phase !== "ready") {
+    const pocketState: PocketState =
+      phase === "complete"
+        ? "complete"
+        : phase === "thinking"
+          ? "thinking"
+          : phase === "speaking"
+            ? "speaking"
+            : stt.listening
+              ? "listening"
+              : "idle";
+    return (
+      <PocketView
+        pack={pack}
+        conceptIdx={Math.max(0, currentIdx)}
+        doneCount={done.size}
+        state={pocketState}
+        transcript={stt.transcript}
+        lastReply={[...log].reverse().find((m) => m.role === "clueless")?.text ?? ""}
+        flash={flash ?? stt.error}
+        sessionId={sessionId}
+        onShowReport={reportInPlace ? () => setInlineReport(true) : undefined}
+        onTap={pocketTap}
+        onExit={() => setPocketMode(false)}
+      />
+    );
+  }
+  const status =
+    phase === "thinking"
+      ? "Clueless is thinking…"
+      : phase === "speaking"
+        ? "Clueless is talking…"
+        : stt.listening
+          ? "Listening. Tap to finish."
+          : phase === "your_turn"
+            ? "Your turn. Tap the mic and explain."
+            : "";
+
+  return (
+    <div className="mx-auto flex h-dvh w-full max-w-2xl flex-col">
+      <header className="border-b border-zinc-200 p-4 dark:border-zinc-800">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-zinc-500">Teaching Clueless</p>
+            <h1 className="text-lg font-semibold">{pack.title}</h1>
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            {MOCK && <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">mock</span>}
+            {offline && <span className="rounded bg-zinc-200 px-2 py-0.5 text-zinc-700">offline</span>}
+            {stt.supported && phase !== "ready" && (
+              <button
+                onClick={() => setPocketMode(true)}
+                className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700"
+              >
+                📱 Pocket mode
+              </button>
+            )}
+            <button
+              onClick={() => {
+                if (voiceOn) window.speechSynthesis?.cancel();
+                setVoiceOn((v) => !v);
+              }}
+              aria-pressed={voiceOn}
+              className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700"
+            >
+              {voiceOn ? "🔊 Voice on" : "🔇 Voice off"}
+            </button>
+          </div>
+        </div>
+        <ol className="mt-3 flex gap-2" aria-label="Concepts">
+          {pack.concepts.map((c, i) => {
+            const state = done.has(c.id) ? "done" : i === currentIdx ? "current" : "todo";
+            return (
+              <li
+                key={c.id}
+                aria-current={state === "current" ? "step" : undefined}
+                className={`flex-1 truncate rounded-full px-3 py-1 text-center text-xs ${
+                  state === "done"
+                    ? "bg-emerald-100 text-emerald-800"
+                    : state === "current"
+                      ? "bg-black text-white dark:bg-white dark:text-black"
+                      : "bg-zinc-100 text-zinc-500 dark:bg-zinc-900"
+                }`}
+              >
+                {state === "done" ? "✓ " : ""}
+                {c.name}
+              </li>
+            );
+          })}
+        </ol>
+      </header>
+
+      <main className="flex-1 overflow-y-auto p-4" aria-live="polite">
+        {phase === "ready" ? (
+          <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
+            <div className="text-6xl" aria-hidden>
+              🤔
+            </div>
+            <p className="max-w-sm text-zinc-600 dark:text-zinc-400">
+              Clueless missed this lecture. Explain each idea out loud. Listen carefully: sometimes they&apos;ll
+              say something wrong with total confidence. Can you catch it?
+            </p>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <button onClick={start} className="rounded-lg bg-black px-6 py-3 font-medium text-white dark:bg-white dark:text-black">
+                Start teaching
+              </button>
+              {stt.supported && (
+                <button
+                  onClick={() => {
+                    setPocketMode(true);
+                    void start();
+                  }}
+                  className="rounded-lg border border-zinc-300 px-6 py-3 font-medium dark:border-zinc-700"
+                >
+                  📱 Start in pocket mode
+                </button>
+              )}
+            </div>
+            {stt.supported && (
+              <p className="max-w-sm text-xs text-zinc-500">
+                Pocket mode is hands-free: Clueless talks, then listens. Pause to send, or say &ldquo;say that
+                again&rdquo;.
+              </p>
+            )}
+          </div>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {log.map((m, i) => (
+              <li key={i} className={`flex flex-col ${m.role === "student" ? "items-end" : "items-start"}`}>
+                <span className="mb-1 text-xs text-zinc-500">{m.role === "student" ? "You" : "Clueless"}</span>
+                <p
+                  className={`max-w-[85%] rounded-2xl px-4 py-2 ${
+                    m.role === "student"
+                      ? "bg-blue-600 text-white"
+                      : "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
+                  }`}
+                >
+                  {m.text}
+                </p>
+                {m.tag === "caught" && (
+                  <span className="mt-1 rounded bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                    🎯 You caught Clueless&apos;s mistake!
+                  </span>
+                )}
+                {m.tag === "offline" && <span className="mt-1 text-xs text-zinc-500">Offline: graded on your device</span>}
+              </li>
+            ))}
+            {stt.listening && stt.transcript && (
+              <li className="flex flex-col items-end">
+                <span className="mb-1 text-xs text-zinc-500">You (speaking)</span>
+                <p className="max-w-[85%] rounded-2xl border border-dashed border-blue-400 px-4 py-2 text-zinc-600 dark:text-zinc-300">
+                  {stt.transcript}
+                </p>
+              </li>
+            )}
+            {phase === "thinking" && <li className="text-sm text-zinc-500">Clueless is thinking…</li>}
+          </ul>
+        )}
+        <div ref={logEndRef} />
+      </main>
+
+      {phase === "complete" ? (
+        <footer className="border-t border-zinc-200 p-4 text-center dark:border-zinc-800">
+          <p className="mb-3">Session complete. Let&apos;s see what you really knew.</p>
+          {reportInPlace ? (
+            <button
+              onClick={() => setInlineReport(true)}
+              className="inline-block rounded-lg bg-black px-6 py-3 font-medium text-white dark:bg-white dark:text-black"
+            >
+              See your gap report
+            </button>
+          ) : (
+            <Link
+              href={`/report/${encodeURIComponent(sessionId ?? "")}`}
+              className="inline-block rounded-lg bg-black px-6 py-3 font-medium text-white dark:bg-white dark:text-black"
+            >
+              See your gap report
+            </Link>
+          )}
+        </footer>
+      ) : (
+        phase !== "ready" && (
+          <footer className="border-t border-zinc-200 p-4 dark:border-zinc-800">
+            <p className="mb-3 text-center text-sm text-zinc-500" role="status">
+              {status}
+            </p>
+            {(error || stt.error) && <p className="mb-2 text-center text-sm text-red-600">{error ?? stt.error}</p>}
+
+            {stt.supported && !typing ? (
+              <div className="flex flex-col items-center gap-2">
+                <button
+                  onClick={toggleMic}
+                  disabled={!canTalk && !stt.listening}
+                  aria-pressed={stt.listening}
+                  aria-label={stt.listening ? "Stop and send" : "Start talking"}
+                  className={`flex h-20 w-20 items-center justify-center rounded-full text-3xl transition disabled:opacity-40 ${
+                    stt.listening ? "animate-pulse bg-red-600 text-white" : "bg-black text-white dark:bg-white dark:text-black"
+                  }`}
+                >
+                  {stt.listening ? "■" : "🎙️"}
+                </button>
+                <button onClick={() => setTyping(true)} className="text-sm text-zinc-500 underline">
+                  Type instead
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submit(draft);
+                }}
+                className="flex gap-2"
+              >
+                <label htmlFor="explain" className="sr-only">
+                  Your explanation
+                </label>
+                <textarea
+                  id="explain"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      void submit(draft);
+                    }
+                  }}
+                  rows={2}
+                  placeholder="Explain it to Clueless…"
+                  className="flex-1 resize-none rounded-lg border border-zinc-300 bg-transparent p-2 dark:border-zinc-700"
+                />
+                <div className="flex flex-col gap-1">
+                  <button
+                    type="submit"
+                    disabled={!canTalk || !draft.trim()}
+                    className="rounded-lg bg-black px-4 py-2 font-medium text-white disabled:opacity-40 dark:bg-white dark:text-black"
+                  >
+                    Send
+                  </button>
+                  {stt.supported && (
+                    <button type="button" onClick={() => setTyping(false)} className="text-xs text-zinc-500 underline">
+                      Use mic
+                    </button>
+                  )}
+                </div>
+              </form>
+            )}
+          </footer>
+        )
+      )}
+    </div>
+  );
+}

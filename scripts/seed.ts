@@ -1,0 +1,65 @@
+// Seed the demo pack plus a week of practice history for a demo user, so the daily_mastery
+// aggregate has a visible "getting better" trend. Usage: npx tsx scripts/seed.ts
+import "./env";
+import { Client } from "pg";
+import { demoPack } from "@/shared/fixtures/demo-pack";
+
+export const DEMO_USER_ID = "demo-user";
+
+const url = process.env.DATABASE_URL;
+if (!url) {
+  console.error("DATABASE_URL is not set (the in-memory db already contains the demo pack).");
+  process.exit(1);
+}
+
+const client = new Client({
+  connectionString: url,
+  ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : { rejectUnauthorized: false },
+});
+await client.connect();
+try {
+  await client.query(
+    `INSERT INTO study_packs (lecture_id, title, pack, created_at) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (lecture_id) DO UPDATE SET title = EXCLUDED.title, pack = EXCLUDED.pack`,
+    [demoPack.lectureId, demoPack.title, JSON.stringify(demoPack), demoPack.createdAt],
+  );
+
+  // Re-seed history idempotently.
+  await client.query(`DELETE FROM teach_events WHERE user_id = $1`, [DEMO_USER_ID]);
+  await client.query(`DELETE FROM sessions WHERE user_id = $1`, [DEMO_USER_ID]);
+
+  const days = 7;
+  let rows = 0;
+  for (let d = days; d >= 1; d--) {
+    const sessionId = `seed-${d}`;
+    const day = new Date(Date.now() - d * 86_400_000);
+    await client.query(`INSERT INTO sessions (session_id, user_id, lecture_id, created_at) VALUES ($1, $2, $3, $4)`, [
+      sessionId,
+      DEMO_USER_ID,
+      demoPack.lectureId,
+      day,
+    ]);
+    const progress = (days - d) / (days - 1); // 0 → 1 over the week
+    for (const [i, c] of demoPack.concepts.entries()) {
+      const score = Math.min(1, Math.round((0.2 + 0.7 * progress - i * 0.1 + Math.random() * 0.1) * 100) / 100);
+      const t = new Date(day.getTime() + i * 120_000);
+      const ev = (type: string, s: number, detail: string | null = null) =>
+        client
+          .query(
+            `INSERT INTO teach_events (time, session_id, user_id, lecture_id, concept_id, event_type, score, detail)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+            [t, sessionId, DEMO_USER_ID, demoPack.lectureId, c.id, type, Math.max(0, s), detail],
+          )
+          .then(() => rows++);
+      await ev("explained", score);
+      if (i === 0) await ev(progress > 0.4 ? "caught_mistake" : "fell_for_mistake", score, c.misconceptions[0]);
+      const missed = c.keyFacts.slice(Math.round(score * c.keyFacts.length));
+      for (const f of missed) await ev("missed_fact", score, f);
+      await ev("understood", score);
+    }
+  }
+  await client.query(`CALL refresh_continuous_aggregate('daily_mastery', NULL, NULL)`);
+  console.log(`✓ seeded demo pack + ${days} days of history (${rows} events) for user "${DEMO_USER_ID}"`);
+} finally {
+  await client.end();
+}
