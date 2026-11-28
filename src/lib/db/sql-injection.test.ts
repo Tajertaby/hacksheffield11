@@ -29,6 +29,7 @@ describe("PostgresDb parameterizes every query", () => {
       await db.getSession(a);
       await db.getSessionEvents(a);
       await db.getGapReport(a);
+      await db.getDailyMastery(a, a);
       await db.createSession(a, a).catch(() => {}); // fake pool returns no row
       await db.saveStudyPack({ ...demoPack, lectureId: a, title: a });
       await db.logTeachEvent({
@@ -43,7 +44,7 @@ describe("PostgresDb parameterizes every query", () => {
       });
     }
 
-    expect(query.mock.calls.length).toBeGreaterThanOrEqual(ATTACKS.length * 7);
+    expect(query.mock.calls.length).toBeGreaterThanOrEqual(ATTACKS.length * 8);
     for (const [sql, params] of query.mock.calls) {
       // "$1" is also the real placeholder, so it's checked via the params below instead.
       for (const a of ATTACKS.filter((x) => x !== "$1")) expect(sql).not.toContain(a);

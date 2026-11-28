@@ -2,8 +2,9 @@
 import type { Db, GapReport, Session, StudyPack, TeachEvent } from "@/shared/contract";
 import { buildGapReport } from "@/shared/engine";
 import { demoPack } from "@/shared/fixtures/demo-pack";
+import { bucketDaily, PROGRESS_DAYS, type ProgressReader } from "./progress";
 
-export class MemoryDb implements Db {
+export class MemoryDb implements Db, ProgressReader {
   private packs = new Map<string, StudyPack>([[demoPack.lectureId, demoPack]]);
   private sessions = new Map<string, Session>();
   private events: TeachEvent[] = [];
@@ -27,6 +28,10 @@ export class MemoryDb implements Db {
   }
   async getSessionEvents(sessionId: string) {
     return this.events.filter((e) => e.sessionId === sessionId);
+  }
+  async getDailyMastery(userId: string, lectureId: string) {
+    const since = new Date(Date.now() - PROGRESS_DAYS * 86_400_000).toISOString();
+    return bucketDaily(this.events.filter((e) => e.userId === userId && e.lectureId === lectureId && e.time >= since));
   }
   async getGapReport(sessionId: string): Promise<GapReport | null> {
     const s = this.sessions.get(sessionId);

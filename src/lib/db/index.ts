@@ -4,14 +4,21 @@
 import type { Db } from "@/shared/contract";
 import { MemoryDb } from "./memory";
 import { PostgresDb } from "./postgres";
+import type { ProgressReader } from "./progress";
 
-class ResilientDb implements Db {
+/** The shared Db contract plus progress reads, which only the server needs. */
+export type AppDb = Db & ProgressReader;
+
+class ResilientDb implements AppDb {
   constructor(
-    private primary: Db,
-    private fallback: Db,
+    private primary: AppDb,
+    private fallback: AppDb,
   ) {}
 
-  private async run<K extends keyof Db>(method: K, ...args: Parameters<Db[K]>): Promise<Awaited<ReturnType<Db[K]>>> {
+  private async run<K extends keyof AppDb>(
+    method: K,
+    ...args: Parameters<AppDb[K]>
+  ): Promise<Awaited<ReturnType<AppDb[K]>>> {
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return await (this.primary[method] as any)(...args);
@@ -26,6 +33,7 @@ class ResilientDb implements Db {
   createSession = (...a: Parameters<Db["createSession"]>) => this.run("createSession", ...a);
   logTeachEvent = (...a: Parameters<Db["logTeachEvent"]>) => this.run("logTeachEvent", ...a);
   getSessionEvents = (...a: Parameters<Db["getSessionEvents"]>) => this.run("getSessionEvents", ...a);
+  getDailyMastery = (...a: Parameters<AppDb["getDailyMastery"]>) => this.run("getDailyMastery", ...a);
   // Reads also consult the fallback when Postgres has no row (e.g. the session was created during an outage,
   // or the demo pack hasn't been seeded).
   getStudyPack = async (id: string) => (await this.run("getStudyPack", id)) ?? this.fallback.getStudyPack(id);
@@ -34,9 +42,9 @@ class ResilientDb implements Db {
 }
 
 // Keep one instance across hot reloads in dev.
-const g = globalThis as unknown as { __cluelessDb?: Db };
+const g = globalThis as unknown as { __cluelessDb?: AppDb };
 
-export function getDb(): Db {
+export function getDb(): AppDb {
   if (!g.__cluelessDb) {
     const memory = new MemoryDb();
     const url = process.env.DATABASE_URL;

@@ -1,4 +1,5 @@
 import type { GapReport, Session, StudyPack, TurnRequest, TurnResponse } from "@/shared/contract";
+import type { Progress } from "@/lib/db/progress";
 import { demoPack } from "@/shared/fixtures/demo-pack";
 import { getVoice, type VoiceKey } from "@/shared/voices";
 import { mockCreateSession, mockGetReport, mockGetStudyPack, mockTurn } from "./mock";
@@ -84,6 +85,16 @@ export async function sendTurn(req: TurnRequest): Promise<TurnResponse> {
 export async function getReport(sessionId: string): Promise<GapReport> {
   if (MOCK) return mockGetReport(sessionId);
   return json(await fetch(`/api/report?sessionId=${encodeURIComponent(sessionId)}`));
+}
+
+/** Mastery per day for this session's student and lecture; null in mock mode or when it can't load. */
+export async function getProgress(sessionId: string): Promise<Progress | null> {
+  if (MOCK) return null;
+  try {
+    return await json(await fetch(`/api/report/progress?sessionId=${encodeURIComponent(sessionId)}`));
+  } catch {
+    return null;
+  }
 }
 
 let speechGeneration = 0;
