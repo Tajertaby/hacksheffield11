@@ -99,6 +99,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [stamp, setStamp] = useState<{ key: number; text: string } | null>(null);
   const [lit, setLit] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   const online = useOnline();
   const router = useRouter();
@@ -604,7 +605,8 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     >
       {!slidesOpen && (
         <aside
-          className={`hidden shrink-0 flex-col gap-3 py-6 md:flex ${showNotes ? "md:w-56 lg:w-80" : "w-56"}`}
+          id="teach-topics-sidebar"
+          className={`hidden h-full min-h-0 shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain py-6 ${sidebarOpen ? "md:flex" : ""} ${showNotes ? "w-[clamp(14rem,22vw,20rem)]" : "w-56"}`}
           aria-label="Topics and notes"
         >
           <h2 className="text-sm font-bold text-ink">Topics</h2>
@@ -612,7 +614,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
             {pack.concepts.map(renderTopic)}
           </ol>
           {showNotes && (
-            <div className="mt-3 hidden lg:block">
+            <div className="mt-3 hidden md:block">
               <Notebook notes={notes} name={voiceName} />
             </div>
           )}
@@ -622,6 +624,29 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
         <header className="border-b border-rule px-5 pt-4 pb-3 sm:px-8 [@media(max-height:500px)]:pt-2 [@media(max-height:500px)]:pb-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
+              {!slidesOpen && (
+                <button
+                  type="button"
+                  aria-label={sidebarOpen ? "Hide Topics and Notes sidebar" : "Show Topics and Notes sidebar"}
+                  aria-controls="teach-topics-sidebar"
+                  aria-expanded={sidebarOpen}
+                  title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+                  onClick={() => setSidebarOpen((open) => !open)}
+                  className="btn btn-secondary hidden min-h-10 shrink-0 px-2 md:inline-flex"
+                >
+                  <svg
+                    aria-hidden
+                    viewBox="0 0 24 24"
+                    className="h-5 w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  >
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M9 4v16" />
+                  </svg>
+                </button>
+              )}
               <div className="min-w-0">
                 <h1 translate="no" className="truncate text-lg font-extrabold tracking-tight">
                   {pack.title}
@@ -642,7 +667,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 <button
                   type="button"
                   onClick={() => setNotesOpen(true)}
-                  className="btn btn-secondary min-h-10 px-3 py-1.5 lg:hidden"
+                  className="btn btn-secondary min-h-10 px-3 py-1.5 md:hidden"
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <Image src="/notebook-purple.png" alt="" width={20} height={20} className="h-5 w-5 shrink-0" />
@@ -1013,7 +1038,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       </div>
       {showNotes && notesOpen && (
         <div
-          className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/30 lg:hidden"
+          className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/30 md:hidden"
           role="dialog"
           aria-modal="true"
           aria-label="Clueless's notebook"
