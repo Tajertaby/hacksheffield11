@@ -1,6 +1,8 @@
 // One Clueless turn: grade (LLM) → decide (plain TS) → speak (LLM-written reply).
 // Latency: ONE structured LLM call returns the grade plus a reply for every move the decide
-// step could pick this turn; TS then picks the move and its reply.
+// step could pick this turn; TS then picks the move and its reply. The output is kept compact
+// (statuses by index, only the replies that can be used), and a slow call is hedged with a
+// second identical one, since the free tier sometimes stalls for 5-90s.
 import { z } from "zod";
 import type { Db, TurnMove, TurnRequest, TurnResponse } from "@/shared/contract";
 import {
@@ -14,8 +16,11 @@ import {
 } from "@/shared/engine";
 import { fastGoogleOptions, hasGeminiKey } from "@/shared/gemini";
 import { cluelessAgent } from "./agent";
+import { hedged } from "./hedge";
 
 const LLM_TIMEOUT_MS = 4000;
+/** Start a second identical LLM call if the first hasn't answered by then (usual answer: ~1-1.5s). */
+const LLM_HEDGE_MS = Number(process.env.LLM_HEDGE_MS) || 1500;
 /** After a quota/rate-limit error, skip the LLM for a while so fallback turns stay instant. */
 const LLM_COOLDOWN_MS = 60_000;
 let llmDownUntil = 0;
@@ -42,18 +47,22 @@ export function clampReply(text: string): string {
     .join(" ");
 }
 
-function replySchema(moves: Set<TurnMove>) {
+const statusEnum = z.enum(["covered", "missing", "wrong"]);
+
+/** Compact output: statuses by index (not echoed facts), only replies this turn can use. */
+function replySchema(moves: Set<TurnMove>, factCount: number, pending: boolean) {
   const r: Record<string, z.ZodString> = {};
   if (moves.has("naive_question")) r.naiveQuestion = z.string();
   if (moves.has("planted_mistake")) r.plantedMistake = z.string();
   if (moves.has("understood")) r.understood = z.string();
   if (moves.has("session_complete")) r.complete = z.string();
-  return z.object({
-    factStatuses: z.array(z.object({ fact: z.string(), status: z.enum(["covered", "missing", "wrong"]) })),
-    caughtMistake: z.boolean().nullable(),
+  const base = {
+    statuses: z.array(statusEnum).describe(`exactly ${factCount} items: one per key fact, in order`),
     replies: z.object(r),
-  });
+  };
+  return pending ? z.object({ ...base, caughtMistake: z.boolean() }) : z.object(base);
 }
+type LlmOut = { statuses: z.infer<typeof statusEnum>[]; caughtMistake?: boolean; replies: Record<string, string> };
 
 export async function runTurn(req: TurnRequest, db: Db): Promise<TurnResponse> {
   if (!req.studentText?.trim()) throw new TurnError("studentText is required", 400);
@@ -82,6 +91,7 @@ export async function runTurn(req: TurnRequest, db: Db): Promise<TurnResponse> {
   const studentTexts = [...req.history.filter((m) => m.role === "student").map((m) => m.text), req.studentText];
   let grade: TurnResponse["grade"];
   let replies: Partial<Record<"naiveQuestion" | "plantedMistake" | "understood" | "complete", string>> = {};
+  let llmInfo = "heuristic fallback";
 
   try {
     if (!hasGeminiKey()) throw new Error("no GEMINI_API_KEY");
@@ -89,7 +99,7 @@ export async function runTurn(req: TurnRequest, db: Db): Promise<TurnResponse> {
     const prompt = [
       `LECTURE: ${pack.title}`,
       `CURRENT TOPIC: ${concept.name}`,
-      `KEY FACTS (grade these, return them verbatim and in order):`,
+      `KEY FACTS (return one status per fact, in this order):`,
       ...concept.keyFacts.map((f, i) => `${i + 1}. ${f}`),
       req.pendingMistake
         ? `PENDING PLANTED MISTAKE (you said this last turn): "${req.pendingMistake}"`
@@ -106,19 +116,24 @@ export async function runTurn(req: TurnRequest, db: Db): Promise<TurnResponse> {
       .filter(Boolean)
       .join("\n");
 
-    const res = await cluelessAgent.generate(prompt, {
-      structuredOutput: { schema: replySchema(possible) },
-      modelSettings: { temperature: 0.4 },
-      providerOptions: fastGoogleOptions,
-      abortSignal: AbortSignal.timeout(LLM_TIMEOUT_MS),
-    });
-    const out = res.object as z.infer<ReturnType<typeof replySchema>> | undefined;
-    if (!out?.factStatuses) throw new Error("LLM returned no structured output (timeout or bad JSON)");
-    // Trust our fact list, not the model's copy of it.
-    const factStatuses = concept.keyFacts.map((fact, i) => ({
-      fact,
-      status: out.factStatuses[i]?.status ?? "missing",
-    }));
+    const schema = replySchema(possible, concept.keyFacts.length, Boolean(req.pendingMistake));
+    const llmStarted = Date.now();
+    const { value: out, attempts, winner } = await hedged(
+      async (signal) => {
+        const res = await cluelessAgent.generate(prompt, {
+          structuredOutput: { schema },
+          modelSettings: { temperature: 0.4 },
+          providerOptions: fastGoogleOptions,
+          abortSignal: signal,
+        });
+        const o = res.object as LlmOut | undefined;
+        if (!o?.statuses) throw new Error("LLM returned no structured output (bad JSON or aborted)");
+        return o;
+      },
+      { hedgeAfterMs: LLM_HEDGE_MS, timeoutMs: LLM_TIMEOUT_MS },
+    );
+    llmInfo = `llm ${Date.now() - llmStarted}ms${attempts > 1 ? `, hedged (attempt ${winner} won)` : ""}`;
+    const factStatuses = concept.keyFacts.map((fact, i) => ({ fact, status: out.statuses[i] ?? "missing" }));
     grade = {
       factStatuses,
       score: scoreOf(factStatuses),
@@ -129,6 +144,7 @@ export async function runTurn(req: TurnRequest, db: Db): Promise<TurnResponse> {
     const msg = (err as Error).message ?? String(err);
     if (/quota|rate.?limit|429|RESOURCE_EXHAUSTED/i.test(msg)) llmDownUntil = Date.now() + LLM_COOLDOWN_MS;
     console.warn("[turn] LLM unavailable, using heuristic grading:", msg.split("\n")[0].slice(0, 160));
+    llmInfo = "heuristic fallback";
     grade = heuristicGrade(concept, studentTexts, req.pendingMistake, req.studentText);
   }
 
@@ -161,6 +177,7 @@ export async function runTurn(req: TurnRequest, db: Db): Promise<TurnResponse> {
     await db.logTeachEvent(e);
   }
 
+  console.log(`[turn] ${move} (${llmInfo})`);
   return {
     reply: clampReply(llmReply?.trim() ? llmReply : fallbackReply[move]),
     move,
