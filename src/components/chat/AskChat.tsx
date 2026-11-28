@@ -4,10 +4,24 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getUserId } from "@/lib/client/identity";
 
+interface Attachment {
+  id: string;
+  name: string;
+  mediaType: string;
+  kind: "upload" | "generated";
+}
 interface Message {
   role: "user" | "assistant";
   content: string;
+  attachments?: Attachment[];
+  /** Files picked on this device, shown until the saved copies load. */
+  local?: { name: string; mediaType: string; url: string }[];
 }
+
+const ACCEPT =
+  "image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain,text/markdown,text/csv,.md,.csv,.txt";
+const MAX_FILES = 3;
+const MAX_FILE_MB = 4;
 interface ThreadSummary {
   id: string;
   title: string;
@@ -16,6 +30,7 @@ interface ThreadSummary {
 
 const EXAMPLES = [
   "Explain Big-O notation with an example",
+  "Draw a simple diagram of a hash map with buckets",
   "How should I plan revision for three exams in two weeks?",
   "What's the difference between a process and a thread?",
 ];
@@ -36,7 +51,20 @@ export default function AskChat() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [listOpen, setListOpen] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
+
+  function addFiles(list: FileList | File[]) {
+    const picked = [...list];
+    const tooBig = picked.find((f) => f.size > MAX_FILE_MB * 1024 * 1024);
+    if (tooBig) setError(`"${tooBig.name}" is over ${MAX_FILE_MB} MB.`);
+    setFiles((current) => {
+      const next = [...current, ...picked.filter((f) => f.size <= MAX_FILE_MB * 1024 * 1024)];
+      if (next.length > MAX_FILES) setError(`Attach up to ${MAX_FILES} files at a time.`);
+      return next.slice(0, MAX_FILES);
+    });
+  }
 
   const loadThreads = useCallback(async () => {
     try {
@@ -69,7 +97,7 @@ export default function AskChat() {
     const response = await fetch(`/api/chat?threadId=${encodeURIComponent(id)}`, { headers: headers() });
     if (!response.ok) return setError(await errorText(response));
     const thread = (await response.json()) as { messages: Message[] };
-    setMessages(thread.messages.map(({ role, content }) => ({ role, content })));
+    setMessages(thread.messages.map(({ role, content, attachments }) => ({ role, content, attachments })));
   }
 
   function newChat() {
@@ -91,17 +119,28 @@ export default function AskChat() {
 
   async function ask(question: string) {
     const text = question.trim();
-    if (!text || busy) return;
+    const sending = files;
+    if ((!text && !sending.length) || busy) return;
     setBusy(true);
     setError("");
     setDraft("");
-    setMessages((m) => [...m, { role: "user", content: text }, { role: "assistant", content: "" }]);
+    setFiles([]);
+    const local = sending.map((f) => ({ name: f.name, mediaType: f.type, url: URL.createObjectURL(f) }));
+    setMessages((m) => [...m, { role: "user", content: text, local }, { role: "assistant", content: "" }]);
     try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { ...headers(), "content-type": "application/json" },
-        body: JSON.stringify({ threadId: activeId, message: text }),
-      });
+      let body: BodyInit;
+      const init: Record<string, string> = headers();
+      if (sending.length) {
+        const form = new FormData();
+        form.set("message", text);
+        if (activeId) form.set("threadId", activeId);
+        for (const f of sending) form.append("files", f);
+        body = form; // the browser sets the multipart content type
+      } else {
+        init["content-type"] = "application/json";
+        body = JSON.stringify({ threadId: activeId, message: text });
+      }
+      const response = await fetch("/api/chat", { method: "POST", headers: init, body });
       if (!response.ok || !response.body) throw new Error(await errorText(response));
       const id = response.headers.get("X-Thread-Id");
       if (id) setActiveId(id);
@@ -117,7 +156,16 @@ export default function AskChat() {
           return copy;
         });
       }
-      if (!received.trim()) {
+      // Reload the saved chat: it has the stored files and any image the AI created.
+      const threadId = id ?? activeId;
+      const saved = threadId
+        ? await fetch(`/api/chat?threadId=${encodeURIComponent(threadId)}`, { headers: headers() })
+        : null;
+      if (saved?.ok) {
+        const thread = (await saved.json()) as { messages: Message[] };
+        setMessages(thread.messages.map(({ role, content, attachments }) => ({ role, content, attachments })));
+        local.forEach((f) => URL.revokeObjectURL(f.url));
+      } else if (!received.trim()) {
         setMessages((m) => m.slice(0, -1));
         setError("No answer came back. Try asking again.");
       }
@@ -126,6 +174,7 @@ export default function AskChat() {
       setMessages((m) => (m[m.length - 1]?.content ? m : m.slice(0, -1)));
       setError(err instanceof Error ? err.message : "Couldn't reach the server.");
       setDraft(text);
+      setFiles(sending);
     } finally {
       setBusy(false);
     }
@@ -248,14 +297,31 @@ export default function AskChat() {
           ) : (
             <ol className="mx-auto flex max-w-3xl flex-col gap-5">
               {messages.map((m, i) => (
-                <li key={i} className={m.role === "user" ? "flex justify-end" : ""}>
+                <li key={i} className={m.role === "user" ? "flex flex-col items-end gap-2" : "flex flex-col gap-3"}>
+                  {Boolean(m.attachments?.length || m.local?.length) && (
+                    <div className={`flex flex-wrap gap-2 ${m.role === "user" ? "justify-end" : ""}`}>
+                      {m.attachments?.map((a) => (
+                        <AttachmentView key={a.id} file={a} />
+                      ))}
+                      {!m.attachments?.length &&
+                        m.local?.map((f) => (
+                          <AttachmentView key={f.url} file={{ ...f, id: f.url, kind: "upload" }} localUrl={f.url} />
+                        ))}
+                    </div>
+                  )}
                   {m.role === "user" ? (
-                    <p className="max-w-[85%] rounded-md bg-ink px-4 py-2.5 whitespace-pre-wrap text-white">
-                      {m.content}
-                    </p>
+                    m.content && (
+                      <p
+                        translate="no"
+                        className="max-w-[85%] rounded-md bg-ink px-4 py-2.5 whitespace-pre-wrap text-white"
+                      >
+                        {m.content}
+                      </p>
+                    )
                   ) : (
-                    <div className="max-w-[70ch] leading-relaxed whitespace-pre-wrap text-ink">
-                      {m.content || <span className="text-zinc-500">Thinking…</span>}
+                    <div translate="no" className="max-w-[70ch] leading-relaxed whitespace-pre-wrap text-ink">
+                      {m.content ||
+                        (busy && i === messages.length - 1 ? <span className="text-zinc-500">Thinking…</span> : null)}
                     </div>
                   )}
                 </li>
@@ -271,6 +337,26 @@ export default function AskChat() {
               {error}
             </p>
           )}
+          {files.length > 0 && (
+            <ul className="mx-auto mb-2 flex max-w-3xl flex-wrap gap-2" aria-label="Files to send">
+              {files.map((f, i) => (
+                <li
+                  key={f.name + i}
+                  className="flex items-center gap-1 rounded-md border border-rule bg-white py-1 pr-1 pl-3 text-sm"
+                >
+                  <span className="max-w-[12rem] truncate">{f.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => setFiles((list) => list.filter((_, j) => j !== i))}
+                    aria-label={`Remove ${f.name}`}
+                    className="flex h-9 w-9 items-center justify-center text-zinc-500 hover:text-pen"
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           <form
             className="mx-auto flex max-w-3xl gap-2"
             onSubmit={(e) => {
@@ -278,6 +364,42 @@ export default function AskChat() {
               void ask(draft);
             }}
           >
+            <input
+              ref={fileInput}
+              type="file"
+              multiple
+              accept={ACCEPT}
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden
+              onChange={(e) => {
+                if (e.target.files) addFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileInput.current?.click()}
+              disabled={busy || files.length >= MAX_FILES}
+              aria-label="Attach pictures or files"
+              title="Attach pictures or files (images, PDF, text)"
+              className="btn btn-secondary min-h-11 self-end px-3"
+            >
+              <svg
+                aria-hidden
+                viewBox="0 0 24 24"
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="m18.4 11.6-6.8 6.8a4.5 4.5 0 0 1-6.4-6.4l7.4-7.4a3 3 0 0 1 4.2 4.2l-7.3 7.3a1.5 1.5 0 0 1-2.1-2.1l6.7-6.7"
+                />
+              </svg>
+            </button>
             <label htmlFor="ask-input" className="sr-only">
               Your question
             </label>
@@ -291,12 +413,19 @@ export default function AskChat() {
                   void ask(draft);
                 }
               }}
+              onPaste={(e) => {
+                const pasted = [...e.clipboardData.files];
+                if (pasted.length) {
+                  e.preventDefault();
+                  addFiles(pasted);
+                }
+              }}
               rows={2}
               maxLength={2000}
-              placeholder="Ask a question…"
+              placeholder="Ask a question, attach a file, or ask for a picture…"
               className="input flex-1 resize-none"
             />
-            <button className="btn btn-primary min-h-11 self-end" disabled={busy || !draft.trim()}>
+            <button className="btn btn-primary min-h-11 self-end" disabled={busy || (!draft.trim() && !files.length)}>
               {busy ? "Answering…" : "Ask"}
             </button>
           </form>
@@ -306,5 +435,57 @@ export default function AskChat() {
         </footer>
       </section>
     </div>
+  );
+}
+
+/** An attachment or created image. Fetched with the owner header, since <img> can't send it. */
+function AttachmentView({ file, localUrl }: { file: Attachment; localUrl?: string }) {
+  const [url, setUrl] = useState<string | null>(localUrl ?? null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (localUrl) return;
+    let active = true;
+    let made: string | null = null;
+    fetch(`/api/chat/file?id=${encodeURIComponent(file.id)}`, { headers: headers() })
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((blob) => {
+        made = URL.createObjectURL(blob);
+        if (active) setUrl(made);
+      })
+      .catch(() => active && setFailed(true));
+    return () => {
+      active = false;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [file.id, localUrl]);
+
+  if (file.mediaType.startsWith("image/")) {
+    if (failed) return <span className="text-sm text-zinc-500">Image unavailable</span>;
+    if (!url)
+      return <span className="block h-40 w-56 animate-pulse rounded-md bg-zinc-200" aria-label="Loading image" />;
+    return (
+      <a href={url} target="_blank" rel="noreferrer" className="block">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a private blob URL, not an optimisable asset */}
+        <img
+          src={url}
+          alt={file.kind === "generated" ? `Image created by AI: ${file.name}` : file.name}
+          className={`rounded-md border border-rule bg-white object-contain ${file.kind === "generated" ? "max-h-[28rem] w-full max-w-md" : "max-h-48 max-w-[14rem]"}`}
+        />
+      </a>
+    );
+  }
+  return (
+    <a
+      href={url ?? undefined}
+      target="_blank"
+      rel="noreferrer"
+      aria-disabled={!url}
+      className="flex min-h-11 items-center gap-2 rounded-md border border-rule bg-white px-3 py-2 text-sm text-ink hover:border-ink"
+    >
+      <span aria-hidden className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs font-bold text-zinc-600">
+        {file.mediaType === "application/pdf" ? "PDF" : "TXT"}
+      </span>
+      <span className="max-w-[14rem] truncate">{file.name}</span>
+    </a>
   );
 }

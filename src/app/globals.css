@@ -99,6 +99,28 @@ body {
   }
 }
 
+/* Right-to-left pages (Arabic): the margin rule sits on the right, like an Arabic exercise book. */
+[dir="rtl"] .ruled {
+  background-image:
+    linear-gradient(
+      to left,
+      transparent 4.5rem,
+      rgb(196 47 38 / 0.45) 4.5rem,
+      rgb(196 47 38 / 0.45) calc(4.5rem + 1px),
+      transparent calc(4.5rem + 1px)
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(2rem - 1px),
+      var(--color-rule) calc(2rem - 1px),
+      var(--color-rule) 2rem
+    );
+}
+[dir="rtl"] .pen-strike {
+  background-position: 100% 58%;
+}
+
 /* The one orchestrated moment: the red pen striking through Clueless's claim. */
 @keyframes pen-draw {
   to {

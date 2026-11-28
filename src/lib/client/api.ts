@@ -138,15 +138,24 @@ async function fetchTts(text: string, voice: VoiceKey): Promise<string | null> {
   return url;
 }
 
+// The language Clueless speaks in (BCP 47), set by the teach page from the lecture's language.
+let speechLanguage = "en-GB";
+export function setSpeechLanguage(tag: string) {
+  speechLanguage = tag;
+}
+
 /** Browser fallback, shaped per voice so the three still sound different. */
 function speakWithBrowser(text: string, voice: VoiceKey): Promise<void> {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return Promise.resolve();
   const { fallback } = getVoice(voice);
   return new Promise<void>((resolve) => {
     const u = new SpeechSynthesisUtterance(text);
-    const english = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith("en"));
-    const match = english.find((v) => fallback.prefer.test(`${v.name} ${v.lang}`));
-    if (match ?? english[0]) u.voice = (match ?? english[0])!;
+    u.lang = speechLanguage;
+    const prefix = speechLanguage.slice(0, 2).toLowerCase();
+    const voices = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(prefix));
+    // The male/female name hints are English voice names, so they only help in English.
+    const match = prefix === "en" ? voices.find((v) => fallback.prefer.test(`${v.name} ${v.lang}`)) : undefined;
+    if (match ?? voices[0]) u.voice = (match ?? voices[0])!;
     u.pitch = fallback.pitch;
     u.rate = fallback.rate;
     finishPlayback = resolve;

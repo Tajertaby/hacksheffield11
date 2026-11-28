@@ -6,6 +6,7 @@ import OfflineBanner from "@/components/offline/OfflineBanner";
 import ServiceWorkerRegister from "@/components/offline/ServiceWorkerRegister";
 import SiteFooter from "@/components/site/SiteFooter";
 import SiteHeader from "@/components/site/SiteHeader";
+import Translator from "@/components/site/Translator";
 
 // Atkinson Hyperlegible was designed for low-vision readers; Kalam is only for red-pen marks.
 const atkinson = Atkinson_Hyperlegible_Next({
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <SiteFooter />
         </Suspense>
         <ServiceWorkerRegister />
+        <Translator />
       </body>
     </html>
   );

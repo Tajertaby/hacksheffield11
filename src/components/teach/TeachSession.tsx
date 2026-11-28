@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChatMessage, StudyPack, TurnRequest, TurnResponse } from "@/shared/contract";
-import { createSession, getStudyPack, sendTurn, speak, stopSpeaking, MOCK } from "@/lib/client/api";
+import { createSession, getStudyPack, sendTurn, setSpeechLanguage, speak, stopSpeaking, MOCK } from "@/lib/client/api";
 import { cachePack, getCachedPack, getUserId } from "@/lib/client/identity";
 import { readSlides } from "@/lib/client/slides-cache";
 import { isLocalSession, localCreateSession, localTurn, rememberTurn } from "@/lib/client/local-engine";
@@ -15,6 +15,7 @@ import { demoPack } from "@/shared/fixtures/demo-pack";
 import PocketView, { type PocketState } from "./PocketView";
 import RecordedAnswer from "./RecordedAnswer";
 import VoicePicker, { VoiceSelect } from "./VoicePicker";
+import { detectLanguage, LANGUAGES, languageFor } from "@/lib/client/language";
 import { useVoicePref } from "@/lib/client/voice-pref";
 import { getVoice } from "@/shared/voices";
 import ReportView from "@/components/report/ReportView";
@@ -69,7 +70,39 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const online = useOnline();
   const router = useRouter();
   const cloudRecording = online && !MOCK && !deviceOnly;
-  const stt = useSpeechRecognition();
+  // Clueless speaks and listens in the lecture's language: detected from the study pack,
+  // or the student's choice for this lecture (remembered on this device).
+  const [teachLang, setTeachLang] = useState<string | null>(null);
+  const detectedLang = useMemo(
+    () =>
+      pack
+        ? detectLanguage([pack.title, ...pack.concepts.flatMap((c) => [c.name, c.summary, ...c.keyFacts])].join(" "))
+        : "en",
+    [pack],
+  );
+  const lang = languageFor(teachLang ?? detectedLang);
+  useEffect(() => {
+    setSpeechLanguage(lang.speech);
+  }, [lang.speech]);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`clueless:teachLang:${lectureId}`);
+      // Browser-only preference, read after hydration.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (saved) setTeachLang(saved);
+    } catch {
+      /* storage blocked: use the detected language */
+    }
+  }, [lectureId]);
+  const chooseLang = (code: string) => {
+    setTeachLang(code);
+    try {
+      localStorage.setItem(`clueless:teachLang:${lectureId}`, code);
+    } catch {
+      /* lasts for this visit */
+    }
+  };
+  const stt = useSpeechRecognition(lang.speech);
   const voiceKey = useVoicePref();
   const logEndRef = useRef<HTMLDivElement>(null);
   // Refs so async turn handlers see the latest pocket setting / submit function.
@@ -407,7 +440,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <div className="min-w-0">
-                <h1 className="truncate text-lg font-extrabold tracking-tight">{pack.title}</h1>
+                <h1 translate="no" className="truncate text-lg font-extrabold tracking-tight">
+                  {pack.title}
+                </h1>
                 <p className="text-sm text-zinc-500 [@media(max-height:500px)]:hidden">You&apos;re teaching Clueless</p>
               </div>
             </div>
@@ -446,7 +481,11 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               </button>
             </div>
           </div>
-          <ol className="mt-4 flex gap-3 [@media(max-height:500px)]:mt-2" aria-label="Ideas in this lecture">
+          <ol
+            translate="no"
+            className="mt-4 flex gap-3 [@media(max-height:500px)]:mt-2"
+            aria-label="Ideas in this lecture"
+          >
             {pack.concepts.map((c, i) => {
               const state = done.has(c.id) ? "done" : i === currentIdx ? "current" : "todo";
               return (
@@ -492,6 +531,22 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 />{" "}
                 On-device practice (typed answers and local grading)
               </label>
+              <label className="flex items-center gap-3 text-sm">
+                <span className="font-semibold">Clueless speaks</span>
+                <select
+                  value={lang.code}
+                  onChange={(e) => chooseLang(e.target.value)}
+                  className="min-h-11 rounded-md border border-zinc-400 bg-white px-2 text-sm"
+                  translate="no"
+                >
+                  {LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.name}
+                      {l.code === detectedLang ? " (lecture language)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
               {!deviceOnly && <VoicePicker />}
               <div className="flex flex-col gap-3 sm:flex-row">
                 <button onClick={start} className="btn btn-primary px-6">
@@ -517,7 +572,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               )}
             </div>
           ) : (
-            <ul className="flex flex-col gap-3">
+            <ul translate="no" className="flex flex-col gap-3">
               {log.map((m, i) => (
                 <li key={i} className={`flex flex-col ${m.role === "student" ? "items-end" : "items-start"}`}>
                   <span className="mb-1 text-xs text-zinc-500">{m.role === "student" ? "You" : voiceName}</span>

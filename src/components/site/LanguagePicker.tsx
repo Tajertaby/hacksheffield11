@@ -1,0 +1,61 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { LANGUAGES, languageFor } from "@/lib/client/language";
+import { getSiteLang, setSiteLang } from "./Translator";
+
+/** Header menu for the website language. Names are shown in their own language and never translated. */
+export default function LanguagePicker() {
+  const [code, setCode] = useState("en");
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    // The saved language is browser-only, so it's read after hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCode(getSiteLang());
+    const close = (e: Event) => {
+      const el = menu.current;
+      if (!el?.open) return;
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !el.contains(e.target as Node)) el.open = false;
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
+  const current = languageFor(code);
+  return (
+    <details ref={menu} className="relative" translate="no">
+      <summary
+        className="btn btn-ghost min-h-11 cursor-pointer list-none gap-1.5 px-2 py-2 [&::-webkit-details-marker]:hidden"
+        aria-label={`Language: ${current.name}`}
+        title="Language"
+      >
+        <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z" />
+        </svg>
+        <span className="text-sm font-semibold uppercase">{current.code}</span>
+      </summary>
+      <ul
+        className="card fixed inset-x-4 top-16 z-50 grid max-h-[70vh] grid-cols-2 gap-1 overflow-y-auto p-2 sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-72"
+        aria-label="Choose a language"
+      >
+        {LANGUAGES.map((l) => (
+          <li key={l.code}>
+            <button
+              type="button"
+              lang={l.code}
+              onClick={() => l.code !== code && setSiteLang(l.code)}
+              aria-current={l.code === code ? "true" : undefined}
+              className={`flex min-h-11 w-full items-center rounded-md px-3 text-left ${l.code === code ? "bg-zinc-100 font-bold text-ink" : "hover:bg-zinc-50"}`}
+            >
+              {l.name}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
