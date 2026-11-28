@@ -42,7 +42,7 @@ import CloseSlides from "@/components/teach/CloseSlides";
 /** In pocket mode, this much silence after speaking sends the explanation. */
 const SILENCE_MS = 2500;
 const TEACH_INTRO =
-  "Clueless has slept through the lecture.\nExplain the ideas out loud.\nCall them out when they’re confidently wrong.";
+  "Clueless has skipped a lecture.\nExplain the ideas out loud.\nCall them out when they’re confidently wrong.";
 
 /** Clueless's first line, picked at random so sessions don't all open the same way. */
 const OPENERS: ((lecture: string, topic: string) => string)[] = [
@@ -567,12 +567,65 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 ? "speaking"
                 : "idle";
   const showNotes = !slidesOpen && phase !== "ready";
+  const renderTopic = (c: StudyPack["concepts"][number], i: number) => {
+    const state = done.has(c.id) ? "done" : i === currentIdx ? "current" : "todo";
+    // Clueless's own understanding of each idea, from your explanations so far.
+    // While Clueless still believes its planted mistake about this idea, it can't have "nailed it".
+    const raw = state === "done" ? Math.max(scores[c.id] ?? 0, 0.75) : (scores[c.id] ?? 0);
+    const score = pendingMistake && state === "current" ? Math.min(raw, 0.6) : raw;
+    const meter =
+      score >= 0.75
+        ? { icon: "💡", image: null, label: "Clueless has nailed it" }
+        : score >= 0.4
+          ? { icon: "🤔", image: null, label: "Clueless is half-getting it" }
+          : { icon: null, image: "/confused-face-purple.png", label: "Clueless is totally lost" };
+    return (
+      <li key={c.id} aria-current={state === "current" ? "step" : undefined} className="min-w-0">
+        <div
+          className={`flex items-start gap-2 text-sm ${state === "current" ? "font-bold text-ink" : state === "done" ? "font-semibold text-tick" : "text-zinc-500"}`}
+          title={meter.label}
+        >
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center" aria-hidden>
+            {meter.image ? (
+              <Image src={meter.image} alt="" width={28} height={28} className="h-7 w-7 object-contain" />
+            ) : (
+              meter.icon
+            )}
+          </span>
+          <span className="min-w-0 flex-1 leading-snug break-words">{c.name}</span>
+          <span className="sr-only">: {meter.label}</span>
+        </div>
+        <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-zinc-200" aria-hidden>
+          <span
+            className={`block h-full rounded-full transition-[width] duration-700 ${state === "done" || score >= 0.75 ? "bg-tick" : state === "current" ? "bg-ink" : "bg-zinc-400"}`}
+            style={{ width: `${Math.round(score * 100)}%` }}
+          />
+        </span>
+      </li>
+    );
+  };
 
   return (
     <div
       data-persona={voiceKey}
-      className={`mx-auto flex h-[calc(100dvh-3.5rem)] w-full ${slidesOpen ? "max-w-none gap-2" : `justify-center ${showNotes ? "max-w-3xl lg:max-w-6xl lg:gap-6" : "max-w-3xl"}`}`}
+      className={`mx-auto flex h-[calc(100dvh-3.5rem)] w-full ${slidesOpen ? "max-w-none gap-2" : "max-w-3xl justify-center md:max-w-[96rem] md:gap-6"}`}
     >
+      {!slidesOpen && (
+        <aside
+          className={`hidden shrink-0 flex-col gap-3 py-6 md:flex ${showNotes ? "md:w-56 lg:w-80" : "w-56"}`}
+          aria-label="Topics and notes"
+        >
+          <h2 className="text-sm font-bold text-ink">Topics</h2>
+          <ol translate="no" className="space-y-4">
+            {pack.concepts.map(renderTopic)}
+          </ol>
+          {showNotes && (
+            <div className="mt-3 hidden lg:block">
+              <Notebook notes={notes} name={voiceName} />
+            </div>
+          )}
+        </aside>
+      )}
       <div className={`flex min-w-0 flex-col ${slidesOpen ? "w-1/2 max-w-3xl shrink-0" : "w-full max-w-3xl"}`}>
         <header className="border-b border-rule px-5 pt-4 pb-3 sm:px-8 [@media(max-height:500px)]:pt-2 [@media(max-height:500px)]:pb-2">
           <div className="flex items-center justify-between gap-2">
@@ -599,13 +652,19 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   onClick={() => setNotesOpen(true)}
                   className="btn btn-secondary min-h-10 px-3 py-1.5 lg:hidden"
                 >
-                  📓 Notes{notes.length ? ` (${notes.length})` : ""}
+                  <span className="inline-flex items-center gap-1.5">
+                    <Image src="/notebook-purple.png" alt="" width={20} height={20} className="h-5 w-5 shrink-0" />
+                    <span>Notes{notes.length ? ` (${notes.length})` : ""}</span>
+                  </span>
                 </button>
               )}
               {offline && <span className="rounded bg-zinc-200 px-2 py-0.5 text-zinc-700">offline</span>}
               {!deviceOnly && (stt.supported || cloudRecording) && phase !== "ready" && (
                 <button onClick={() => setPocketMode(true)} className="btn btn-secondary min-h-10 px-3 py-1.5">
-                  📱 Pocket mode
+                  <span className="inline-flex items-center gap-1.5">
+                    <Image src="/notebook-purple.png" alt="" width={20} height={20} className="h-5 w-5 shrink-0" />
+                    <span>Pocket mode</span>
+                  </span>
                 </button>
               )}
               {slidesUrl && (
@@ -636,54 +695,6 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               </button>
             </div>
           </div>
-          <ol
-            translate="no"
-            className="mt-4 flex gap-3 [@media(max-height:500px)]:mt-2"
-            aria-label="Ideas in this lecture"
-          >
-            {pack.concepts.map((c, i) => {
-              const state = done.has(c.id) ? "done" : i === currentIdx ? "current" : "todo";
-              // Clueless's own understanding of each idea, from your explanations so far.
-              // While Clueless still believes its planted mistake about this idea, it can't have "nailed it".
-              const raw = state === "done" ? Math.max(scores[c.id] ?? 0, 0.75) : (scores[c.id] ?? 0);
-              const score = pendingMistake && state === "current" ? Math.min(raw, 0.6) : raw;
-              const meter =
-                score >= 0.75
-                  ? { icon: "💡", image: null, label: "Clueless has nailed it" }
-                  : score >= 0.4
-                    ? { icon: "🤔", image: null, label: "Clueless is half-getting it" }
-                    : { icon: null, image: "/confused-face-purple.png", label: "Clueless is totally lost" };
-              return (
-                <li key={c.id} aria-current={state === "current" ? "step" : undefined} className="min-w-0 flex-1">
-                  <span
-                    className={`flex items-center gap-0 text-sm ${state === "current" ? "font-bold text-ink" : state === "done" ? "font-semibold text-tick" : "text-zinc-500"}`}
-                    title={meter.label}
-                  >
-                    {meter.image && (
-                      <span className="h-[30px] w-[30px] shrink-0" aria-hidden>
-                        <Image
-                          src={meter.image}
-                          alt=""
-                          width={30}
-                          height={30}
-                          className="h-[30px] w-[30px] object-contain"
-                        />
-                      </span>
-                    )}
-                    {meter.icon && <span aria-hidden>{meter.icon}</span>}
-                    <span className="truncate">{c.name}</span>
-                    <span className="sr-only">: {meter.label}</span>
-                  </span>
-                  <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-zinc-200" aria-hidden>
-                    <span
-                      className={`block h-full rounded-full transition-[width] duration-700 ${state === "done" || score >= 0.75 ? "bg-tick" : state === "current" ? "bg-ink" : "bg-zinc-400"}`}
-                      style={{ width: `${Math.round(score * 100)}%` }}
-                    />
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
         </header>
 
         <main
@@ -691,6 +702,12 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           style={{ backgroundColor: "var(--persona-wash)" }}
           aria-live="polite"
         >
+          <details className="mb-4 rounded-lg border border-rule bg-white/60 p-3 md:hidden">
+            <summary className="cursor-pointer text-sm font-semibold text-ink">Topics in this lecture</summary>
+            <ol translate="no" className="mt-3 space-y-4">
+              {pack.concepts.map(renderTopic)}
+            </ol>
+          </details>
           {stamp && (
             <p
               key={stamp.key}
@@ -713,6 +730,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   alt={`${selectedVoice.name} avatar`}
                   width={140}
                   height={140}
+                  loading="eager"
                   className="h-[140px] w-[140px] object-contain"
                 />
               ) : (
@@ -769,7 +787,10 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                     }}
                     className="rounded-lg border border-zinc-300 px-6 py-3 font-medium dark:border-zinc-700"
                   >
-                    📱 Start in pocket mode
+                    <span className="inline-flex items-center gap-1.5">
+                      <Image src="/notebook-purple.png" alt="" width={20} height={20} className="h-5 w-5 shrink-0" />
+                      <span>Start in pocket mode</span>
+                    </span>
                   </button>
                 )}
               </div>
@@ -989,11 +1010,6 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           )
         )}
       </div>
-      {showNotes && (
-        <aside className="hidden w-80 shrink-0 flex-col py-6 lg:flex" aria-label="Clueless's notebook">
-          <Notebook notes={notes} name={voiceName} />
-        </aside>
-      )}
       {showNotes && notesOpen && (
         <div
           className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/30 lg:hidden"
