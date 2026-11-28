@@ -73,3 +73,47 @@ jobs:
 
           curl -fsS "http://localhost:3000/api/report?sessionId=$session" \
             | jq -e '.concepts | length == 3' > /dev/null || fail "report didn't build"
+
+  docs:
+    # Keeps docs/clueless-documentation.pdf in step with the code comments: rebuilt after every push
+    # to main that passes, and committed back only when the documentation actually changed.
+    name: Update documentation PDF
+    needs: build_and_test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Uses the runner's preinstalled Chrome to print the PDF.
+      - name: Build the PDF from the code comments
+        run: npm run docs -- --out docs/clueless-documentation.pdf --if-changed
+
+      - name: Commit the new PDF
+        run: |
+          if [ -z "$(git status --porcelain -- docs/)" ]; then
+            echo "Documentation unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/clueless-documentation.pdf docs/documentation.sha256
+          git commit -m "Update documentation PDF [skip ci]"
+          # Someone may have pushed meanwhile: rebase onto their work and retry.
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          echo "::warning::Couldn't push the documentation PDF; the next push to main will rebuild it."

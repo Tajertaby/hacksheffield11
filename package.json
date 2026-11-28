@@ -10,7 +10,9 @@
     "lint:fix": "eslint --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "prettier --check . && eslint && vitest run",
+    "check": "prettier --check . && eslint && npm run docs:check -- --changed && vitest run",
+    "docs": "tsx scripts/docs.ts build",
+    "docs:check": "tsx scripts/docs.ts check",
     "test": "vitest run",
     "eval": "node --import tsx scripts/eval.ts",
     "mastra:dev": "mastra dev --dir src/mastra --env .env.local"

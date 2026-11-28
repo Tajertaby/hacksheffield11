@@ -56,3 +56,6 @@ ml-service/*.sqlite3
 
 # Mastra Studio build output (npm run mastra:dev)
 /.mastra/
+
+# Local documentation builds (npm run docs); CI owns docs/clueless-documentation.pdf
+/.docs-build/
