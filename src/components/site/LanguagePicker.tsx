@@ -57,7 +57,7 @@ export default function LanguagePicker() {
         <span className="text-sm font-semibold uppercase">{current.code}</span>
       </summary>
       <ul
-        className="card absolute top-full left-1/2 z-50 mt-2 grid w-max max-w-[calc(100vw-2rem)] max-h-[70vh] -translate-x-1/2 grid-cols-2 gap-1 overflow-y-auto p-2"
+        className="card absolute top-full left-1/2 z-50 mt-2 grid max-h-[70vh] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 grid-cols-2 gap-1 overflow-y-auto p-2"
         aria-label="Choose a language"
       >
         {LANGUAGES.map((l) => (

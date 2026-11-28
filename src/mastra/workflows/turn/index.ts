@@ -1,6 +1,7 @@
 import { whileMigrating } from "@/lib/db/optional-schema";
 import { coach } from "@/lib/teaching/coaching";
 import type { CoreTurnMove } from "@/shared/contract";
+import { getGuestDb } from "@/lib/db";
 // One teaching turn as a Mastra workflow:
 //   screen → librarian → (grader ∥ persona) → respond
 // The grader and the Clueless persona run in parallel, so the turn costs one LLM round trip of
@@ -117,7 +118,9 @@ function observe(ctx: RequestContext, step: string) {
   const fn = ctx.get("observe") as ((s: string) => void) | undefined;
   fn?.(step);
 }
-const dbOf = (ctx: RequestContext) => ctx.get("db") as Db;
+// The app passes the session's db; runs started from Mastra Studio fall back to the guest db, so
+// nothing they log is saved.
+const dbOf = (ctx: RequestContext) => (ctx.get("db") as Db | undefined) ?? getGuestDb();
 
 const conversation = (c: TurnContext) => [
   ...c.req.history.slice(-8).map((m) => `${m.role === "student" ? "Classmate" : "You"}: ${m.text}`),

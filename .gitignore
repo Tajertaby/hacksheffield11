@@ -53,3 +53,6 @@ ml-service/.venv/
 ml-service/**/__pycache__/
 ml-service/.pytest_cache/
 ml-service/*.sqlite3
+
+# Mastra Studio build output (npm run mastra:dev)
+/.mastra/
