@@ -144,6 +144,7 @@ export default function SignInPage() {
             </p>
           )}
         </section>
+        <ChangePassword />
         {error && <ErrorText>{error}</ErrorText>}
       </main>
     );
@@ -285,6 +286,129 @@ export default function SignInPage() {
         You don’t need an account to practise. Signing in just keeps your history across devices.
       </p>
     </main>
+  );
+}
+
+function ChangePassword() {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+
+  async function change(form: HTMLFormElement) {
+    const data = new FormData(form);
+    const newPassword = String(data.get("newPassword") ?? "");
+    if (newPassword !== data.get("confirmPassword")) return setError("The new passwords don’t match.");
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/account", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-clueless-account": "1" },
+        body: JSON.stringify({ action: "change_password", currentPassword: data.get("currentPassword"), newPassword }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      form.reset();
+      setOpen(false);
+      setDone(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn’t reach the server.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="password-heading" className="flex flex-col gap-3">
+      <h2 id="password-heading" className="text-lg font-semibold">
+        Password
+      </h2>
+      {done && (
+        <p role="status" className="card p-4 text-sm text-zinc-700 dark:text-zinc-300">
+          Password changed. Any other devices you were signed in on have been signed out.
+        </p>
+      )}
+      {open ? (
+        <form
+          className="card flex flex-col gap-4 p-6"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void change(e.currentTarget);
+          }}
+        >
+          <label className="field">
+            Current password
+            <input
+              className="input"
+              required
+              type="password"
+              name="currentPassword"
+              autoComplete="current-password"
+              maxLength={128}
+            />
+          </label>
+          <label className="field">
+            New password
+            <input
+              className="input"
+              required
+              type="password"
+              name="newPassword"
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={128}
+              aria-describedby="new-password-hint"
+            />
+            <span id="new-password-hint" className="text-xs font-normal text-zinc-500">
+              At least 12 characters.
+            </span>
+          </label>
+          <label className="field">
+            Confirm new password
+            <input
+              className="input"
+              required
+              type="password"
+              name="confirmPassword"
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={128}
+            />
+          </label>
+          {error && <ErrorText>{error}</ErrorText>}
+          <div className="flex gap-2">
+            <button disabled={busy} className="btn btn-primary">
+              {busy ? "Please wait…" : "Change password"}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              className="btn btn-secondary"
+              onClick={() => {
+                setOpen(false);
+                setError("");
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              setOpen(true);
+              setDone(false);
+            }}
+          >
+            Change password
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 

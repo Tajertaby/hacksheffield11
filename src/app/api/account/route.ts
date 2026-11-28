@@ -3,6 +3,7 @@ import {
   accountFor,
   accountPool,
   authenticate,
+  changePassword,
   COOKIE,
   endLogin,
   SESSION_SECONDS,
@@ -80,6 +81,34 @@ function clientKey(request: Request) {
   return ip.slice(0, 64);
 }
 
+/**
+ * Signed-in only. A wrong current password counts against the same per-username limit as failed
+ * sign-ins, so this can't be used to guess passwords faster. The login cookie is left as it is.
+ */
+async function changePasswordAction(request: Request, body: Record<string, unknown>) {
+  const { currentPassword, newPassword } = body;
+  if (typeof currentPassword !== "string" || !currentPassword || currentPassword.length > 128) {
+    return json({ error: "Enter your current password." }, 400);
+  }
+  if (typeof newPassword !== "string" || newPassword.length < 12 || newPassword.length > 128) {
+    return json({ error: "Use a new password of 12 to 128 characters." }, 400);
+  }
+  if (newPassword === currentPassword) {
+    return json({ error: "Your new password must be different from your current one." }, 400);
+  }
+  const account = await accountFor(request);
+  if (!account) return json({ error: "Sign in to change your password." }, 401);
+  const user = "user:" + account.username;
+  if (!(await takeAttempt(user, LIMITS.username))) {
+    return json({ error: "Too many attempts. Try again in ten minutes." }, 429);
+  }
+  if ((await changePassword(request, account.id, currentPassword, newPassword)) === "wrong_password") {
+    return json({ error: "Your current password is incorrect." }, 401);
+  }
+  await refund(user);
+  return json({ ok: true });
+}
+
 export async function POST(request: Request) {
   if (
     request.headers.get("x-clueless-account") !== "1" ||
@@ -89,6 +118,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const action = body?.action;
   try {
+    if (action === "change_password") return await changePasswordAction(request, body);
     let token = "";
     if (action === "logout") await endLogin(request);
     else {

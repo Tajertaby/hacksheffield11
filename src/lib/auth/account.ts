@@ -93,6 +93,49 @@ export async function authenticate(login: string, password: string, profile?: Ne
   }
 }
 
+/**
+ * Changes an account's password after checking the current one, then signs out every other
+ * device (their logins are deleted; the request's own login stays valid).
+ */
+export async function changePassword(
+  request: Request,
+  accountId: string,
+  current: string,
+  next: string,
+): Promise<"changed" | "wrong_password"> {
+  const db = accountPool();
+  const row = (
+    await db.query<{ password_hash: string }>("SELECT password_hash FROM learner_accounts WHERE id=$1", [accountId])
+  ).rows[0];
+  const [salt, expected] = row?.password_hash.split(":") ?? [randomBytes(16).toString("hex"), ""];
+  const hash = (await derive(current, salt, 64)) as Buffer;
+  const stored = Buffer.from(expected, "hex");
+  if (!row || stored.length !== hash.length || !timingSafeEqual(hash, stored)) return "wrong_password";
+
+  const newSalt = randomBytes(16).toString("hex");
+  const newHash = (await derive(next, newSalt, 64)) as Buffer;
+  const token = tokenFrom(request);
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("UPDATE learner_accounts SET password_hash=$1 WHERE id=$2", [
+      newSalt + ":" + newHash.toString("hex"),
+      accountId,
+    ]);
+    await client.query("DELETE FROM learner_logins WHERE account_id=$1 AND token_hash<>$2", [
+      accountId,
+      token ? digest(token) : "",
+    ]);
+    await client.query("COMMIT");
+    return "changed";
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 export async function endLogin(request: Request) {
   const token = tokenFrom(request);
   if (token) await accountPool().query("DELETE FROM learner_logins WHERE token_hash=$1", [digest(token)]);
