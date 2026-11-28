@@ -20,6 +20,22 @@ export function cachePack(pack: StudyPack) {
   }
 }
 
+/** All study packs saved on this device, newest first. */
+export function listCachedPacks(): StudyPack[] {
+  const packs: StudyPack[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k?.startsWith("clueless:pack:")) continue;
+      const p = JSON.parse(localStorage.getItem(k)!) as StudyPack;
+      packs.push(p);
+    }
+  } catch {
+    /* ignore */
+  }
+  return packs.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 export function getCachedPack(lectureId: string): StudyPack | null {
   try {
     const raw = localStorage.getItem(`clueless:pack:${lectureId}`);

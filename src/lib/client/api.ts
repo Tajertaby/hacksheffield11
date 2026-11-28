@@ -1,6 +1,7 @@
 // Client-side API wrapper. Every page talks to the backend through here, so
 // NEXT_PUBLIC_MOCK_API=true swaps the whole backend for the in-browser mock.
 import type { GapReport, Session, StudyPack, TurnRequest, TurnResponse } from "@/shared/contract";
+import { demoPack } from "@/shared/fixtures/demo-pack";
 import { mockCreateSession, mockGetReport, mockGetStudyPack, mockTurn } from "./mock";
 
 export const MOCK = process.env.NEXT_PUBLIC_MOCK_API === "true";
@@ -17,9 +18,45 @@ export async function getStudyPack(lectureId: string): Promise<StudyPack | null>
   return json(res);
 }
 
-export async function uploadLecture(form: FormData): Promise<StudyPack> {
-  if (MOCK) return mockGetStudyPack("demo-hash-maps")!;
-  return json(await fetch("/api/lectures", { method: "POST", body: form }));
+/**
+ * Upload title/slides/audio for ingest. Uses XHR so we can report upload progress (0..1);
+ * once the upload completes the server is still processing, which can take a while.
+ */
+export function uploadLecture(form: FormData, onProgress?: (fraction: number) => void): Promise<StudyPack> {
+  if (MOCK) {
+    // Fake a realistic upload + processing delay; the demo never runs ingest live.
+    return new Promise((resolve) => {
+      let p = 0;
+      const t = setInterval(() => {
+        p = Math.min(1, p + 0.2);
+        onProgress?.(p);
+        if (p >= 1) {
+          clearInterval(t);
+          setTimeout(() => resolve(demoPack), 2500);
+        }
+      }, 200);
+    });
+  }
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/lectures");
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress?.(e.loaded / e.total);
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText) as StudyPack);
+        } catch {
+          reject(new Error("The server sent back something we couldn't read."));
+        }
+      } else {
+        reject(new Error(xhr.responseText || `Upload failed (${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new Error("Network error. Are you online?"));
+    xhr.send(form);
+  });
 }
 
 export async function createSession(userId: string, lectureId: string): Promise<Session> {
