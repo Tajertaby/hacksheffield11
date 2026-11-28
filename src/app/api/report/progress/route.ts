@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { privateSession } from "@/lib/auth/account";
-import { getDb } from "@/lib/db";
+import { getDb, getGuestDb } from "@/lib/db";
 import { buildProgress } from "@/lib/db/progress";
 import { isValidId } from "@/lib/db/validate";
 
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     if (sessionId.startsWith("acct-") && !(await privateSession(request, sessionId))) {
       return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }
-    const db = getDb();
+    const db = sessionId.startsWith("acct-") ? getDb() : getGuestDb();
     const session = await db.getSession(sessionId);
     const pack = session && (await db.getStudyPack(session.lectureId));
     if (!session || !pack) return NextResponse.json({ error: "Session not found" }, { status: 404 });
