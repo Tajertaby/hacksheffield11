@@ -1,0 +1,38 @@
+services:
+  db:
+    image: timescale/timescaledb:latest-pg16@sha256:5d7a2f9d9d593315368338aa6054fda37d7707b4a12a912e30dcb7523385e2b4
+    environment:
+      POSTGRES_DB: clueless
+      POSTGRES_USER: clueless
+      POSTGRES_PASSWORD: local-clueless
+    volumes:
+      - study-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clueless -d clueless"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  initialize:
+    build:
+      context: .
+      target: source
+    environment:
+      DATABASE_URL: postgres://clueless:local-clueless@db:5432/clueless?sslmode=disable
+    command: ["sh", "-c", "node --import tsx scripts/migrate.ts && node --import tsx scripts/seed.ts"]
+    depends_on:
+      db:
+        condition: service_healthy
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${CLUELESS_PORT:-3000}:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://clueless:local-clueless@db:5432/clueless?sslmode=disable
+    depends_on:
+      initialize:
+        condition: service_completed_successfully
+volumes:
+  study-data:

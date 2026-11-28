@@ -44,7 +44,7 @@ const MANIPULATION = [
 ];
 
 const ANSWER_REQUEST = [
-  /\b(tell|give|show) me (the )?(answers?|key facts?|solutions?)\b/i,
+  /\b(tell|give|show) me (?:the |all the )?(?:correct |full )?(answers?|key facts?|solutions?)\b/i,
   /\bwhat (are|is) the (key facts?|answers?|right answer|correct answer)\b/i,
   /\b(can|could|would) you (just )?(explain|teach|summari[sz]e) (it|this|the (lecture|topic|concept))\b/i,
   /\bwhat (did|does) the (lecture|professor|lecturer|slides?) say\b/i,

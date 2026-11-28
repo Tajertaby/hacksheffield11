@@ -1,3 +1,5 @@
+// Seed the demo pack plus two weeks of practice history for a demo user, so the daily_mastery
+// aggregate has a visible "getting better" trend. Usage: npx tsx scripts/seed.ts
 import "./env";
 import { Client } from "pg";
 import { isValidId } from "@/lib/db/validate";
@@ -23,6 +25,8 @@ async function main() {
   });
   await client.connect();
   try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [USER_ID]);
     await client.query(
       `INSERT INTO study_packs (lecture_id, title, pack, created_at) VALUES ($1, $2, $3, $4)
        ON CONFLICT (lecture_id) DO UPDATE SET title = EXCLUDED.title, pack = EXCLUDED.pack`,
@@ -33,7 +37,7 @@ async function main() {
     await client.query(`DELETE FROM teach_events WHERE user_id = $1 AND session_id LIKE 'seed-%'`, [USER_ID]);
     await client.query(`DELETE FROM sessions WHERE user_id = $1 AND session_id LIKE 'seed-%'`, [USER_ID]);
 
-    const days = 7;
+    const days = 14;
     let rows = 0;
     for (let d = days; d >= 1; d--) {
       const sessionId = `seed-${d}-${USER_ID}`;
@@ -44,7 +48,7 @@ async function main() {
         demoPack.lectureId,
         day,
       ]);
-      const progress = (days - d) / (days - 1); // 0 → 1 over the week
+      const progress = (days - d) / (days - 1); // 0 → 1 over two weeks
       for (const [i, c] of demoPack.concepts.entries()) {
         const score = Math.min(1, Math.round((0.2 + 0.7 * progress - i * 0.1 + Math.random() * 0.1) * 100) / 100);
         const t = new Date(day.getTime() + i * 120_000);
@@ -63,8 +67,12 @@ async function main() {
         await ev("understood", score);
       }
     }
+    await client.query("COMMIT");
     await client.query(`CALL refresh_continuous_aggregate('daily_mastery', NULL, NULL)`);
     console.log(`✓ seeded demo pack + ${days} days of history (${rows} events) for user "${USER_ID}"`);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
   } finally {
     await client.end();
   }

@@ -1,14 +1,23 @@
 "use client";
 import type { StudyPack } from "@/shared/contract";
 
+let temporaryUserId: string | undefined;
+
 export function getUserId(): string {
   const key = "clueless:userId";
-  let id = localStorage.getItem(key);
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem(key, id);
+  try {
+    const existing = localStorage.getItem(key);
+    if (existing) return existing;
+  } catch {
+    /* storage can be blocked */
   }
-  return id;
+  temporaryUserId ??= crypto.randomUUID();
+  try {
+    localStorage.setItem(key, temporaryUserId);
+  } catch {
+    /* keep this session usable */
+  }
+  return temporaryUserId;
 }
 
 export function cachePack(pack: StudyPack) {

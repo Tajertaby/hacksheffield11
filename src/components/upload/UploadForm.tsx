@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatTime, type StudyPack } from "@/shared/contract";
 import { MOCK, uploadLecture } from "@/lib/client/api";
+import { saveRecording } from "@/lib/client/recording-cache";
 import { cachePack } from "@/lib/client/identity";
 import { useOnline } from "@/lib/client/useOnline";
 import SavedLectures from "@/components/offline/SavedLectures";
@@ -93,6 +94,7 @@ function FilePicker({
 
 export default function UploadForm() {
   const [title, setTitle] = useState("");
+  const [keepRecording, setKeepRecording] = useState(false);
   const [audio, setAudio] = useState<File | null>(null);
   const [slides, setSlides] = useState<File | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -132,6 +134,10 @@ export default function UploadForm() {
         if (p >= 1) setPhase("processing");
       });
       cachePack(result);
+      if (audio && keepRecording && !MOCK)
+        await saveRecording(result.lectureId, audio).catch(() => {
+          // Storage may be full. The timestamped transcript remains available for review.
+        });
       setPack(result);
       setPhase("done");
     } catch (err) {
@@ -182,6 +188,7 @@ export default function UploadForm() {
               setPhase("idle");
               setPack(null);
               setAudio(null);
+              setKeepRecording(false);
               setSlides(null);
               setTitle("");
             }}
@@ -224,6 +231,17 @@ export default function UploadForm() {
           file={audio}
           onChange={setAudio}
         />
+        {audio && !MOCK && (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={keepRecording}
+              onChange={(e) => setKeepRecording(e.target.checked)}
+            />
+            Save this recording on this device for replay from my gap report
+          </label>
+        )}
         <FilePicker
           id="slides"
           label="Slides"

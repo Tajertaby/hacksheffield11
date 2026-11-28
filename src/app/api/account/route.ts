@@ -1,0 +1,136 @@
+import { NextResponse } from "next/server";
+import { accountFor, accountPool, authenticate, COOKIE, endLogin, SESSION_SECONDS } from "@/lib/auth/account";
+
+function json(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+}
+
+/** Log the real cause of an account-storage failure (the response stays generic). */
+function logFailure(where: string, err: unknown) {
+  console.error(`[account] ${where} failed:`, err instanceof Error ? err.message : String(err));
+}
+
+export async function GET(request: Request) {
+  try {
+    const account = await accountFor(request);
+    if (!account) return json({ account: null });
+    const history = await accountPool().query<{ id: string; title: string; date: string }>(
+      "SELECT s.session_id AS id,p.title,s.created_at AS date FROM sessions s JOIN study_packs p ON p.lecture_id=s.lecture_id WHERE s.user_id=$1 ORDER BY s.created_at DESC LIMIT 50",
+      [account.id],
+    );
+    return json({ account: { username: account.username }, history: history.rows });
+  } catch (err) {
+    logFailure("GET /api/account", err);
+    return json({ error: "Accounts are temporarily unavailable." }, 503);
+  }
+}
+
+// Rate limits, per 10-minute window. No global limit: one person hammering the endpoint must
+// not lock every student out. Successful attempts are refunded, so only failures add up.
+const LIMITS = {
+  username: 10, // failed sign-ins per username (stops password guessing on one account)
+  client: 50, // failed attempts per device/network (stops guessing across many usernames)
+  registrations: 20, // new accounts per device/network (stops mass sign-ups)
+};
+
+/** Atomically take one attempt from a bucket; false if it's already at its limit. */
+async function takeAttempt(bucket: string, limit: number) {
+  const result = await accountPool().query(
+    `INSERT INTO learner_login_limits AS l(bucket,attempts,resets_at) VALUES($1,1,now()+interval '10 minutes')
+     ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN l.resets_at<=now() THEN 1 ELSE l.attempts+1 END,
+     resets_at=CASE WHEN l.resets_at<=now() THEN excluded.resets_at ELSE l.resets_at END
+     WHERE l.resets_at<=now() OR l.attempts<$2 RETURNING attempts`,
+    [bucket, limit],
+  );
+  return Boolean(result.rowCount);
+}
+
+/** Give an attempt back (it succeeded, or a later check rejected the request first). */
+async function refund(bucket: string) {
+  await accountPool().query("UPDATE learner_login_limits SET attempts=GREATEST(attempts-1,0) WHERE bucket=$1", [
+    bucket,
+  ]);
+}
+
+/**
+ * Who is asking, for rate limiting. Behind a proxy (Cloudflare tunnel, Vercel) the first hop is
+ * trustworthy; without one these headers can be spoofed, so the per-username limit still applies.
+ */
+function clientKey(request: Request) {
+  const h = request.headers;
+  const ip =
+    h.get("cf-connecting-ip") ?? h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  return ip.slice(0, 64);
+}
+
+export async function POST(request: Request) {
+  if (
+    request.headers.get("x-clueless-account") !== "1" ||
+    !request.headers.get("content-type")?.startsWith("application/json")
+  )
+    return json({ error: "Invalid account request." }, 400);
+  const body = await request.json().catch(() => null);
+  const action = body?.action;
+  try {
+    let token = "";
+    if (action === "logout") await endLogin(request);
+    else {
+      if (action !== "register" && action !== "login") return json({ error: "Unknown account action." }, 400);
+      const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+      const password = body.password;
+      if (
+        !/^[a-z0-9_-]{3,32}$/.test(username) ||
+        typeof password !== "string" ||
+        !password ||
+        password.length > 128 ||
+        (action === "register" && password.length < 12)
+      ) {
+        return json(
+          { error: "Use a 3–32 character username (letters, numbers, _ or -) and a password of 12–128 characters." },
+          400,
+        );
+      }
+      const tooMany = json({ error: "Too many attempts. Try again in ten minutes." }, 429);
+      const client = "client:" + clientKey(request);
+      const user = "user:" + username;
+      const signups = "register:" + clientKey(request);
+      if (!(await takeAttempt(client, LIMITS.client))) return tooMany;
+      if (action === "login" && !(await takeAttempt(user, LIMITS.username))) {
+        await refund(client);
+        return tooMany;
+      }
+      if (action === "register" && !(await takeAttempt(signups, LIMITS.registrations))) {
+        await refund(client);
+        return tooMany;
+      }
+      await accountPool().query("DELETE FROM learner_login_limits WHERE resets_at < now()");
+      const issued = await authenticate(username, password, action === "register");
+      if (!issued) {
+        // Failures keep their attempts. A taken username doesn't use up a sign-up slot.
+        if (action === "register") await refund(signups);
+        return action === "register"
+          ? json({ error: "That username is already in use." }, 409)
+          : json({ error: "Incorrect username or password." }, 401);
+      }
+      await refund(client);
+      if (action === "login") await refund(user);
+      token = issued;
+    }
+    const response = json({ ok: true });
+    const host = new URL(request.url).hostname;
+    response.cookies.set(COOKIE, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      secure:
+        request.headers.get("x-forwarded-proto") === "https" ||
+        new URL(request.url).protocol === "https:" ||
+        (!["localhost", "127.0.0.1", "[::1]"].includes(host) && process.env.NODE_ENV === "production"),
+      maxAge: token ? SESSION_SECONDS : 0,
+    });
+    return response;
+  } catch (err) {
+    logFailure(`POST /api/account (${typeof action === "string" ? action : "unknown"})`, err);
+    return json({ error: "Accounts are temporarily unavailable. Check the database connection and migrations." }, 503);
+  }
+}
