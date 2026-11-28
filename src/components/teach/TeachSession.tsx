@@ -3,9 +3,18 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChatMessage, StudyPack, TurnRequest, TurnResponse } from "@/shared/contract";
-import { createSession, getStudyPack, sendTurn, speak, speakLocally, stopSpeaking, MOCK } from "@/lib/client/api";
+import {
+  createSession,
+  getStudyPack,
+  sendTurn,
+  setSpeechLanguage,
+  speak,
+  speakLocally,
+  stopSpeaking,
+  MOCK,
+} from "@/lib/client/api";
 import { cachePack, getCachedPack, getUserId } from "@/lib/client/identity";
 import { readSlides } from "@/lib/client/slides-cache";
 import { isLocalSession, localCreateSession, localTurn, rememberTurn } from "@/lib/client/local-engine";
@@ -15,7 +24,12 @@ import { useSpeechRecognition } from "@/lib/client/useSpeechRecognition";
 import { demoPack } from "@/shared/fixtures/demo-pack";
 import PocketView, { type PocketState } from "./PocketView";
 import RecordedAnswer from "./RecordedAnswer";
+import Mascot, { type Mood } from "./Mascot";
+import Notebook, { type Note } from "./Notebook";
 import VoicePicker, { VoiceSelect } from "./VoicePicker";
+import Waveform from "./Waveform";
+import { useMicLevel } from "@/lib/client/useMicLevel";
+import { detectLanguage, LANGUAGES, languageFor } from "@/lib/client/language";
 import { useVoicePref } from "@/lib/client/voice-pref";
 import { getVoice } from "@/shared/voices";
 import ReportView from "@/components/report/ReportView";
@@ -66,11 +80,52 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [inlineReport, setInlineReport] = useState(false);
   // True while Clueless says its closing line: there's nothing left to reply to.
   const [finalReply, setFinalReply] = useState(false);
+  // Game layer: Clueless's notebook, its understanding of each idea, and caught mistakes.
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [scores, setScores] = useState<Record<string, number>>({});
+  const [caughtCount, setCaughtCount] = useState(0);
+  const [stamp, setStamp] = useState<{ key: number; text: string } | null>(null);
+  const [shaking, setShaking] = useState(false);
+  const [lit, setLit] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
 
   const online = useOnline();
   const router = useRouter();
   const cloudRecording = online && !MOCK && !deviceOnly;
-  const stt = useSpeechRecognition();
+  // Clueless speaks and listens in the lecture's language: detected from the study pack,
+  // or the student's choice for this lecture (remembered on this device).
+  const [teachLang, setTeachLang] = useState<string | null>(null);
+  const detectedLang = useMemo(
+    () =>
+      pack
+        ? detectLanguage([pack.title, ...pack.concepts.flatMap((c) => [c.name, c.summary, ...c.keyFacts])].join(" "))
+        : "en",
+    [pack],
+  );
+  const lang = languageFor(teachLang ?? detectedLang);
+  useEffect(() => {
+    setSpeechLanguage(lang.speech);
+  }, [lang.speech]);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`clueless:teachLang:${lectureId}`);
+      // Browser-only preference, read after hydration.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (saved) setTeachLang(saved);
+    } catch {
+      /* storage blocked: use the detected language */
+    }
+  }, [lectureId]);
+  const chooseLang = (code: string) => {
+    setTeachLang(code);
+    try {
+      localStorage.setItem(`clueless:teachLang:${lectureId}`, code);
+    } catch {
+      /* lasts for this visit */
+    }
+  };
+  const stt = useSpeechRecognition(lang.speech);
+  const mic = useMicLevel(stt.listening);
   const voiceKey = useVoicePref();
   const logEndRef = useRef<HTMLDivElement>(null);
   // Refs so async turn handlers see the latest pocket setting / submit function.
@@ -206,6 +261,31 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     setFlash(text);
     setTimeout(() => setFlash(null), 2500);
   }
+  function showStamp(text: string) {
+    const key = Date.now();
+    setStamp({ key, text });
+    setTimeout(() => setStamp((st) => (st?.key === key ? null : st)), 1500);
+  }
+
+  function lightUp(ms: number) {
+    setLit(true);
+    setTimeout(() => setLit(false), ms);
+  }
+
+  /** "Hold on, that's wrong!": stamp the screen, then let them say why. Only a real correction counts. */
+  function objection() {
+    showStamp("Hold on!");
+    setShaking(true);
+    setTimeout(() => setShaking(false), 450);
+    stopSpeaking();
+    if (typing || cloudRecording || !stt.supported) {
+      setTyping(true);
+      setDraft((d) => d || "Hold on, that's not right: ");
+      setTimeout(() => document.getElementById("explain")?.focus(), 50);
+    } else if (!stt.listening) {
+      void toggleMic();
+    }
+  }
 
   async function start() {
     if (!pack) return;
@@ -280,6 +360,39 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     }
 
     const caught = res.grade.caughtMistake === true;
+    if (caught) {
+      setCaughtCount((n) => n + 1);
+      showStamp("Caught it!");
+      lightUp(3500);
+    } else if (res.move === "understood") {
+      lightUp(2500);
+    }
+    setScores((sc) => ({ ...sc, [conceptId]: Math.max(sc[conceptId] ?? 0, res.grade.score) }));
+    const covered = res.grade.factStatuses.filter((f) => f.status === "covered").map((f) => f.fact);
+    setNotes((list) => {
+      const next = [...list];
+      if (caught) {
+        for (let k = next.length - 1; k >= 0; k--) {
+          if (next[k].kind === "mistake" && !next[k].crossed) {
+            // The correction in the student's own words: their first sentence, minus the objection prefix.
+            const fix = text
+              .replace(/^\s*hold on,?\s*that'?s not right:?\s*/i, "")
+              .split(/(?<=[.!?])\s/)[0]
+              .trim();
+            next[k] = { ...next[k], crossed: true, fix: fix.length > 90 ? fix.slice(0, 87) + "…" : fix || undefined };
+            break;
+          }
+        }
+      }
+      const known = new Set(next.map((n) => n.text));
+      for (const fact of covered) {
+        if (!known.has(fact)) next.push({ id: `fact-${next.length}`, text: fact, kind: "fact" });
+      }
+      if (res.move === "planted_mistake" && res.plantedMistake && !res.refused) {
+        next.push({ id: `mistake-${next.length}`, text: res.plantedMistake, kind: "mistake" });
+      }
+      return next;
+    });
     if (caught && pocketRef.current) {
       earcon("caught");
       showFlash("🎯 You caught it!");
@@ -404,21 +517,58 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               : "Your turn. Record your explanation."
             : "";
 
+  const mood: Mood =
+    phase === "complete"
+      ? "done"
+      : lit
+        ? "enlightened"
+        : stt.listening
+          ? "listening"
+          : phase === "thinking"
+            ? "thinking"
+            : pendingMistake
+              ? "smug"
+              : phase === "speaking"
+                ? "speaking"
+                : "idle";
+  const showNotes = !slidesOpen && phase !== "ready";
+
   return (
     <div
-      className={`mx-auto flex h-[calc(100dvh-3.5rem)] w-full ${slidesOpen ? "max-w-none gap-2" : "max-w-3xl justify-center"}`}
+      data-persona={voiceKey}
+      className={`mx-auto flex h-[calc(100dvh-3.5rem)] w-full ${slidesOpen ? "max-w-none gap-2" : `justify-center ${showNotes ? "max-w-3xl lg:max-w-6xl lg:gap-6" : "max-w-3xl"}`}`}
     >
-      <div className={`flex min-w-0 flex-col ${slidesOpen ? "w-1/2 max-w-3xl shrink-0" : "w-full"}`}>
+      <div
+        className={`flex min-w-0 flex-col ${slidesOpen ? "w-1/2 max-w-3xl shrink-0" : "w-full max-w-3xl"} ${shaking ? "shake" : ""}`}
+      >
         <header className="border-b border-rule px-5 pt-4 pb-3 sm:px-8 [@media(max-height:500px)]:pt-2 [@media(max-height:500px)]:pb-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <div className="min-w-0">
-                <h1 className="truncate text-lg font-extrabold tracking-tight">{pack.title}</h1>
-                <p className="text-sm text-zinc-500 [@media(max-height:500px)]:hidden">You&apos;re teaching Clueless</p>
+                <h1 translate="no" className="truncate text-lg font-extrabold tracking-tight">
+                  {pack.title}
+                </h1>
+                <p className="text-sm text-zinc-500 [@media(max-height:500px)]:hidden">
+                  You&apos;re teaching Clueless
+                  {caughtCount > 0 && (
+                    <span className="ms-2 font-semibold text-tick">
+                      🎯 {caughtCount} {caughtCount === 1 ? "mistake" : "mistakes"} caught
+                    </span>
+                  )}
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-2 text-sm">
               {MOCK && <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">mock</span>}
+              {showNotes && (
+                <button
+                  type="button"
+                  onClick={() => setNotesOpen(true)}
+                  className="btn btn-secondary min-h-10 px-3 py-1.5 lg:hidden"
+                >
+                  📓 Notes{notes.length ? ` (${notes.length})` : ""}
+                </button>
+              )}
               {offline && <span className="rounded bg-zinc-200 px-2 py-0.5 text-zinc-700">offline</span>}
               {!deviceOnly && stt.supported && phase !== "ready" && (
                 <button onClick={() => setPocketMode(true)} className="btn btn-secondary min-h-10 px-3 py-1.5">
@@ -476,35 +626,62 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               </button>
             </div>
           </div>
-          <ol className="mt-4 flex gap-3 [@media(max-height:500px)]:mt-2" aria-label="Ideas in this lecture">
+          <ol
+            translate="no"
+            className="mt-4 flex gap-3 [@media(max-height:500px)]:mt-2"
+            aria-label="Ideas in this lecture"
+          >
             {pack.concepts.map((c, i) => {
               const state = done.has(c.id) ? "done" : i === currentIdx ? "current" : "todo";
+              // Clueless's own understanding of each idea, from your explanations so far.
+              // While Clueless still believes its planted mistake about this idea, it can't have "nailed it".
+              const raw = state === "done" ? Math.max(scores[c.id] ?? 0, 0.75) : (scores[c.id] ?? 0);
+              const score = pendingMistake && state === "current" ? Math.min(raw, 0.6) : raw;
+              const meter =
+                score >= 0.75
+                  ? { icon: "💡", label: "Clueless has nailed it" }
+                  : score >= 0.4
+                    ? { icon: "🤔", label: "Clueless is half-getting it" }
+                    : { icon: "🤯", label: "Clueless is totally lost" };
               return (
-                <li
-                  key={c.id}
-                  aria-current={state === "current" ? "step" : undefined}
-                  className={`flex-1 truncate border-b-[3px] pb-1.5 text-sm ${
-                    state === "done"
-                      ? "border-tick font-semibold text-tick"
-                      : state === "current"
-                        ? "border-ink font-bold text-ink"
-                        : "border-rule text-zinc-500"
-                  }`}
-                >
-                  {state === "done" ? "✓ " : ""}
-                  {c.name}
+                <li key={c.id} aria-current={state === "current" ? "step" : undefined} className="min-w-0 flex-1">
+                  <span
+                    className={`flex items-center gap-1.5 text-sm ${state === "current" ? "font-bold text-ink" : state === "done" ? "font-semibold text-tick" : "text-zinc-500"}`}
+                    title={meter.label}
+                  >
+                    <span aria-hidden>{meter.icon}</span>
+                    <span className="truncate">{c.name}</span>
+                    <span className="sr-only">: {meter.label}</span>
+                  </span>
+                  <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-zinc-200" aria-hidden>
+                    <span
+                      className={`block h-full rounded-full transition-[width] duration-700 ${state === "done" || score >= 0.75 ? "bg-tick" : state === "current" ? "bg-ink" : "bg-zinc-400"}`}
+                      style={{ width: `${Math.round(score * 100)}%` }}
+                    />
+                  </span>
                 </li>
               );
             })}
           </ol>
         </header>
 
-        <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6" aria-live="polite">
+        <main
+          className="relative flex-1 overflow-y-auto px-4 py-6 sm:px-6"
+          style={{ backgroundColor: "var(--persona-wash)" }}
+          aria-live="polite"
+        >
+          {stamp && (
+            <p
+              key={stamp.key}
+              role="status"
+              className="stamp pointer-events-none fixed top-1/2 left-1/2 z-40 rounded-md border-4 border-pen bg-white/90 px-6 py-2 font-hand text-5xl font-bold whitespace-nowrap text-pen shadow-lg"
+            >
+              {stamp.text}
+            </p>
+          )}
           {phase === "ready" ? (
             <div className="flex min-h-full flex-col items-center justify-center gap-4 py-4 text-center">
-              <div className="text-6xl" aria-hidden>
-                🤔
-              </div>
+              <Mascot mood="idle" persona={voiceKey} size={140} />
               <p className="max-w-sm text-zinc-600 dark:text-zinc-400">
                 Clueless missed this lecture. Explain each idea out loud. Listen carefully: sometimes they&apos;ll say
                 something wrong with total confidence. Can you catch it?
@@ -521,6 +698,22 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   }}
                 />{" "}
                 On-device practice (typed answers and local grading)
+              </label>
+              <label className="flex items-center gap-3 text-sm">
+                <span className="font-semibold">Clueless speaks</span>
+                <select
+                  value={lang.code}
+                  onChange={(e) => chooseLang(e.target.value)}
+                  className="min-h-11 rounded-md border border-zinc-400 bg-white px-2 text-sm"
+                  translate="no"
+                >
+                  {LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.name}
+                      {l.code === detectedLang ? " (lecture language)" : ""}
+                    </option>
+                  ))}
+                </select>
               </label>
               <VoicePicker localOnly={deviceOnly} />
               <div className="flex flex-col gap-3 sm:flex-row">
@@ -547,7 +740,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               )}
             </div>
           ) : (
-            <ul className="flex flex-col gap-3">
+            <ul translate="no" className="flex flex-col gap-3">
               {log.map((m, i) => (
                 <li key={i} className={`flex flex-col ${m.role === "student" ? "items-end" : "items-start"}`}>
                   <span className="mb-1 text-xs text-zinc-500">{m.role === "student" ? "You" : voiceName}</span>
@@ -557,7 +750,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                     <p
                       className={`w-fit max-w-[85%] rounded-md px-4 py-2.5 break-words whitespace-pre-wrap ${
                         m.role === "student"
-                          ? "rounded-tr-sm bg-indigo-600 text-white"
+                          ? "bg-ink text-white"
                           : "rounded-tl-sm border border-rule bg-white text-ink"
                       }`}
                     >
@@ -602,7 +795,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               {stt.listening && stt.transcript && (
                 <li className="flex flex-col items-end">
                   <span className="mb-1 text-xs text-zinc-500">You (speaking)</span>
-                  <p className="max-w-[85%] rounded-2xl border border-dashed border-blue-400 px-4 py-2 text-zinc-600 dark:text-zinc-300">
+                  <p className="max-w-[85%] rounded-md border border-dashed border-zinc-400 px-4 py-2 text-zinc-600">
                     {stt.transcript}
                   </p>
                 </li>
@@ -629,9 +822,24 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
         ) : (
           phase !== "ready" && (
             <footer className="border-t border-zinc-200 p-4 dark:border-zinc-800">
-              <p className="mb-3 text-center text-sm text-zinc-500" role="status">
-                {status}
-              </p>
+              <div className="mb-3 flex items-center justify-center gap-3">
+                <Mascot mood={mood} persona={voiceKey} level={mic.level} size={56} />
+                {stt.listening && <Waveform bars={mic.bars} live={mic.live} />}
+                <p className="text-sm text-zinc-500" role="status">
+                  {status}
+                </p>
+              </div>
+              {pendingMistake && canTalk && !stt.listening && (
+                <div className="mb-3 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={objection}
+                    className="btn min-h-11 border-2 border-pen bg-white px-5 font-hand text-xl text-pen hover:bg-red-50"
+                  >
+                    ✋ Hold on, that&apos;s wrong!
+                  </button>
+                </div>
+              )}
               {(error || (!typing && !cloudRecording && stt.error)) && (
                 <p className="mb-2 text-center text-sm text-red-600">{error ?? stt.error}</p>
               )}
@@ -716,6 +924,27 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           )
         )}
       </div>
+      {showNotes && (
+        <aside className="hidden w-80 shrink-0 flex-col py-6 lg:flex" aria-label="Clueless's notebook">
+          <Notebook notes={notes} name={voiceName} />
+        </aside>
+      )}
+      {showNotes && notesOpen && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/30 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Clueless's notebook"
+        >
+          <button type="button" className="flex-1" aria-label="Close notes" onClick={() => setNotesOpen(false)} />
+          <div className="flex max-h-[70dvh] flex-col gap-3 bg-paper p-4">
+            <button type="button" onClick={() => setNotesOpen(false)} className="btn btn-secondary min-h-11 self-end">
+              Close
+            </button>
+            <Notebook notes={notes} name={voiceName} />
+          </div>
+        </div>
+      )}
       {slidesOpen && slidesUrl && (
         <aside
           aria-label="Lecture slides"

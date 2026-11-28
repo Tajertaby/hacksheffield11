@@ -120,3 +120,27 @@ CREATE TABLE IF NOT EXISTS contact_messages (
   user_agent text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Files in Ask AI chats: what the student attached, and images the AI created.
+ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS attachments jsonb NOT NULL DEFAULT '[]'::jsonb;
+CREATE TABLE IF NOT EXISTS chat_attachments (
+  id text PRIMARY KEY,
+  thread_id text NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
+  owner_id text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('upload', 'generated')),
+  name text NOT NULL,
+  media_type text NOT NULL,
+  data bytea NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS chat_attachments_thread_idx ON chat_attachments (thread_id);
+
+-- Website translations, shared by everyone: each English string is translated once per language.
+CREATE TABLE IF NOT EXISTS ui_translations (
+  lang text NOT NULL,
+  source_hash text NOT NULL,
+  source text NOT NULL,
+  translated text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (lang, source_hash)
+);

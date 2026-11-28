@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getChatStore, MemoryChatStore } from "@/lib/chat/store";
 
 const streamText = vi.hoisted(() => vi.fn());
-vi.mock("ai", () => ({ streamText }));
+// The route also defines the createImage tool and a step limit; plain stand-ins are enough here.
+vi.mock("ai", () => ({ streamText, tool: (t: unknown) => t, isStepCount: () => () => true }));
 const owner = vi.hoisted(() => ({ current: { id: "guest-browser-1", signedIn: false } }));
 vi.mock("@/lib/auth/limits", () => ({
   ownerFor: async () => owner.current,

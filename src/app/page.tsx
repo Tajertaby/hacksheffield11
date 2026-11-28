@@ -67,28 +67,26 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
 /** The opening moment: Clueless's confident claim, struck through in red pen and corrected. */
 function MarkedScript() {
   return (
-    <figure className="ruled relative -mx-5 border-y border-rule pt-5 pr-5 pb-10 shadow-[0_12px_30px_-18px_rgb(27_42_74/0.35)] sm:mx-0 sm:rotate-[0.6deg] sm:border sm:pr-8">
-      <figcaption className="mb-9 pl-[5.25rem] text-sm text-zinc-500">{demoPack.title}, question 1</figcaption>
+    <figure className="ruled relative -mx-5 border-y border-rule pe-5 pt-5 pb-10 shadow-[0_12px_30px_-18px_rgb(27_42_74/0.35)] sm:mx-0 sm:rotate-[0.6deg] sm:border sm:pe-8">
+      <figcaption className="mb-9 ps-[5.25rem] text-sm text-zinc-500">{demoPack.title}, question 1</figcaption>
       <div className="flex flex-col gap-8 text-[1.05rem] leading-8">
-        <p className="relative pl-[5.25rem]">
-          <span className="absolute top-0 left-0 w-[4rem] text-right text-sm font-semibold text-zinc-500">
-            Clueless
-          </span>
+        <p className="relative ps-[5.25rem]">
+          <span className="absolute start-0 top-0 w-[4rem] text-end text-sm font-semibold text-zinc-500">Clueless</span>
           So a hash map{" "}
           {/* A background stroke (not an SVG) so the strike follows the text when it wraps on small phones. */}
           <del className="pen-strike">keeps its keys in sorted order</del>,{" "}
-          <ins className="pen-note absolute -top-7 right-0 font-hand text-xl leading-none font-bold whitespace-nowrap text-pen no-underline">
+          <ins className="pen-note absolute end-0 -top-7 font-hand text-xl leading-none font-bold whitespace-nowrap text-pen no-underline">
             not sorted!
           </ins>
           and that&apos;s why lookups are fast?
         </p>
-        <p className="relative pl-[5.25rem]">
-          <span className="absolute top-0 left-0 w-[4rem] text-right text-sm font-semibold text-zinc-500">You</span>
+        <p className="relative ps-[5.25rem]">
+          <span className="absolute start-0 top-0 w-[4rem] text-end text-sm font-semibold text-zinc-500">You</span>
           No. The hash function turns each key into a bucket number, so you jump straight to the right bucket. Nothing
           is sorted.
         </p>
       </div>
-      <p className="pen-note absolute right-6 bottom-1 font-hand text-2xl font-bold text-pen" aria-hidden>
+      <p className="pen-note absolute end-6 bottom-1 font-hand text-2xl font-bold text-pen" aria-hidden>
         ✓ caught it
       </p>
     </figure>

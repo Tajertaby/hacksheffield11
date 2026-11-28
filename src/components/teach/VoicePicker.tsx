@@ -27,9 +27,7 @@ export default function VoicePicker({ localOnly = false }: { localOnly?: boolean
               type="button"
               role="radio"
               aria-checked={isSelected}
-              onClick={() =>
-                playing === v.key ? (stopSpeaking(), setPlaying(null)) : void choose(v.key)
-              }
+              onClick={() => (playing === v.key ? (stopSpeaking(), setPlaying(null)) : void choose(v.key))}
               className={`flex flex-col items-center gap-1 rounded-md border-2 bg-white p-3 text-center transition ${
                 isSelected ? "border-ink" : "border-rule hover:border-zinc-400"
               }`}
