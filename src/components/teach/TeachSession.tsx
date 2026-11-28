@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatMessage, StudyPack, TurnRequest, TurnResponse } from "@/shared/contract";
 import { createSession, getStudyPack, sendTurn, speak, stopSpeaking, MOCK } from "@/lib/client/api";
 import { cachePack, getCachedPack, getUserId } from "@/lib/client/identity";
+import { readSlides } from "@/lib/client/slides-cache";
 import { isLocalSession, localCreateSession, localTurn, rememberTurn } from "@/lib/client/local-engine";
 import { earcon, isRepeatCommand, primeAudio, useWakeLock } from "@/lib/client/pocket";
 import { useOnline } from "@/lib/client/useOnline";
@@ -16,6 +18,7 @@ import VoicePicker, { VoiceSelect } from "./VoicePicker";
 import { useVoicePref } from "@/lib/client/voice-pref";
 import { getVoice } from "@/shared/voices";
 import ReportView from "@/components/report/ReportView";
+import CloseSlides from "@/components/teach/CloseSlides";
 
 /** In pocket mode, this much silence after speaking sends the explanation. */
 const SILENCE_MS = 2500;
@@ -45,11 +48,14 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [typing, setTyping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pocket, setPocket] = useState(false);
+  const [slidesUrl, setSlidesUrl] = useState<string | null>(null);
+  const [slidesOpen, setSlidesOpen] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
   // Offline sessions show their report in place: /report/<new id> was never cached, so navigating would fail.
   const [inlineReport, setInlineReport] = useState(false);
 
   const online = useOnline();
+  const router = useRouter();
   const cloudRecording = online && !MOCK && !deviceOnly;
   const stt = useSpeechRecognition();
   const voiceKey = useVoicePref();
@@ -90,6 +96,38 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     })();
     return () => {
       cancelled = true;
+    };
+  }, [lectureId]);
+
+  useEffect(() => {
+    if (!slidesOpen) return;
+    const breakpoint = window.matchMedia("(min-width: 1200px)");
+    const moveSlidesToPage = () => {
+      if (!breakpoint.matches) router.replace(`/teach/${encodeURIComponent(lectureId)}/slides`);
+    };
+    breakpoint.addEventListener("change", moveSlidesToPage);
+    return () => breakpoint.removeEventListener("change", moveSlidesToPage);
+  }, [lectureId, router, slidesOpen]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    // Clear a previous lecture's URL before checking this lecture's local slides.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSlidesUrl(null);
+    void readSlides(lectureId)
+      .then((file) => {
+        if (!cancelled && file) {
+          objectUrl = URL.createObjectURL(file);
+          setSlidesUrl(objectUrl);
+        }
+      })
+      .catch(() => {
+        // Slides may not be saved in this browser.
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [lectureId]);
 
@@ -339,8 +377,11 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
             : "";
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-3xl flex-col">
-      <header className="border-b border-zinc-200 px-4 py-4 sm:px-6 dark:border-zinc-800">
+    <div
+      className={`mx-auto flex h-[calc(100dvh-3.5rem)] w-full ${slidesOpen ? "max-w-none gap-2" : "max-w-3xl justify-center"}`}
+    >
+      <div className={`flex min-w-0 flex-col ${slidesOpen ? "w-1/2 max-w-3xl shrink-0" : "w-full"}`}>
+        <header className="border-b border-zinc-200 px-4 py-4 sm:px-6 dark:border-zinc-800">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <div className="min-w-0">
@@ -354,6 +395,19 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
             {!deviceOnly && stt.supported && phase !== "ready" && (
               <button onClick={() => setPocketMode(true)} className="btn btn-secondary px-3 py-1.5">
                 📱 Pocket mode
+              </button>
+            )}
+            {slidesUrl && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.matchMedia("(min-width: 1200px)").matches) setSlidesOpen((open) => !open);
+                  else router.push(`/teach/${encodeURIComponent(lectureId)}/slides`);
+                }}
+                aria-expanded={slidesOpen}
+                className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700"
+              >
+                📖 View slides
               </button>
             )}
             {!deviceOnly && phase !== "ready" && voiceOn && <VoiceSelect />}
@@ -561,6 +615,16 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
             )}
           </footer>
         )
+      )}
+      </div>
+      {slidesOpen && slidesUrl && (
+        <aside aria-label="Lecture slides" className="flex min-w-0 flex-1 flex-col border-l border-zinc-200 dark:border-zinc-800">
+          <div className="flex items-center justify-between border-b border-zinc-200 p-3 dark:border-zinc-800">
+            <h2 className="text-sm font-semibold">Lecture slides</h2>
+            <CloseSlides lectureId={lectureId} onClose={() => setSlidesOpen(false)} />
+          </div>
+          <iframe title="Lecture slides" src={slidesUrl} className="min-h-0 flex-1" />
+        </aside>
       )}
     </div>
   );
