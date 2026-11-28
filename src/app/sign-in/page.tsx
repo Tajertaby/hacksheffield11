@@ -56,9 +56,6 @@ export default function SignInPage() {
   }
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-5 p-6">
-      <Link href="/" className="text-sm underline">
-        ← Clueless
-      </Link>
       <h1 className="text-3xl font-bold">
         {view?.account ? "Your account" : register ? "Create an account" : "Sign in"}
       </h1>
