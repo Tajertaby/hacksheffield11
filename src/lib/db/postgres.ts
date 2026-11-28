@@ -142,6 +142,27 @@ export class PostgresDb implements Db, ProgressReader {
       client.release();
     }
   }
+  async deleteUserLecture(userId: string, lectureId: string) {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const events = await client.query("DELETE FROM teach_events WHERE user_id = $1 AND lecture_id = $2", [
+        userId,
+        lectureId,
+      ]);
+      const sessions = await client.query("DELETE FROM sessions WHERE user_id = $1 AND lecture_id = $2", [
+        userId,
+        lectureId,
+      ]);
+      await client.query("COMMIT");
+      return { sessions: sessions.rowCount ?? 0, events: events.rowCount ?? 0 };
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
   async listPractisedLectures(userId: string) {
     const r = await this.pool.query<{ lecture_id: string; sessions: string; last: Date }>(
       `SELECT lecture_id, count(*) AS sessions, max(created_at) AS last

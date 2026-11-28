@@ -89,7 +89,6 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [scores, setScores] = useState<Record<string, number>>({});
   const [caughtCount, setCaughtCount] = useState(0);
   const [stamp, setStamp] = useState<{ key: number; text: string } | null>(null);
-  const [shaking, setShaking] = useState(false);
   const [lit, setLit] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
 
@@ -273,21 +272,6 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     setTimeout(() => setLit(false), ms);
   }
 
-  /** "Hold on, that's wrong!": stamp the screen, then let them say why. Only a real correction counts. */
-  function objection() {
-    showStamp("Hold on!");
-    setShaking(true);
-    setTimeout(() => setShaking(false), 450);
-    stopSpeaking();
-    if (typing || cloudRecording || !stt.supported) {
-      setTyping(true);
-      setDraft((d) => d || "Hold on, that's not right: ");
-      setTimeout(() => document.getElementById("explain")?.focus(), 50);
-    } else if (!stt.listening) {
-      void toggleMic();
-    }
-  }
-
   async function start() {
     if (!pack) return;
     setError(null);
@@ -375,7 +359,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       if (caught) {
         for (let k = next.length - 1; k >= 0; k--) {
           if (next[k].kind === "mistake" && !next[k].crossed) {
-            // The correction in the student's own words: their first sentence, minus the objection prefix.
+            // The correction in the student's own words: their first sentence.
             const fix = text
               .replace(/^\s*hold on,?\s*that'?s not right:?\s*/i, "")
               .split(/(?<=[.!?])\s/)[0]
@@ -539,9 +523,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       data-persona={voiceKey}
       className={`mx-auto flex h-[calc(100dvh-3.5rem)] w-full ${slidesOpen ? "max-w-none gap-2" : `justify-center ${showNotes ? "max-w-3xl lg:max-w-6xl lg:gap-6" : "max-w-3xl"}`}`}
     >
-      <div
-        className={`flex min-w-0 flex-col ${slidesOpen ? "w-1/2 max-w-3xl shrink-0" : "w-full max-w-3xl"} ${shaking ? "shake" : ""}`}
-      >
+      <div className={`flex min-w-0 flex-col ${slidesOpen ? "w-1/2 max-w-3xl shrink-0" : "w-full max-w-3xl"}`}>
         <header className="border-b border-rule px-5 pt-4 pb-3 sm:px-8 [@media(max-height:500px)]:pt-2 [@media(max-height:500px)]:pb-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
@@ -787,17 +769,6 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   {status}
                 </p>
               </div>
-              {pendingMistake && canTalk && !stt.listening && (
-                <div className="mb-3 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={objection}
-                    className="btn min-h-11 border-2 border-pen bg-white px-5 font-hand text-xl text-pen hover:bg-red-50"
-                  >
-                    ✋ Hold on, that&apos;s wrong!
-                  </button>
-                </div>
-              )}
               {(error || (!typing && !cloudRecording && stt.error)) && (
                 <p className="mb-2 text-center text-sm text-red-600">{error ?? stt.error}</p>
               )}

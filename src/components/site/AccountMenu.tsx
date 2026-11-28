@@ -9,7 +9,7 @@ export default function AccountMenu() {
   if (profile === undefined) return <span className="h-9 w-24" aria-hidden />;
   if (!profile) {
     return (
-      <Link href="/sign-in" className="btn btn-secondary min-h-11 px-4 py-1.5">
+      <Link href="/sign-in" className="btn btn-secondary min-h-11 px-4 py-1.5 whitespace-nowrap">
         Sign in
       </Link>
     );

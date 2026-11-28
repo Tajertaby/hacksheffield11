@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import AccountMenu from "./AccountMenu";
-import LanguagePicker from "./LanguagePicker";
 import Logo from "./Logo";
 import NavLinks, { StaticNavLinks } from "./NavLinks";
+import UploadStatus from "./UploadStatus";
 import ReadingPreferences from "@/components/settings/ReadingPreferences";
 
 export default function SiteHeader() {
@@ -23,7 +23,9 @@ export default function SiteHeader() {
           </Suspense>
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <LanguagePicker />
+          <Suspense fallback={null}>
+            <UploadStatus />
+          </Suspense>
           <ReadingPreferences />
           <AccountMenu />
         </div>

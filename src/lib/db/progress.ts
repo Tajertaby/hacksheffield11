@@ -51,6 +51,8 @@ export interface ProgressReader {
   exportUserData(userId: string): Promise<UserData>;
   /** Permanently removes the learner's sessions and teach events. Returns how many rows went. */
   deleteUserData(userId: string): Promise<{ sessions: number; events: number }>;
+  /** Removes one lecture from a learner's history: their sessions and teach events for it. */
+  deleteUserLecture(userId: string, lectureId: string): Promise<{ sessions: number; events: number }>;
 }
 
 /** The in-memory equivalent of daily_mastery: same columns, same UTC day buckets. */

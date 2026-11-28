@@ -39,6 +39,12 @@ class ResilientDb implements AppDb {
   exportUserData = (...a: Parameters<AppDb["exportUserData"]>) => this.run("exportUserData", ...a);
   // Deleting never falls back: if Postgres fails, the caller must hear about it rather than
   // be told data was deleted when it wasn't. Clears the in-memory copy too.
+  // Like deleteUserData: never pretend a delete happened if Postgres failed.
+  deleteUserLecture = async (userId: string, lectureId: string) => {
+    const deleted = await this.primary.deleteUserLecture(userId, lectureId);
+    await this.fallback.deleteUserLecture(userId, lectureId);
+    return deleted;
+  };
   deleteUserData = async (userId: string) => {
     const deleted = await this.primary.deleteUserData(userId);
     await this.fallback.deleteUserData(userId);
