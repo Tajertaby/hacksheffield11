@@ -86,6 +86,18 @@ export async function getReport(sessionId: string): Promise<GapReport> {
   return json(await fetch(`/api/report?sessionId=${encodeURIComponent(sessionId)}`));
 }
 
+let currentAudio: { audio: HTMLAudioElement; done: () => void } | null = null;
+
+/** Cut Clueless off mid-sentence (the pending speak() promise resolves). */
+export function stopSpeaking() {
+  if (currentAudio) {
+    currentAudio.audio.pause();
+    currentAudio.done();
+    currentAudio = null;
+  }
+  if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+}
+
 /** Speak text via /api/tts (ElevenLabs), falling back to the browser's speechSynthesis. */
 export async function speak(text: string): Promise<void> {
   if (!MOCK) {
@@ -99,9 +111,11 @@ export async function speak(text: string): Promise<void> {
         const url = URL.createObjectURL(await res.blob());
         const audio = new Audio(url);
         await new Promise<void>((resolve) => {
+          currentAudio = { audio, done: resolve };
           audio.onended = audio.onerror = () => resolve();
           audio.play().catch(() => resolve());
         });
+        currentAudio = null;
         URL.revokeObjectURL(url);
         return;
       }

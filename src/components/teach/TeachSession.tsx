@@ -3,10 +3,15 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatMessage, StudyPack, TurnRequest, TurnResponse } from "@/shared/contract";
-import { createSession, getStudyPack, sendTurn, speak, MOCK } from "@/lib/client/api";
+import { createSession, getStudyPack, sendTurn, speak, stopSpeaking, MOCK } from "@/lib/client/api";
 import { cachePack, getCachedPack, getUserId } from "@/lib/client/identity";
+import { earcon, isRepeatCommand, primeAudio, useWakeLock } from "@/lib/client/pocket";
 import { useSpeechRecognition } from "@/lib/client/useSpeechRecognition";
 import { demoPack } from "@/shared/fixtures/demo-pack";
+import PocketView, { type PocketState } from "./PocketView";
+
+/** In pocket mode, this much silence after speaking sends the explanation. */
+const SILENCE_MS = 2500;
 
 type Phase = "loading" | "not_found" | "ready" | "thinking" | "speaking" | "your_turn" | "complete";
 
@@ -46,9 +51,27 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [draft, setDraft] = useState("");
   const [typing, setTyping] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pocket, setPocket] = useState(false);
+  const [flash, setFlash] = useState<string | null>(null);
 
   const stt = useSpeechRecognition();
   const logEndRef = useRef<HTMLDivElement>(null);
+  // Refs so async turn handlers see the latest pocket setting / submit function.
+  const pocketRef = useRef(false);
+  const submitRef = useRef<(text: string) => Promise<void>>(async () => {});
+
+  useWakeLock(pocket && phase !== "ready");
+
+  // Pocket mode: auto-send after a pause in speech.
+  const { listening, transcript, stop: sttStop } = stt;
+  useEffect(() => {
+    if (!pocket || !listening || !transcript) return;
+    const t = setTimeout(() => {
+      const heard = sttStop();
+      if (heard) void submitRef.current(heard);
+    }, SILENCE_MS);
+    return () => clearTimeout(t);
+  }, [pocket, listening, transcript, sttStop]);
 
   // Load the study pack: API → local cache → bundled demo pack.
   useEffect(() => {
@@ -79,12 +102,53 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
 
   const say = useCallback(
     async (text: string) => {
-      if (!voiceOn) return;
+      if (!voiceOn && !pocketRef.current) return; // pocket mode is always voiced
       setPhase("speaking");
       await speak(text);
     },
     [voiceOn],
   );
+
+  /** Hand the turn to the student; in pocket mode that also opens the mic. */
+  function yourTurn() {
+    setPhase("your_turn");
+    if (pocketRef.current && stt.supported) {
+      earcon("listen");
+      stt.start();
+    }
+  }
+
+  function setPocketMode(on: boolean) {
+    pocketRef.current = on;
+    setPocket(on);
+    if (on) primeAudio();
+    if (!on) {
+      if (stt.listening) stt.stop();
+      return;
+    }
+    if (phase === "your_turn" && !stt.listening && stt.supported) {
+      earcon("listen");
+      stt.start();
+    }
+  }
+
+  function pocketTap() {
+    if (phase === "speaking") return stopSpeaking();
+    if (stt.listening) {
+      const heard = stt.stop();
+      if (heard) void submit(heard);
+      return;
+    }
+    if (phase === "your_turn" && stt.supported) {
+      earcon("listen");
+      stt.start();
+    }
+  }
+
+  function showFlash(text: string) {
+    setFlash(text);
+    setTimeout(() => setFlash(null), 2500);
+  }
 
   async function start() {
     if (!pack) return;
@@ -102,12 +166,20 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     setHistory([{ role: "clueless", text: intro }]);
     setLog([{ role: "clueless", text: intro }]);
     await say(intro);
-    setPhase("your_turn");
+    yourTurn();
   }
 
   async function submit(raw: string) {
     const text = raw.trim();
     if (!text || !pack || !sessionId || !conceptId || phase !== "your_turn") return;
+
+    if (pocketRef.current && isRepeatCommand(text)) {
+      const last = [...log].reverse().find((m) => m.role === "clueless");
+      if (last) await say(last.text);
+      return yourTurn();
+    }
+    if (pocketRef.current) earcon("send");
+
     setDraft("");
     setError(null);
     setLog((l) => [...l, { role: "student", text }]);
@@ -126,6 +198,10 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     }
 
     const caught = res.grade.caughtMistake === true;
+    if (caught && pocketRef.current) {
+      earcon("caught");
+      showFlash("🎯 You caught it!");
+    }
     setLog((l) => {
       const next = [...l];
       if (caught) next[next.length - 1] = { ...next[next.length - 1], tag: "caught" };
@@ -151,17 +227,19 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     if (res.move === "session_complete") {
       setDone((d) => new Set(d).add(conceptId));
       setPhase("complete");
+      if (pocketRef.current) earcon("done");
     } else {
-      setPhase("your_turn");
+      yourTurn();
     }
   }
+  submitRef.current = submit;
 
   function toggleMic() {
     if (stt.listening) {
       const heard = stt.stop();
       if (heard) void submit(heard);
     } else if (phase === "your_turn") {
-      window.speechSynthesis?.cancel();
+      stopSpeaking();
       stt.start();
     }
   }
@@ -182,6 +260,33 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
 
   const currentIdx = pack.concepts.findIndex((c) => c.id === conceptId);
   const canTalk = phase === "your_turn";
+
+  if (pocket && phase !== "ready") {
+    const pocketState: PocketState =
+      phase === "complete"
+        ? "complete"
+        : phase === "thinking"
+          ? "thinking"
+          : phase === "speaking"
+            ? "speaking"
+            : stt.listening
+              ? "listening"
+              : "idle";
+    return (
+      <PocketView
+        pack={pack}
+        conceptIdx={Math.max(0, currentIdx)}
+        doneCount={done.size}
+        state={pocketState}
+        transcript={stt.transcript}
+        lastReply={[...log].reverse().find((m) => m.role === "clueless")?.text ?? ""}
+        flash={flash ?? stt.error}
+        sessionId={sessionId}
+        onTap={pocketTap}
+        onExit={() => setPocketMode(false)}
+      />
+    );
+  }
   const status =
     phase === "thinking"
       ? "Clueless is thinking…"
@@ -204,6 +309,14 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           <div className="flex items-center gap-2 text-sm">
             {MOCK && <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">mock</span>}
             {offline && <span className="rounded bg-zinc-200 px-2 py-0.5 text-zinc-700">offline</span>}
+            {stt.supported && phase !== "ready" && (
+              <button
+                onClick={() => setPocketMode(true)}
+                className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700"
+              >
+                📱 Pocket mode
+              </button>
+            )}
             <button
               onClick={() => {
                 if (voiceOn) window.speechSynthesis?.cancel();
@@ -249,9 +362,28 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               Clueless missed this lecture. Explain each idea out loud. Listen carefully: sometimes they&apos;ll
               say something wrong with total confidence. Can you catch it?
             </p>
-            <button onClick={start} className="rounded-lg bg-black px-6 py-3 font-medium text-white dark:bg-white dark:text-black">
-              Start teaching
-            </button>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <button onClick={start} className="rounded-lg bg-black px-6 py-3 font-medium text-white dark:bg-white dark:text-black">
+                Start teaching
+              </button>
+              {stt.supported && (
+                <button
+                  onClick={() => {
+                    setPocketMode(true);
+                    void start();
+                  }}
+                  className="rounded-lg border border-zinc-300 px-6 py-3 font-medium dark:border-zinc-700"
+                >
+                  📱 Start in pocket mode
+                </button>
+              )}
+            </div>
+            {stt.supported && (
+              <p className="max-w-sm text-xs text-zinc-500">
+                Pocket mode is hands-free: Clueless talks, then listens. Pause to send, or say &ldquo;say that
+                again&rdquo;.
+              </p>
+            )}
           </div>
         ) : (
           <ul className="flex flex-col gap-3">
