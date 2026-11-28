@@ -60,17 +60,22 @@ export default function ReadingPreferences() {
   return (
     <details ref={menu} className="relative">
       <summary
-        className="btn btn-ghost min-h-11 cursor-pointer list-none px-3 py-2 [&::-webkit-details-marker]:hidden"
-        title="Reading settings"
+        className="btn group min-h-11 cursor-pointer list-none gap-1.5 px-2 py-2 text-zinc-600 transition-colors hover:text-ink [&::-webkit-details-marker]:hidden"
+        title="Accessibility settings"
       >
-        <span aria-hidden className="font-serif text-base">
-          Aa
+        <span
+          aria-hidden
+          className="flex h-5 w-5 items-center justify-center text-xl leading-none font-black text-black"
+        >
+          ♿︎
         </span>
-        <span className="sr-only sm:not-sr-only">Reading</span>
+        <span className="group-focus-visible:underline group-focus-visible:decoration-pen group-focus-visible:decoration-2 group-focus-visible:underline-offset-[6px] hover:underline hover:decoration-pen hover:decoration-2 hover:underline-offset-[6px]">
+          Accessibility
+        </span>
       </summary>
       <fieldset className="card fixed inset-x-4 top-16 z-50 flex flex-col gap-1 p-4 text-base sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-72">
-        <legend className="sr-only">Reading settings</legend>
-        <p className="font-semibold">Reading settings</p>
+        <legend className="sr-only">Accessibility settings</legend>
+        <p className="font-semibold">Accessibility settings</p>
         {keys.map((k) => (
           <label key={k} className="flex min-h-11 items-center gap-3">
             <input

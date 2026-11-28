@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import AccountMenu from "./AccountMenu";
+import CompactHeaderMenu from "./CompactHeaderMenu";
 import Logo from "./Logo";
 import NavLinks, { StaticNavLinks } from "./NavLinks";
 import UploadStatus from "./UploadStatus";
@@ -13,22 +14,26 @@ export default function SiteHeader() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-full h-12 bg-gradient-to-b from-violet-500/20 via-violet-500/10 to-transparent"
       />
-      <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-2 px-5 sm:gap-8 sm:px-8 2xl:max-w-6xl">
+      <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-2 px-5 sm:px-8 2xl:max-w-6xl">
         <Link href="/" aria-label="Clueless home" className="flex min-h-11 shrink-0 items-center">
           <Logo />
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-1 sm:flex">
+        <nav aria-label="Main" className="hidden items-center gap-0 md:flex lg:gap-1">
           <Suspense fallback={<StaticNavLinks />}>
             <NavLinks />
           </Suspense>
         </nav>
-        <div className="ml-auto flex items-center gap-2">
+        {/* The upload pill shows at every size: uploads carry on in the background on phones too. */}
+        <div className="ml-auto flex items-center">
           <Suspense fallback={null}>
             <UploadStatus />
           </Suspense>
+        </div>
+        <div className="hidden items-center gap-1 md:flex">
           <ReadingPreferences />
           <AccountMenu />
         </div>
+        <CompactHeaderMenu />
       </div>
     </header>
   );
