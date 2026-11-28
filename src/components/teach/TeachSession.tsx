@@ -34,6 +34,7 @@ import { detectLanguage, languageFor } from "@/lib/client/language";
 import { useVoicePref } from "@/lib/client/voice-pref";
 import { getVoice } from "@/shared/voices";
 import ReportView from "@/components/report/ReportView";
+import LectureTutor from "./LectureTutor";
 import CloseSlides from "@/components/teach/CloseSlides";
 
 /** In pocket mode, this much silence after speaking sends the explanation. */
@@ -63,6 +64,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [pack, setPack] = useState<StudyPack | null>(null);
   const [turnStatus, setTurnStatus] = useState("Thinking");
   const [awaitingReview, setAwaitingReview] = useState(false);
+  const [tutoring, setTutoring] = useState(false);
+  const [handoff, setHandoff] = useState("");
+  const starting = useRef(false);
   const [phase, setPhase] = useState<Phase>("loading");
   const [introText, setIntroText] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -276,8 +280,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     setTimeout(() => setLit(false), ms);
   }
 
-  async function start() {
-    if (!pack) return;
+  async function start(tutorCompleted?: boolean) {
+    if (!pack || starting.current) return;
+    starting.current = true;
     setError(null);
     // Offline: run the whole session on this device (graded locally, report built locally).
     let sid: string;
@@ -291,6 +296,14 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     const first = pack.concepts[0];
     const opener = OPENERS[Math.floor(Math.random() * OPENERS.length)];
     const intro = opener(pack.title, first.name.toLowerCase());
+    if (tutorCompleted !== undefined) {
+      const character = getVoice(voiceKey).name;
+      setHandoff(
+        (tutorCompleted ? "You’ve got it. You’re ready to teach. " : "") +
+          `${character} missed this lecture. Can you walk them through it?`,
+      );
+      setTutoring(false);
+    }
     setSessionId(sid);
     setConceptId(first.id);
     setHistory([{ role: "clueless", text: intro }]);
@@ -481,6 +494,8 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     />
   );
 
+  if (tutoring)
+    return <LectureTutor pack={pack} character={voiceName} onStart={(completed) => void start(completed)} />;
   if (inlineReport && sessionId) return <ReportView sessionId={sessionId} />;
 
   if (pocket && phase !== "ready") {
@@ -673,6 +688,11 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               {stamp.text}
             </p>
           )}
+          {handoff && (
+            <p role="status" className="mb-3 rounded-lg bg-violet-100 p-3">
+              {handoff}
+            </p>
+          )}
           {phase === "ready" ? (
             <div className="flex min-h-full flex-col items-center justify-evenly gap-4 py-4 text-center">
               {selectedVoice.icon ? (
@@ -715,8 +735,19 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 On-device practice (typed answers and local grading)
               </label>
               <div className="flex flex-col gap-3 sm:flex-row">
-                <button onClick={start} className="btn btn-primary px-6">
+                <button onClick={() => void start()} className="btn btn-primary px-6">
                   Start teaching
+                </button>
+                <button
+                  disabled={!cloudAvailable || !pack.concepts.length}
+                  onClick={() => {
+                    if (starting.current) return;
+                    stopSpeaking();
+                    setTutoring(true);
+                  }}
+                  className="btn btn-secondary px-6"
+                >
+                  Teach me first
                 </button>
                 {!deviceOnly && (stt.supported || cloudRecording) && (
                   <button
@@ -730,6 +761,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   </button>
                 )}
               </div>
+              {!cloudAvailable && <p className="text-xs text-zinc-600">The AI tutor needs online practice.</p>}
               {!deviceOnly && (stt.supported || cloudRecording) && (
                 <p className="max-w-sm text-xs text-zinc-500">
                   Pocket mode is hands-free: Clueless talks, then listens. Pause to send, or say &ldquo;say that

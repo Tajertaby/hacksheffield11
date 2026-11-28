@@ -9,7 +9,7 @@ export function generateStaticParams() {
 
 async function Teach({ params }: { params: PageProps<"/teach/[id]">["params"] }) {
   const { id } = await params;
-  return <TeachSession lectureId={id} />;
+  return <TeachSession key={id} lectureId={id} />;
 }
 
 export default function TeachPage({ params }: PageProps<"/teach/[id]">) {
