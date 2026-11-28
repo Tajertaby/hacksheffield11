@@ -203,14 +203,25 @@ export default function UploadForm() {
             className="w-full rounded-lg border border-zinc-300 bg-transparent p-2 dark:border-zinc-700"
           />
         </div>
-        <FilePicker
-          id="audio"
-          label="Lecture recording"
-          hint={`MP3, M4A, WAV or MP4, up to ${MAX_MB} MB`}
-          accept={AUDIO_ACCEPT}
-          file={audio}
-          onChange={setAudio}
-        />
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          {" "}
+          <FilePicker
+            id="slides"
+            label="Slides"
+            hint="PDF. Export PowerPoint slides as a PDF first."
+            accept={SLIDES_ACCEPT}
+            file={slides}
+            onChange={setSlides}
+          />{" "}
+          <FilePicker
+            id="audio"
+            label="Lecture recording"
+            hint={`MP3, M4A, WAV or MP4, up to ${MAX_MB} MB`}
+            accept={AUDIO_ACCEPT}
+            file={audio}
+            onChange={setAudio}
+          />
+        </div>
         {audio && !MOCK && (
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -222,14 +233,6 @@ export default function UploadForm() {
             Save this recording on this device for replay from my gap report
           </label>
         )}
-        <FilePicker
-          id="slides"
-          label="Slides"
-          hint="PDF. Export PowerPoint slides as a PDF first."
-          accept={SLIDES_ACCEPT}
-          file={slides}
-          onChange={setSlides}
-        />
 
         <div ref={statusRef} tabIndex={-1} role="status" aria-live="polite" className="outline-none">
           {busy && upload.title && <p className="mb-2 text-sm font-semibold">Building &ldquo;{upload.title}&rdquo;</p>}
