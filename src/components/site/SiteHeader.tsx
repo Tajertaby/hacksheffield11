@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import AccountMenu from "./AccountMenu";
 import CompactHeaderMenu from "./CompactHeaderMenu";
-import LanguagePicker from "./LanguagePicker";
 import Logo from "./Logo";
 import NavLinks, { StaticNavLinks } from "./NavLinks";
 import UploadStatus from "./UploadStatus";
@@ -29,7 +28,6 @@ export default function SiteHeader() {
           </Suspense>
         </div>
         <div className="ml-auto hidden shrink-0 items-center gap-0 lg:flex xl:gap-1">
-          <LanguagePicker />
           <ReadingPreferences />
           <AccountMenu />
         </div>
