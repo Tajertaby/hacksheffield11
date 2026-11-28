@@ -525,7 +525,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                     className={`flex w-full items-end gap-2 ${m.role === "student" ? "justify-end" : "justify-start"}`}
                   >
                     <p
-                      className={`w-fit max-w-[85%] break-words whitespace-pre-wrap rounded-md px-4 py-2.5 ${
+                      className={`w-fit max-w-[85%] rounded-md px-4 py-2.5 break-words whitespace-pre-wrap ${
                         m.role === "student"
                           ? "rounded-tr-sm bg-indigo-600 text-white"
                           : "rounded-tl-sm border border-rule bg-white text-ink"
@@ -550,7 +550,11 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                           className="h-4 w-4"
                         >
                           <path strokeLinecap="round" strokeLinejoin="round" d="M11 5 6 9H3v6h3l5 4V5Z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" />
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"
+                          />
                         </svg>
                       </button>
                     )}
