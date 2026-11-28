@@ -1,3 +1,4 @@
+/** Serve signed-in account details and account management actions. */
 import { hasTaAccess } from "@/lib/teaching/reviews";
 import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
@@ -32,6 +33,7 @@ function logFailure(where: string, err: unknown) {
   console.error(`[account] ${where} failed:`, err instanceof Error ? err.message : String(err));
 }
 
+/** Return the current account and its practice history. */
 export async function GET(request: Request) {
   try {
     const account = await accountFor(request);
@@ -90,6 +92,7 @@ async function changePasswordAction(request: Request, body: Record<string, unkno
   return json({ ok: true });
 }
 
+/** Handle mutations for the authenticated account or a new sign-in. */
 export async function POST(request: Request) {
   if (
     request.headers.get("x-clueless-account") !== "1" ||
@@ -100,6 +103,24 @@ export async function POST(request: Request) {
   const action = body?.action;
   try {
     if (action === "change_password") return await changePasswordAction(request, body);
+    if (action === "add_email") {
+      const account = await accountFor(request);
+      if (!account) return apiError("Sign in to add your email.", 401);
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      if (!EMAIL.test(email) || email.length > 254) return apiError("Enter a valid email address.", 400);
+      if (account.email === email) return json({ email });
+      try {
+        const saved = await accountPool().query(
+          "UPDATE learner_accounts SET email=$1 WHERE id=$2 AND NULLIF(email,'') IS NULL RETURNING email",
+          [email, account.id],
+        );
+        if (!saved.rowCount) return apiError("Your account already has an email. Refresh to see it.", 409);
+        return json({ email: saved.rows[0].email });
+      } catch (err) {
+        if ((err as { code?: string }).code === "23505") return apiError("That email is already in use.", 409);
+        throw err;
+      }
+    }
     let token = "";
     if (action === "logout") await endLogin(request);
     else if (action === "rename") {

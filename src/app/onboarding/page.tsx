@@ -1,10 +1,12 @@
 "use client";
+/** Edit teaching preferences associated with the signed-in account. */
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { UserProfile } from "@/shared/contract";
+/** Load saved choices and display the outcome of saving them. */
 export default function Onboarding() {
   const [profile, setProfile] = useState<UserProfile>({ name: "", interests: [], style: "short" });
-  const [state, setState] = useState<"loading" | "guest" | "ready" | "saving">("loading"),
+  const [state, setState] = useState<"loading" | "guest" | "ready" | "saving" | "error">("loading"),
     [message, setMessage] = useState("");
   useEffect(() => {
     let active = true;
@@ -24,7 +26,7 @@ export default function Onboarding() {
       })
       .catch(() => {
         if (active) {
-          setState("ready");
+          setState("error");
           setMessage("Couldn’t load your preferences.");
         }
       });
@@ -37,6 +39,10 @@ export default function Onboarding() {
       <h1 className="text-3xl font-bold">Learning preferences</h1>
       {state === "loading" ? (
         <p>Loading…</p>
+      ) : state === "error" ? (
+        <button className="btn btn-secondary" onClick={() => window.location.reload()}>
+          Retry loading preferences
+        </button>
       ) : state === "guest" ? (
         <Link href="/sign-in" className="btn btn-primary">
           Sign in or create an account
@@ -44,16 +50,24 @@ export default function Onboarding() {
       ) : (
         <form
           className="space-y-5"
+          onChange={() => setMessage("")}
           onSubmit={async (e) => {
             e.preventDefault();
+            if (!profile.interests.length) {
+              setMessage("Choose at least one interest.");
+              return;
+            }
             setState("saving");
+            setMessage("");
             try {
               const r = await fetch("/api/users", {
                 method: "POST",
                 headers: { "content-type": "application/json", "x-clueless-account": "1" },
                 body: JSON.stringify(profile),
               });
-              setMessage(r.ok ? "Preferences saved." : "Couldn’t save. Enter a name and choose an interest.");
+              const data = await r.json();
+              if (r.ok) setProfile(data.profile);
+              setMessage(r.ok ? "Preferences saved." : data.error?.message || "Couldn’t save your preferences.");
             } catch {
               setMessage("Connection unavailable.");
             } finally {
@@ -65,13 +79,14 @@ export default function Onboarding() {
             Preferred name
             <input
               className="block w-full border p-2"
+              disabled={state === "saving"}
               required
               maxLength={80}
               value={profile.name}
               onChange={(e) => setProfile({ ...profile, name: e.target.value })}
             />
           </label>
-          <fieldset>
+          <fieldset disabled={state === "saving"}>
             <legend>What interests you?</legend>
             {["football", "music", "gaming", "cooking", "art", "science"].map((i) => (
               <label key={i} className="mr-3 inline-flex gap-1">
@@ -94,6 +109,7 @@ export default function Onboarding() {
           <label className="block">
             Preferred explanation style
             <select
+              disabled={state === "saving"}
               className="block border p-2"
               value={profile.style}
               onChange={(e) => setProfile({ ...profile, style: e.target.value as UserProfile["style"] })}

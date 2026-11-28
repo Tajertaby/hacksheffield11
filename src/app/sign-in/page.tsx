@@ -84,6 +84,60 @@ export default function SignInPage() {
   }
 
   const account = view.account;
+  if (account && !account.email) {
+    return (
+      <main className="page max-w-md">
+        <form
+          className="card space-y-4 p-6"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const email = new FormData(event.currentTarget).get("email");
+            setBusy(true);
+            setError("");
+            try {
+              const response = await fetch("/api/account", {
+                method: "POST",
+                headers: { "content-type": "application/json", "x-clueless-account": "1" },
+                body: JSON.stringify({ action: "add_email", email }),
+              });
+              const result = await response.json();
+              if (!response.ok) throw new Error(result.error?.message || "Couldn’t save your email.");
+              setView((v) => (v?.account ? { ...v, account: { ...v.account, email: result.email } } : v));
+              accountChanged();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Couldn’t reach the server.");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <h1 className="text-2xl font-bold">Add your email</h1>
+          <p>Enter an email address to finish your profile for {account.username}.</p>
+          <label className="field">
+            Email address
+            <input
+              className="input"
+              type="email"
+              name="email"
+              required
+              maxLength={254}
+              autoComplete="email"
+              disabled={busy}
+            />
+          </label>
+          {error && <ErrorText>{error}</ErrorText>}
+          <div className="flex gap-3">
+            <button className="btn btn-primary" disabled={busy}>
+              Save email
+            </button>
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void submit("logout")}>
+              Sign out
+            </button>
+          </div>
+        </form>
+      </main>
+    );
+  }
   if (account) {
     return (
       <main className="page flex max-w-3xl flex-col gap-6">
@@ -115,7 +169,7 @@ export default function SignInPage() {
                 />
               </dd>
               <dt className="font-medium text-zinc-500">Email</dt>
-              <dd className="min-w-0 [overflow-wrap:anywhere]">{account.email || "No email on file"}</dd>
+              <dd className="min-w-0 [overflow-wrap:anywhere]">{account.email}</dd>
               {account.phone && (
                 <>
                   <dt className="font-medium text-zinc-500">Phone</dt>
