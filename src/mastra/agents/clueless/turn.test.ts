@@ -49,6 +49,62 @@ describe("runTurn (heuristic fallback, in-memory db)", () => {
     expect(report?.concepts[0].status).toBe("green");
   });
 
+  async function session() {
+    const db = new MemoryDb();
+    const s = await db.createSession("u1", demoPack.lectureId);
+    const turn = (conceptId: string, studentText: string, pendingMistake: string | null = null) =>
+      runTurn(
+        {
+          sessionId: s.sessionId,
+          userId: "u1",
+          lectureId: demoPack.lectureId,
+          conceptId,
+          studentText,
+          history: [],
+          pendingMistake,
+        },
+        db,
+      );
+    return { db, sessionId: s.sessionId, turn };
+  }
+
+  it("moves on after 4 turns even when the student is stuck, and reports every fact as a gap", async () => {
+    const { db, sessionId, turn } = await session();
+    const moves = [];
+    for (let i = 0; i < 4; i++) moves.push(await turn("collisions", "um, I'm not sure"));
+    expect(moves.map((m) => m.move)).toEqual(["naive_question", "naive_question", "naive_question", "understood"]);
+    expect(moves[3].nextConceptId).toBe("resizing");
+    expect(moves.slice(0, 3).every((m) => m.nextConceptId === null)).toBe(true);
+
+    const c = (await db.getGapReport(sessionId))!.concepts[1];
+    expect(c.status).toBe("red");
+    expect(c.gaps).toEqual(demoPack.concepts[1].keyFacts);
+  });
+
+  it("plants at most once per concept", async () => {
+    const { turn } = await session();
+    const t1 = await turn("hashing", "um");
+    expect(t1.move).toBe("planted_mistake");
+    const t2 = await turn("hashing", "yeah", t1.plantedMistake);
+    const t3 = await turn("hashing", "um");
+    expect([t2.move, t3.move]).toEqual(["naive_question", "naive_question"]);
+    expect(t3.plantedMistake).toBeNull();
+  });
+
+  it("completes the session on the last concept", async () => {
+    const { turn } = await session();
+    let last;
+    for (let i = 0; i < 4; i++) last = await turn("resizing", "um");
+    expect(last!.move).toBe("session_complete");
+    expect(last!.nextConceptId).toBeNull();
+  });
+
+  it("rejects empty explanations and unknown concepts with a 400", async () => {
+    const { turn } = await session();
+    await expect(turn("hashing", "   ")).rejects.toMatchObject({ status: 400 });
+    await expect(turn("nope", "hi")).rejects.toMatchObject({ status: 400 });
+  });
+
   it("rejects unknown lectures", async () => {
     await expect(
       runTurn(

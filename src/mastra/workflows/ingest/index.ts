@@ -198,8 +198,10 @@ export async function ingestLecture(input: IngestInput): Promise<StudyPack> {
   const run = await ingestWorkflow.createRun();
   const result = await run.start({ inputData: input });
   if (result.status !== "success") {
-    const err = "error" in result ? result.error : undefined;
-    throw new Error(`Ingest ${result.status}: ${err instanceof Error ? err.message : String(err ?? "unknown error")}`);
+    // Mastra returns a serialized error ({ message, name }), not an Error instance.
+    const err = ("error" in result ? result.error : undefined) as { message?: unknown } | undefined;
+    const message = typeof err?.message === "string" ? err.message : String(err ?? "unknown error");
+    throw new Error(`Ingest ${result.status}: ${message}`);
   }
   return result.result as StudyPack;
 }

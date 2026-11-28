@@ -13,7 +13,8 @@ const MAX_INLINE_BYTES = 19 * 1024 * 1024;
 async function toInline(file: File) {
   return {
     base64: Buffer.from(await file.arrayBuffer()).toString("base64"),
-    mediaType: file.type || guessType(file.name),
+    // Browsers send application/octet-stream when they don't know the type, so guess from the name.
+    mediaType: file.type && file.type !== "application/octet-stream" ? file.type : guessType(file.name),
     name: file.name,
   };
 }
