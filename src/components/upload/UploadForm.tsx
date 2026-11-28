@@ -210,6 +210,7 @@ export default function UploadForm() {
             id="title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
+            maxLength={200}
             placeholder="e.g. COM2004 Week 5: Hash Maps"
             disabled={busy}
             className="w-full rounded-lg border border-zinc-300 bg-transparent p-2 dark:border-zinc-700"

@@ -1,5 +1,4 @@
 "use client";
-// Lectures saved on this device: each one can be taught fully offline.
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { StudyPack } from "@/shared/contract";

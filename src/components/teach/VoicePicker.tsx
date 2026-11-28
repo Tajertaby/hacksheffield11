@@ -1,5 +1,4 @@
 "use client";
-// Choose which Clueless voice talks to you. Tapping a voice selects it and plays a sample.
 import { useState } from "react";
 import { speak, stopSpeaking } from "@/lib/client/api";
 import { setVoicePref, useVoicePref } from "@/lib/client/voice-pref";
@@ -51,7 +50,6 @@ export default function VoicePicker() {
   );
 }
 
-/** Compact switcher for the session header. */
 export function VoiceSelect() {
   const selected = useVoicePref();
   return (

@@ -59,7 +59,6 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
 
   useWakeLock(pocket && phase !== "ready");
 
-  // Pocket mode: auto-send after a pause in speech.
   const { listening, transcript, stop: sttStop } = stt;
   useEffect(() => {
     if (!pocket || !listening || !transcript) return;
@@ -226,7 +225,8 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       });
       return next;
     });
-    setPendingMistake(res.move === "planted_mistake" ? res.plantedMistake : null);
+    // A refused turn didn't count, so a planted mistake is still waiting to be caught.
+    setPendingMistake(res.refused ? pendingMistake : res.move === "planted_mistake" ? res.plantedMistake : null);
 
     if (res.move === "understood" && res.nextConceptId) {
       setDone((d) => new Set(d).add(conceptId));
@@ -538,6 +538,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                     }
                   }}
                   rows={2}
+                  maxLength={2000}
                   placeholder="Explain it to Clueless…"
                   className="flex-1 resize-none rounded-lg border border-zinc-300 bg-transparent p-2 dark:border-zinc-700"
                 />

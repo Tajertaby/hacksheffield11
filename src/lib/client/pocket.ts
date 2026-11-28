@@ -1,5 +1,4 @@
 "use client";
-// Helpers for pocket mode: audio cues, vibration and keeping the screen awake.
 import { useEffect } from "react";
 
 let ctx: AudioContext | null = null;
@@ -14,7 +13,6 @@ export function primeAudio() {
   }
 }
 
-/** Short tones so you know what's happening without looking at the screen. */
 export function earcon(kind: "listen" | "send" | "caught" | "done") {
   try {
     ctx ??= new AudioContext();

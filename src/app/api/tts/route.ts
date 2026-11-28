@@ -1,18 +1,21 @@
-// POST {text, voice?} → audio/mpeg via ElevenLabs. `voice` is one of the Clueless voice keys
-// in src/shared/voices.ts (default: Jess). Any failure returns a non-2xx status and the
-// client falls back to the browser's speechSynthesis, so the demo keeps talking.
 import { NextResponse } from "next/server";
+import { cleanText, LIMITS, screenText } from "@/guardrails/screen";
 import { getVoice, isVoiceKey } from "@/shared/voices";
 const MODEL_ID = process.env.ELEVENLABS_MODEL_ID || "eleven_flash_v2_5"; // lowest-latency model
-const MAX_CHARS = 400; // Clueless replies are 2 short sentences
+const MAX_CHARS = LIMITS.ttsText;
 
 export async function POST(request: Request) {
   const apiKey = process.env.ELEVENLABS_API_KEY ?? process.env.ELEVENLABS_KEY;
   if (!apiKey) return NextResponse.json({ error: "TTS not configured" }, { status: 503 });
 
-  const body = (await request.json().catch(() => null)) as { text?: string; voice?: string } | null;
-  const text = body?.text?.trim();
+  const body = (await request.json().catch(() => null)) as { text?: unknown; voice?: string } | null;
+  const text = typeof body?.text === "string" ? cleanText(body.text, MAX_CHARS) : "";
   if (!text) return NextResponse.json({ error: "text is required" }, { status: 400 });
+  // Anyone can call this route, so don't let it voice harmful text on our ElevenLabs account.
+  const flagged = screenText(text);
+  if (flagged === "unsafe" || flagged === "manipulation") {
+    return NextResponse.json({ error: "text not allowed" }, { status: 400 });
+  }
   if (body?.voice !== undefined && !isVoiceKey(body.voice)) {
     return NextResponse.json({ error: "unknown voice" }, { status: 400 });
   }
@@ -29,7 +32,7 @@ export async function POST(request: Request) {
       {
         method: "POST",
         headers: { "xi-api-key": apiKey, "content-type": "application/json", accept: "audio/mpeg" },
-        body: JSON.stringify({ text: text.slice(0, MAX_CHARS), model_id: MODEL_ID }),
+        body: JSON.stringify({ text, model_id: MODEL_ID }),
         signal: AbortSignal.timeout(8000),
       },
     );

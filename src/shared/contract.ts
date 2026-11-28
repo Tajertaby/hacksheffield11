@@ -1,6 +1,3 @@
-// Shared contract: the source of truth for every team member.
-// Change only with team agreement.
-
 export type ConceptId = string;
 
 export interface TranscriptSegment {
@@ -61,7 +58,12 @@ export interface TurnResponse {
   nextConceptId: ConceptId | null;
   plantedMistake: string | null;
   grade: TurnGrade;
+  /** Set when the input was screened out (src/guardrails): nothing was graded or logged, and any
+   *  pending mistake is still pending, so the client should keep it. */
+  refused?: ScreenReason;
 }
+
+export type ScreenReason = "self_harm" | "unsafe" | "manipulation" | "answer_request" | "off_topic";
 
 export type TeachEventType = "explained" | "missed_fact" | "caught_mistake" | "fell_for_mistake" | "understood";
 
@@ -113,7 +115,6 @@ export interface Db {
   getSessionEvents(sessionId: string): Promise<TeachEvent[]>;
 }
 
-// Rules shared by agent, data and frontend.
 export const MAX_TURNS_PER_CONCEPT = 4;
 export const MAX_MISTAKES_PER_CONCEPT = 1;
 

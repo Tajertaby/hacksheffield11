@@ -1,6 +1,3 @@
-// Shared, dependency-free teaching logic used by BOTH the server (/api/turn, reports) and the
-// on-device engine (mock + offline mode), so they always behave the same way.
-// Change only with team agreement.
 import {
   MAX_MISTAKES_PER_CONCEPT,
   MAX_TURNS_PER_CONCEPT,
@@ -47,8 +44,6 @@ export function decide(i: DecideInput): TurnMove {
   }
   return "naive_question";
 }
-
-// ---------- Heuristic grading (offline mode, and server fallback if the LLM fails) ----------
 
 const words = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9]+/g) ?? []);
 
@@ -99,8 +94,6 @@ export function scoreOf(factStatuses: { status: FactStatus }[]): number {
   return factStatuses.filter((f) => f.status === "covered").length / factStatuses.length;
 }
 
-// ---------- Gap report ----------
-
 /** Build a gap report from a session's teach events. Same rules on server and device. */
 export function buildGapReport(pack: StudyPack, sessionId: string, events: TeachEvent[]): GapReport {
   const mine = events.filter((e) => e.sessionId === sessionId);
@@ -135,7 +128,6 @@ export function buildGapReport(pack: StudyPack, sessionId: string, events: Teach
   };
 }
 
-/** Per-concept state derived from previously logged events. */
 export function conceptProgress(events: TeachEvent[], sessionId: string, conceptId: string) {
   const ev = events.filter((e) => e.sessionId === sessionId && e.conceptId === conceptId);
   return {

@@ -1,5 +1,4 @@
 "use client";
-// Pocket mode: a voice-first, full-screen, one-button layout for teaching on the move.
 import Link from "next/link";
 import type { StudyPack } from "@/shared/contract";
 
@@ -51,7 +50,6 @@ export default function PocketView({
   recordingFallback?: React.ReactNode;
   onTap: () => void;
   onExit: () => void;
-  /** The chosen voice's name, e.g. "Jess". */
   name?: string;
 }) {
   const look = { ...LOOK[state], label: LOOK[state].label.replace("Clueless", name) };

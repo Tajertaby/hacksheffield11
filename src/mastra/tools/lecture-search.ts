@@ -1,11 +1,5 @@
-// Keyword search over a lecture's transcript: query → best-matching passages with timestamps.
-//
 // How: ingest segments are split into sentences, then into overlapping windows of 3 sentences (one
 // starting at every sentence), ranked with BM25 + light stemming, and near-duplicate windows are
-// dropped. On two real 50-minute lectures with 52 hand-labelled queries this found the right passage
-// first 69% of the time (88% in the top 3) with ~19s citations, vs 54% for ranking the raw ~30s
-// segments. Small local embedding models added no top-1 gain, so: no embeddings, no network,
-// ~2ms, deterministic, and safe to run on-device (offline mode) as well as on the server.
 // Dependency-free on purpose: the Mastra tool wrapper lives in ./search-lecture.ts.
 import type { StudyPack, TranscriptSegment } from "@/shared/contract";
 
@@ -74,7 +68,6 @@ export function toSentences(transcript: TranscriptSegment[]): TranscriptSegment[
   return out;
 }
 
-/** Overlapping passages of `size` sentences, one starting at every sentence. */
 export function chunkTranscript(transcript: TranscriptSegment[], size = 3): TranscriptSegment[] {
   const s = toSentences(transcript);
   const join = (w: TranscriptSegment[]) => ({

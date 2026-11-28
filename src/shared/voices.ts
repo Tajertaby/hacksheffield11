@@ -1,5 +1,3 @@
-// The three Clueless voices the student can choose from. Used by /api/tts (ElevenLabs voice)
-// and by the browser (picker UI + speechSynthesis fallback). Change only with team agreement.
 // Each ElevenLabs voice can be swapped without a code change: ELEVENLABS_VOICE_JESS, etc.
 
 export type VoiceKey = "jess" | "will" | "charlie";

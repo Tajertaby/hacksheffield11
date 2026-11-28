@@ -1,8 +1,3 @@
-// Ingest workflow: lecture audio and/or PDF slides → StudyPack.
-//   1. transcribe   audio → timestamped transcript segments (Gemini listens to the audio directly)
-//   2. concepts     transcript + slides → concepts with key facts, misconceptions, naive questions
-//   3. assemble     validate timestamps/ids and build the StudyPack
-// Slow (tens of seconds to minutes): never run live in the demo; pre-ingest and seed instead.
 import { Agent } from "@mastra/core/agent";
 import { createStep, createWorkflow } from "@mastra/core/workflows";
 import { z } from "zod";
@@ -198,7 +193,6 @@ export const ingestWorkflow = createWorkflow({
   .then(assemble)
   .commit();
 
-/** Run the workflow and return the StudyPack, or throw with the failing step's error. */
 export async function ingestLecture(input: IngestInput): Promise<StudyPack> {
   const run = await ingestWorkflow.createRun();
   const result = await run.start({ inputData: input });

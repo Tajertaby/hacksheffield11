@@ -1,4 +1,3 @@
-// In-memory Db: used when DATABASE_URL is unset, and as the fallback if Postgres fails.
 // Always contains the demo pack so the demo works with zero setup.
 import type { Db, GapReport, Session, StudyPack, TeachEvent } from "@/shared/contract";
 import { buildGapReport } from "@/shared/engine";

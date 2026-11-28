@@ -1,5 +1,3 @@
-// search_lecture: the Librarian's tool. Finds the transcript segments (with timestamps) that back
-// up a claim, so replies and reports can cite "rewatch 12:40–14:05".
 // For the turn's latency budget, call searchLecture() directly from code; give this tool to an
 // agent only where an extra LLM tool-call round trip is acceptable.
 import { createTool } from "@mastra/core/tools";

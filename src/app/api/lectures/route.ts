@@ -1,6 +1,5 @@
-// POST multipart {title, audio?, slides?, transcript?} → StudyPack (runs the ingest workflow).
-// Slow by nature; never call this live in the demo.
 import { NextResponse } from "next/server";
+import { cleanText, LIMITS, screenText } from "@/guardrails/screen";
 import { getDb } from "@/lib/db";
 import { hasGeminiKey } from "@/shared/gemini";
 import { ingestLecture, type IngestInput } from "@/mastra/workflows/ingest";
@@ -10,13 +9,35 @@ export const maxDuration = 300;
 // Gemini inline-data requests are capped at ~20 MB. Larger files would need the Files API.
 const MAX_INLINE_BYTES = 19 * 1024 * 1024;
 
+// Browsers send application/octet-stream when they don't know the type, so guess from the name.
+const mediaTypeOf = (file: File) =>
+  file.type && file.type !== "application/octet-stream" ? file.type : guessType(file.name);
+
 async function toInline(file: File) {
   return {
     base64: Buffer.from(await file.arrayBuffer()).toString("base64"),
-    // Browsers send application/octet-stream when they don't know the type, so guess from the name.
-    mediaType: file.type && file.type !== "application/octet-stream" ? file.type : guessType(file.name),
-    name: file.name,
+    mediaType: mediaTypeOf(file),
+    name: cleanText(file.name, LIMITS.title),
   };
+}
+
+function parseTranscript(raw: string): { start: number; end: number; text: string }[] | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(data) || data.length > LIMITS.transcriptSegments) return null;
+  const out = [];
+  for (const s of data) {
+    const { start, end, text } = (s ?? {}) as Record<string, unknown>;
+    if (typeof start !== "number" || typeof end !== "number" || typeof text !== "string") return null;
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end < start) return null;
+    const clean = cleanText(text, LIMITS.segmentText);
+    if (clean) out.push({ start, end, text: clean });
+  }
+  return out;
 }
 
 function guessType(name: string) {
@@ -43,18 +64,31 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "Expected multipart/form-data" }, { status: 400 });
   }
-  const title = String(form.get("title") ?? "").trim() || "Untitled lecture";
+  // The title goes into the ingest prompt and is shown to students, so screen it like anything else they type.
+  const title = cleanText(String(form.get("title") ?? ""), LIMITS.title) || "Untitled lecture";
+  if (screenText(title)) {
+    return NextResponse.json(
+      { error: "Please use a plain lecture title, e.g. “COM2004 Week 5: Hash Maps”." },
+      { status: 400 },
+    );
+  }
   const audio = form.get("audio");
   const slides = form.get("slides");
   const transcriptRaw = form.get("transcript");
 
   const input: IngestInput = { title };
   if (typeof transcriptRaw === "string" && transcriptRaw.trim()) {
-    try {
-      input.transcript = JSON.parse(transcriptRaw);
-    } catch {
-      return NextResponse.json({ error: "transcript must be JSON [{start,end,text}]" }, { status: 400 });
+    const transcript = parseTranscript(transcriptRaw);
+    if (!transcript) {
+      return NextResponse.json(
+        { error: `transcript must be JSON [{start,end,text}] with up to ${LIMITS.transcriptSegments} segments` },
+        { status: 400 },
+      );
     }
+    input.transcript = transcript;
+  }
+  if (audio instanceof File && audio.size > 0 && !/^(audio|video)\//.test(mediaTypeOf(audio))) {
+    return NextResponse.json({ error: "Upload the recording as an audio or video file." }, { status: 415 });
   }
   const totalBytes = (audio instanceof File ? audio.size : 0) + (slides instanceof File ? slides.size : 0);
   if (totalBytes > MAX_INLINE_BYTES) {

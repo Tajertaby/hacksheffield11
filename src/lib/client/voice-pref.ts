@@ -1,5 +1,4 @@
 "use client";
-// The student's chosen Clueless voice, saved on this device.
 import { useSyncExternalStore } from "react";
 import { DEFAULT_VOICE, isVoiceKey, type VoiceKey } from "@/shared/voices";
 

@@ -1,5 +1,3 @@
-// Benchmark the Clueless grading/reply LLM call. Compares the Mastra agent with a direct
-// AI SDK call, and the verbose schema (facts echoed back) with a compact one (statuses by index).
 // Usage: npx tsx scripts/bench-turn.ts [runsPerVariant=3] [variantFilter]  (uses GEMINI_MODEL)
 import "./env";
 import { generateObject } from "ai";
@@ -96,7 +94,6 @@ const variants: Variant[] = [
 ];
 
 async function main() {
-  // Optional 2nd arg: only run variants whose name contains it, e.g. "direct AI SDK + compact".
   const only = process.argv[3];
   if (only) variants.splice(0, variants.length, ...variants.filter((v) => v.name.includes(only)));
   console.log(`model ${GEMINI_MODEL_ID}, ${runs} runs per variant (interleaved)\n`);

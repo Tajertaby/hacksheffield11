@@ -16,7 +16,6 @@ export const geminiIngestModel = google(GEMINI_INGEST_MODEL_ID);
 
 export const hasGeminiKey = () => Boolean(process.env.GEMINI_API_KEY ?? process.env.GEMINI_KEY);
 
-/** Thinking level for latency-sensitive calls (not every model accepts "minimal"). */
 // Lite models accept "minimal"; full flash models (e.g. 3.8) reject it and need "low".
 const THINKING_LEVEL = (process.env.GEMINI_THINKING_LEVEL || (GEMINI_MODEL_ID.includes("lite") ? "minimal" : "low")) as
   "minimal" | "low" | "medium" | "high";

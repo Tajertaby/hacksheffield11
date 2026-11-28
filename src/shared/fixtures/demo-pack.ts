@@ -1,4 +1,3 @@
-// Demo "How Hash Maps Work" study pack: used for mocks, tests, seed data and offline mode.
 import type { StudyPack } from "../contract";
 
 export const DEMO_LECTURE_ID = "demo-hash-maps";

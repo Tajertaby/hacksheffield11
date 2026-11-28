@@ -1,9 +1,6 @@
-// On-device Clueless: runs the whole teach loop for any cached study pack with no network.
-// Powers both mock mode (demo pack) and offline mode. Grading is a keyword heuristic, so it's
-// rougher than the real LLM grader, but decide rules and reports come from src/shared/engine,
-// exactly like the server.
 import type { GapReport, Session, StudyPack, TeachEvent, TurnMove, TurnRequest, TurnResponse } from "@/shared/contract";
 import { buildGapReport, conceptProgress, decide, eventsForTurn, heuristicGrade, plantLine } from "@/shared/engine";
+import { prescreenTurn, refusalResponse } from "@/guardrails/screen";
 
 interface LocalState {
   lectureId: string;
@@ -58,14 +55,18 @@ function templateReply(move: TurnMove, pack: StudyPack, idx: number, turn: numbe
   return qs[(turn - 1) % qs.length];
 }
 
-export function localTurn(pack: StudyPack, req: TurnRequest): TurnResponse {
-  const state = load(req.sessionId) ?? { lectureId: pack.lectureId, events: [] };
+export function localTurn(pack: StudyPack, rawReq: TurnRequest): TurnResponse {
+  const state = load(rawReq.sessionId) ?? { lectureId: pack.lectureId, events: [] };
   const idx = Math.max(
     0,
-    pack.concepts.findIndex((c) => c.id === req.conceptId),
+    pack.concepts.findIndex((c) => c.id === rawReq.conceptId),
   );
   const concept = pack.concepts[idx];
   const next = pack.concepts[idx + 1] ?? null;
+
+  // Same pre-screening as the server, so offline mode refuses the same things.
+  const { req, refused } = prescreenTurn(rawReq, pack, concept);
+  if (refused) return refusalResponse(refused, concept, req);
 
   const progress = conceptProgress(state.events, req.sessionId, concept.id);
   const turn = progress.turnsSoFar + 1;

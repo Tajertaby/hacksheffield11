@@ -1,4 +1,3 @@
-// Tiger Data (Postgres + TimescaleDB) Db. Schema: db/schema.sql.
 import { Pool } from "pg";
 import type { Db, GapReport, Session, StudyPack, TeachEvent } from "@/shared/contract";
 import { buildGapReport } from "@/shared/engine";

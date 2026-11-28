@@ -1,5 +1,3 @@
-// Client-side API wrapper. Every page talks to the backend through here, so
-// NEXT_PUBLIC_MOCK_API=true swaps the whole backend for the in-browser mock.
 import type { GapReport, Session, StudyPack, TurnRequest, TurnResponse } from "@/shared/contract";
 import { demoPack } from "@/shared/fixtures/demo-pack";
 import { getVoice, type VoiceKey } from "@/shared/voices";

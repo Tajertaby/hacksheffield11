@@ -1,5 +1,4 @@
 "use client";
-// Concept map: one node per concept in lecture order, coloured by mastery status.
 import "@xyflow/react/dist/style.css";
 import { Background, Handle, Position, ReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import type { ConceptReport } from "@/shared/contract";

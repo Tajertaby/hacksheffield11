@@ -1,8 +1,6 @@
-// Clueless service worker: makes the app load and run with no connection ("Off The Grid").
 // - Pages: network-first with a short timeout (venue WiFi is flaky), falling back to cache, then /offline.
 // - /_next/static and icons: cache-first (file names are content-hashed).
 // - API calls are never cached: the app falls back to its on-device engine instead.
-// Registered only in production builds (see ServiceWorkerRegister).
 
 const VERSION = "v1";
 const PAGES = `clueless-pages-${VERSION}`;
@@ -55,7 +53,6 @@ self.addEventListener("fetch", (event) => {
   // If that fails, Next falls back to a full page load, which the navigate handler serves from cache.
 });
 
-/** Fetch a page, cache its HTML, and cache every /_next/static asset it references. */
 async function cachePage(path) {
   try {
     const res = await fetch(path, { credentials: "same-origin" });

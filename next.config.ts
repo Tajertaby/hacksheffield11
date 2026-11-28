@@ -1,7 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   // Mastra loads native modules the bundler can't bundle (per Mastra's Next.js guide).
   serverExternalPackages: ["@mastra/*"],

@@ -1,5 +1,4 @@
 "use client";
-// Anonymous per-browser user id plus a localStorage cache of study packs (for offline use).
 import type { StudyPack } from "@/shared/contract";
 
 export function getUserId(): string {

@@ -1,4 +1,3 @@
-// One Clueless turn: grade (LLM) → decide (plain TS) → speak (LLM-written reply).
 // Latency: ONE structured LLM call returns the grade plus a reply for every move the decide
 // step could pick this turn; TS then picks the move and its reply. The output is kept compact
 // (statuses by index, only the replies that can be used), and a slow call is hedged with a
@@ -15,6 +14,7 @@ import {
   type DecideInput,
 } from "@/shared/engine";
 import { fastGoogleOptions, hasGeminiKey } from "@/shared/gemini";
+import { prescreenTurn, refusalResponse } from "@/guardrails/screen";
 import { cluelessAgent } from "./agent";
 import { SAFETY_SETTINGS } from "./safety";
 import { hedged } from "./hedge";
@@ -65,14 +65,21 @@ function replySchema(moves: Set<TurnMove>, factCount: number, pending: boolean) 
 }
 type LlmOut = { statuses: z.infer<typeof statusEnum>[]; caughtMistake?: boolean; replies: Record<string, string> };
 
-export async function runTurn(req: TurnRequest, db: Db): Promise<TurnResponse> {
-  if (!req.studentText?.trim()) throw new TurnError("studentText is required", 400);
-  const pack = await db.getStudyPack(req.lectureId);
-  if (!pack) throw new TurnError(`Unknown lecture ${req.lectureId}`, 404);
-  const idx = pack.concepts.findIndex((c) => c.id === req.conceptId);
-  if (idx < 0) throw new TurnError(`Unknown concept ${req.conceptId}`, 400);
+export async function runTurn(rawReq: TurnRequest, db: Db): Promise<TurnResponse> {
+  if (!rawReq.studentText?.trim()) throw new TurnError("studentText is required", 400);
+  const pack = await db.getStudyPack(rawReq.lectureId);
+  if (!pack) throw new TurnError(`Unknown lecture ${rawReq.lectureId}`, 404);
+  const idx = pack.concepts.findIndex((c) => c.id === rawReq.conceptId);
+  if (idx < 0) throw new TurnError(`Unknown concept ${rawReq.conceptId}`, 400);
   const concept = pack.concepts[idx];
   const next = pack.concepts[idx + 1] ?? null;
+
+  const { req, refused } = prescreenTurn(rawReq, pack, concept);
+  if (!req.studentText) throw new TurnError("studentText is required", 400);
+  if (refused) {
+    console.warn(`[screen] turn input refused: ${refused}`); // reason only: never log what they said
+    return refusalResponse(refused, concept, req);
+  }
 
   const events = await db.getSessionEvents(req.sessionId);
   const progress = conceptProgress(events, req.sessionId, concept.id);

@@ -1,5 +1,3 @@
-// Seed the demo pack plus a week of practice history for a demo user, so the daily_mastery
-// aggregate has a visible "getting better" trend. Usage: npx tsx scripts/seed.ts
 import "./env";
 import { Client } from "pg";
 import { demoPack } from "@/shared/fixtures/demo-pack";
@@ -25,7 +23,6 @@ async function main() {
       [demoPack.lectureId, demoPack.title, JSON.stringify(demoPack), demoPack.createdAt],
     );
 
-    // Re-seed history idempotently.
     await client.query(`DELETE FROM teach_events WHERE user_id = $1`, [DEMO_USER_ID]);
     await client.query(`DELETE FROM sessions WHERE user_id = $1`, [DEMO_USER_ID]);
 

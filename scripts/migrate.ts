@@ -1,4 +1,3 @@
-// Apply db/schema.sql to DATABASE_URL. Usage: npx tsx scripts/migrate.ts
 import "./env";
 import { readFileSync } from "node:fs";
 import { Client } from "pg";

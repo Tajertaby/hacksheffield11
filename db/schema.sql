@@ -1,5 +1,4 @@
 -- Clueless schema for Tiger Data (Postgres + TimescaleDB). Idempotent: safe to re-run.
--- Run with: npx tsx scripts/migrate.ts
 
 CREATE EXTENSION IF NOT EXISTS timescaledb;
 
