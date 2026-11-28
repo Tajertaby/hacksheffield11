@@ -10,7 +10,7 @@ Markers: `[ ]` todo · `[~]` in progress (add your initial) · `[?]` built, not 
 | ----------------------------------------------------- | ------- | ---------- |
 | Built so far: check it works                          | now     | 🟡 partial |
 | M1 Full loop works end-to-end                         | **H12** | ✅         |
-| M2 Hints, onboarding, streaming, agents (planned 1–3) | H16     | 🟡         |
+| M2 Hints, onboarding, streaming, agents (planned 1–3) | H16     | ✅         |
 | M3 Guardrails, TA, evals, privacy (planned 4–7)       | H19     | ✅         |
 | M4 Freeze + demo ready                                | H21     | 🟡         |
 
@@ -48,7 +48,7 @@ Markers: `[ ]` todo · `[~]` in progress (add your initial) · `[?]` built, not 
 
 ## M2 · Planned 1–3 (H12–16) — agree contract changes first
 
-- [ ] Contract additions agreed and merged (all). ✓ when: `npx tsc --noEmit` passes after the change
+- [x] Contract additions agreed and merged (all). ✓ when: `npx tsc --noEmit` passes after the change
 - [x] Onboarding page: name, interests, style (P1). ✓ when: creates a user and remembers them after refresh
 - [x] `/api/users` + users table (P4). ✓ when: returns the profile; bad input gives an error with the right status
 - [x] Stuck detection → analogy hint in the student's interest (P3). ✓ when: "I don't know" triggers a football hint that doesn't give the answer
@@ -85,6 +85,7 @@ Markers: `[ ]` todo · `[~]` in progress (add your initial) · `[?]` built, not 
 
 ## Known issues / blockers
 
+- 28 Nov · [PR 21](https://github.com/Tajertaby/hacksheffield11/pull/21) merged into main after the production build, lint, formatting, type checking and 247 tests passed. Chrome’s native recognition service stalled in the browser check; the app detected the stall and offered working recorded transcription. Native interim text remains unverified.
 - 28 Nov · Pocket mode completed a four-turn session hands-free in Chrome using a synthetic microphone and silence detection, including automatic cloud transcription when native recognition was unavailable. Actual screen-off phone behavior still needs a hardware run.
 - 28 Nov · A disposable TimescaleDB ran the new migration and seed (197 events). A signed-in learner saved preferences, earned a hint reward, received an edge case and escalated a fact. A separate allowlisted TA resolved it; the learner received guidance and the report used the overridden score. Data export contained coaching history. Deployment needs the additive schema and immutable staff account IDs in `CLUELESS_TA_IDS`.
 - 28 Nov · Chrome verified a saved profile after refresh, explanations on every red concept, replay at 45 seconds, and an actual study diagram in Ask AI. Commercial image generation for other illustrations still depends on provider quota.
