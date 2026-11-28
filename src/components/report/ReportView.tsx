@@ -11,6 +11,7 @@ import { readRecording } from "@/lib/client/recording-cache";
 import { getCachedPack } from "@/lib/client/identity";
 import ConceptMap from "./ConceptMap";
 import ConfidenceReveal from "./ConfidenceReveal";
+import LectureChapters from "./LectureChapters";
 import ProgressChart from "./ProgressChart";
 import { STATUS_STYLE } from "./status";
 
@@ -154,6 +155,8 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
       )}
 
       {progress && progress.days.length >= 2 && <ProgressChart progress={progress} />}
+
+      <LectureChapters lectureId={report.lectureId} />
 
       <section className="mb-6" aria-label="Concept map">
         <ConceptMap concepts={report.concepts} onSelect={select} />
