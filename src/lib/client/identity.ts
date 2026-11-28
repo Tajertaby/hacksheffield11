@@ -18,6 +18,15 @@ export function cachePack(pack: StudyPack) {
   } catch {
     /* storage full or disabled: not fatal */
   }
+  cachePagesOffline([`/teach/${encodeURIComponent(pack.lectureId)}`]);
+}
+
+/** Ask the service worker to cache pages for offline use (no-op without one). */
+export function cachePagesOffline(urls: string[]) {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  void navigator.serviceWorker.getRegistration().then((reg) => {
+    reg?.active?.postMessage({ type: "cache-pages", urls });
+  });
 }
 
 /** All study packs saved on this device, newest first. */

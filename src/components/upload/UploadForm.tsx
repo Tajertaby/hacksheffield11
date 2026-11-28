@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatTime, type StudyPack } from "@/shared/contract";
-import { DEMO_LECTURE_ID } from "@/shared/fixtures/demo-pack";
 import { MOCK, uploadLecture } from "@/lib/client/api";
-import { cachePack, listCachedPacks } from "@/lib/client/identity";
+import { cachePack } from "@/lib/client/identity";
+import { useOnline } from "@/lib/client/useOnline";
+import SavedLectures from "@/components/offline/SavedLectures";
 
 type Phase = "idle" | "uploading" | "processing" | "done" | "error";
 
@@ -21,15 +22,6 @@ const PROCESSING_STEPS = [
   "Thinking up common misconceptions…",
   "Teaching Clueless what to ask…",
 ];
-
-const onlineSubscribe = (cb: () => void) => {
-  window.addEventListener("online", cb);
-  window.addEventListener("offline", cb);
-  return () => {
-    window.removeEventListener("online", cb);
-    window.removeEventListener("offline", cb);
-  };
-};
 
 function FilePicker({
   id,
@@ -109,15 +101,8 @@ export default function UploadForm() {
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [pack, setPack] = useState<StudyPack | null>(null);
-  const [saved, setSaved] = useState<StudyPack[]>([]);
   const statusRef = useRef<HTMLDivElement>(null);
-  const online = useSyncExternalStore(onlineSubscribe, () => navigator.onLine, () => true);
-
-  useEffect(() => {
-    // localStorage is only readable after mount.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSaved(listCachedPacks());
-  }, [pack]);
+  const online = useOnline();
 
   useEffect(() => {
     if (phase !== "processing") return;
@@ -270,35 +255,7 @@ export default function UploadForm() {
         {MOCK && <p className="text-center text-xs text-amber-700">Mock mode: any upload returns the demo pack.</p>}
       </form>
 
-      <section aria-labelledby="saved-heading">
-        <h2 id="saved-heading" className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">
-          Saved on this device
-        </h2>
-        <ul className="flex flex-col gap-2">
-          {saved.map((p) => (
-            <li key={p.lectureId}>
-              <Link
-                href={`/teach/${encodeURIComponent(p.lectureId)}`}
-                className="flex items-center justify-between rounded-xl border border-zinc-200 p-3 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
-              >
-                <span className="font-medium">{p.title}</span>
-                <span className="text-xs text-zinc-500">{p.concepts.length} concepts</span>
-              </Link>
-            </li>
-          ))}
-          {!saved.some((p) => p.lectureId === DEMO_LECTURE_ID) && (
-            <li>
-              <Link
-                href={`/teach/${DEMO_LECTURE_ID}`}
-                className="flex items-center justify-between rounded-xl border border-dashed border-zinc-300 p-3 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
-              >
-                <span className="font-medium">How Hash Maps Work</span>
-                <span className="text-xs text-zinc-500">demo</span>
-              </Link>
-            </li>
-          )}
-        </ul>
-      </section>
+      <SavedLectures refreshKey={pack} />
     </div>
   );
 }

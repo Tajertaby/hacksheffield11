@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatTime, type GapReport, type StudyPack } from "@/shared/contract";
 import { demoPack } from "@/shared/fixtures/demo-pack";
-import { getReport, getStudyPack } from "@/lib/client/api";
+import { getReport, getStudyPack, MOCK } from "@/lib/client/api";
+import { isLocalSession, localReport, localSessionLectureId } from "@/lib/client/local-engine";
 import { getCachedPack } from "@/lib/client/identity";
 import ConceptMap from "./ConceptMap";
 import { STATUS_STYLE } from "./status";
@@ -15,27 +16,39 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
   const [report, setReport] = useState<GapReport | null>(null);
   const [pack, setPack] = useState<StudyPack | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
-  const [fromCache, setFromCache] = useState(false);
+  const [source, setSource] = useState<"server" | "cache" | "local">("server");
   const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       let r: GapReport | null = null;
-      try {
-        r = await getReport(sessionId);
-        localStorage.setItem(reportKey(sessionId), JSON.stringify(r));
-      } catch {
-        const cached = localStorage.getItem(reportKey(sessionId));
-        if (cached) {
-          r = JSON.parse(cached) as GapReport;
-          setFromCache(true);
+      let p: StudyPack | null = null;
+      const packFor = (id: string) => getCachedPack(id) ?? (id === demoPack.lectureId ? demoPack : null);
+
+      const localLecture = !MOCK && isLocalSession(sessionId) ? localSessionLectureId(sessionId) : null;
+      if (localLecture) {
+        // Session ran on this device (offline): build the report locally.
+        p = packFor(localLecture);
+        if (p) {
+          r = localReport(p, sessionId);
+          setSource("local");
+        }
+      } else {
+        try {
+          r = await getReport(sessionId);
+          localStorage.setItem(reportKey(sessionId), JSON.stringify(r));
+        } catch {
+          const cached = localStorage.getItem(reportKey(sessionId));
+          if (cached) {
+            r = JSON.parse(cached) as GapReport;
+            setSource("cache");
+          }
         }
       }
       if (cancelled) return;
       if (!r) return setState("error");
-      let p: StudyPack | null = getCachedPack(r.lectureId) ?? (r.lectureId === demoPack.lectureId ? demoPack : null);
-      if (!p) p = await getStudyPack(r.lectureId).catch(() => null);
+      p ??= packFor(r.lectureId) ?? (await getStudyPack(r.lectureId).catch(() => null));
       if (cancelled) return;
       setReport(r);
       setPack(p);
@@ -73,7 +86,13 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
       <header className="mb-6">
         <p className="text-xs uppercase tracking-wide text-zinc-500">Gap report</p>
         <h1 className="text-2xl font-bold">{pack?.title ?? "Your session"}</h1>
-        {fromCache && <p className="mt-1 text-sm text-zinc-500">Offline: showing your saved report.</p>}
+        {source === "cache" && <p className="mt-1 text-sm text-zinc-500">Offline: showing your saved report.</p>}
+        {source === "local" && (
+          <p className="mt-2 rounded-lg bg-zinc-100 p-3 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
+            📴 You taught this one offline, so it was graded on your device with a simpler keyword check. Teach it
+            again online for full grading.
+          </p>
+        )}
       </header>
 
       <section className="mb-6 grid grid-cols-2 gap-3" aria-label="Summary">

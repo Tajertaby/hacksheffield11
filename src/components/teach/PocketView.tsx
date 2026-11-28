@@ -13,6 +13,16 @@ const LOOK: Record<PocketState, { ring: string; icon: string; label: string; hin
   complete: { ring: "bg-emerald-600", icon: "🎉", label: "Session complete", hint: "" },
 };
 
+function CompleteBody({ ring, icon }: { ring: string; icon: string }) {
+  return (
+    <>
+      <span className={`flex h-48 w-48 items-center justify-center rounded-full text-7xl ${ring}`}>{icon}</span>
+      <span className="text-3xl font-bold">Done!</span>
+      <span className="text-xl text-zinc-300">Tap to see your gap report</span>
+    </>
+  );
+}
+
 export default function PocketView({
   pack,
   conceptIdx,
@@ -22,6 +32,7 @@ export default function PocketView({
   lastReply,
   flash,
   sessionId,
+  onShowReport,
   onTap,
   onExit,
 }: {
@@ -33,6 +44,8 @@ export default function PocketView({
   lastReply: string;
   flash: string | null;
   sessionId: string | null;
+  /** When set, the report is shown in place instead of navigating (offline sessions). */
+  onShowReport?: () => void;
   onTap: () => void;
   onExit: () => void;
 }) {
@@ -63,14 +76,18 @@ export default function PocketView({
       </div>
 
       {state === "complete" ? (
-        <Link
-          href={`/report/${encodeURIComponent(sessionId ?? "")}`}
-          className="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center"
-        >
-          <span className={`flex h-48 w-48 items-center justify-center rounded-full text-7xl ${look.ring}`}>{look.icon}</span>
-          <span className="text-3xl font-bold">Done!</span>
-          <span className="text-xl text-zinc-300">Tap to see your gap report</span>
-        </Link>
+        onShowReport ? (
+          <button onClick={onShowReport} className="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
+            <CompleteBody ring={look.ring} icon={look.icon} />
+          </button>
+        ) : (
+          <Link
+            href={`/report/${encodeURIComponent(sessionId ?? "")}`}
+            className="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center"
+          >
+            <CompleteBody ring={look.ring} icon={look.icon} />
+          </Link>
+        )
       ) : (
         <button
           onClick={onTap}

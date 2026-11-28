@@ -5,10 +5,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatMessage, StudyPack, TurnRequest, TurnResponse } from "@/shared/contract";
 import { createSession, getStudyPack, sendTurn, speak, stopSpeaking, MOCK } from "@/lib/client/api";
 import { cachePack, getCachedPack, getUserId } from "@/lib/client/identity";
+import { isLocalSession, localCreateSession, localTurn } from "@/lib/client/local-engine";
 import { earcon, isRepeatCommand, primeAudio, useWakeLock } from "@/lib/client/pocket";
 import { useSpeechRecognition } from "@/lib/client/useSpeechRecognition";
 import { demoPack } from "@/shared/fixtures/demo-pack";
 import PocketView, { type PocketState } from "./PocketView";
+import ReportView from "@/components/report/ReportView";
 
 /** In pocket mode, this much silence after speaking sends the explanation. */
 const SILENCE_MS = 2500;
@@ -19,21 +21,6 @@ interface LogEntry {
   role: ChatMessage["role"];
   text: string;
   tag?: "planted" | "caught" | "offline";
-}
-
-/** Offline fallback: no grading, just keep Clueless asking its cached naive questions. */
-function offlineTurn(pack: StudyPack, req: TurnRequest): TurnResponse {
-  const concept = pack.concepts.find((c) => c.id === req.conceptId)!;
-  const asked = req.history.filter((m) => m.role === "student").length;
-  const q = concept.naiveQuestions[asked % concept.naiveQuestions.length];
-  return {
-    reply: q,
-    move: "naive_question",
-    conceptId: concept.id,
-    nextConceptId: null,
-    plantedMistake: null,
-    grade: { factStatuses: [], score: 0, caughtMistake: null },
-  };
 }
 
 export default function TeachSession({ lectureId }: { lectureId: string }) {
@@ -53,6 +40,8 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [pocket, setPocket] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
+  // Offline sessions show their report in place: /report/<new id> was never cached, so navigating would fail.
+  const [inlineReport, setInlineReport] = useState(false);
 
   const stt = useSpeechRecognition();
   const logEndRef = useRef<HTMLDivElement>(null);
@@ -153,10 +142,13 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   async function start() {
     if (!pack) return;
     setError(null);
-    let sid = `local-${Date.now()}`;
+    // Offline: run the whole session on this device (graded locally, report built locally).
+    let sid: string;
     try {
+      if (!navigator.onLine) throw new Error("offline");
       sid = (await createSession(userId, pack.lectureId)).sessionId;
     } catch {
+      sid = localCreateSession(userId, pack.lectureId).sessionId;
       setOffline(true);
     }
     const first = pack.concepts[0];
@@ -188,13 +180,19 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     const req: TurnRequest = { sessionId, userId, lectureId: pack.lectureId, conceptId, studentText: text, history, pendingMistake };
     let res: TurnResponse;
     let wasOffline = false;
-    try {
-      res = await sendTurn(req);
-      setOffline(false);
-    } catch {
-      res = offlineTurn(pack, req);
+    if (isLocalSession(sessionId) && !MOCK) {
+      res = localTurn(pack, req);
       wasOffline = true;
-      setOffline(true);
+    } else {
+      try {
+        res = await sendTurn(req);
+        setOffline(false);
+      } catch {
+        // Lost connection mid-session: grade this turn on the device so the session keeps going.
+        res = localTurn(pack, req);
+        wasOffline = true;
+        setOffline(true);
+      }
     }
 
     const caught = res.grade.caughtMistake === true;
@@ -260,6 +258,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
 
   const currentIdx = pack.concepts.findIndex((c) => c.id === conceptId);
   const canTalk = phase === "your_turn";
+  const reportInPlace = sessionId !== null && isLocalSession(sessionId) && !MOCK;
+
+  if (inlineReport && sessionId) return <ReportView sessionId={sessionId} />;
 
   if (pocket && phase !== "ready") {
     const pocketState: PocketState =
@@ -282,6 +283,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
         lastReply={[...log].reverse().find((m) => m.role === "clueless")?.text ?? ""}
         flash={flash ?? stt.error}
         sessionId={sessionId}
+        onShowReport={reportInPlace ? () => setInlineReport(true) : undefined}
         onTap={pocketTap}
         onExit={() => setPocketMode(false)}
       />
@@ -404,7 +406,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                     🎯 You caught Clueless&apos;s mistake!
                   </span>
                 )}
-                {m.tag === "offline" && <span className="mt-1 text-xs text-zinc-500">Offline: not graded</span>}
+                {m.tag === "offline" && <span className="mt-1 text-xs text-zinc-500">Offline: graded on your device</span>}
               </li>
             ))}
             {stt.listening && stt.transcript && (
@@ -424,12 +426,21 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       {phase === "complete" ? (
         <footer className="border-t border-zinc-200 p-4 text-center dark:border-zinc-800">
           <p className="mb-3">Session complete. Let&apos;s see what you really knew.</p>
-          <Link
-            href={`/report/${encodeURIComponent(sessionId ?? "")}`}
-            className="inline-block rounded-lg bg-black px-6 py-3 font-medium text-white dark:bg-white dark:text-black"
-          >
-            See your gap report
-          </Link>
+          {reportInPlace ? (
+            <button
+              onClick={() => setInlineReport(true)}
+              className="inline-block rounded-lg bg-black px-6 py-3 font-medium text-white dark:bg-white dark:text-black"
+            >
+              See your gap report
+            </button>
+          ) : (
+            <Link
+              href={`/report/${encodeURIComponent(sessionId ?? "")}`}
+              className="inline-block rounded-lg bg-black px-6 py-3 font-medium text-white dark:bg-white dark:text-black"
+            >
+              See your gap report
+            </Link>
+          )}
         </footer>
       ) : (
         phase !== "ready" && (

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { demoPack } from "@/shared/fixtures/demo-pack";
+import SavedLectures from "@/components/offline/SavedLectures";
 
 export default function Home() {
   return (
@@ -19,6 +20,9 @@ export default function Home() {
         <Link href="/upload" className="rounded-lg border px-5 py-3 font-medium">
           Upload a lecture
         </Link>
+      </div>
+      <div className="mt-4">
+        <SavedLectures />
       </div>
     </main>
   );
