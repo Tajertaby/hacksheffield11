@@ -1,11 +1,12 @@
 "use client";
 
+/** Mobile access to site navigation and reading preferences. */
 import { Suspense, useEffect, useRef, useState } from "react";
 import AccountMenu from "./AccountMenu";
-import LanguagePicker from "./LanguagePicker";
 import NavLinks, { StaticNavLinks } from "./NavLinks";
 import ReadingPreferences from "@/components/settings/ReadingPreferences";
 
+/** Keep navigation and account actions accessible in the compact header. */
 export default function CompactHeaderMenu() {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
@@ -63,7 +64,6 @@ export default function CompactHeaderMenu() {
           </Suspense>
         </nav>
         <div className="flex flex-col">
-          <LanguagePicker />
           <ReadingPreferences />
         </div>
         <div onClick={() => setOpen(false)}>

@@ -1,5 +1,6 @@
 "use client";
 
+/** Manage lecture file selection, upload progress and the resulting study pack. */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatTime } from "@/shared/contract";
@@ -27,51 +28,78 @@ function FilePicker({
   accept,
   file,
   onChange,
+  disabled,
 }: {
   id: string;
   label: string;
   hint: string;
   accept: string;
+  disabled: boolean;
   file: File | null;
   onChange: (f: File | null) => void;
 }) {
   const [drag, setDrag] = useState(false);
   return (
-    <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium">
-        {label}
-      </label>
+    <div className="min-w-0">
       <label
         htmlFor={id}
         onDragOver={(e) => {
           e.preventDefault();
-          setDrag(true);
+          if (!disabled) setDrag(true);
         }}
         onDragLeave={() => setDrag(false)}
         onDrop={(e) => {
           e.preventDefault();
           setDrag(false);
-          onChange(e.dataTransfer.files[0] ?? null);
+          if (!disabled && e.dataTransfer.files.length) onChange(e.dataTransfer.files[0]);
         }}
-        className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-5 text-center text-sm transition focus-within:ring-2 focus-within:ring-blue-500 ${
-          drag ? "border-blue-500 bg-blue-50 dark:bg-blue-950" : "border-zinc-300 dark:border-zinc-700"
-        }`}
+        className={`group flex min-h-40 flex-col items-start justify-between gap-4 rounded-xl border border-dashed p-5 transition-colors focus-within:ring-2 focus-within:ring-ink ${disabled ? "cursor-default" : "cursor-pointer hover:border-ink"} ${drag || file ? "border-violet-500 bg-violet-50" : "border-zinc-400 bg-paper/50"}`}
       >
-        {file ? (
-          <span>
-            <span className="font-medium">{file.name}</span>
-            <span className="text-zinc-500"> ({(file.size / 1024 / 1024).toFixed(1)} MB)</span>
+        <span className="flex items-center gap-3 font-bold text-ink">
+          <span
+            className="grid size-9 shrink-0 place-items-center rounded-lg border border-rule bg-white text-ink"
+            aria-hidden="true"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="size-5"
+            >
+              {id === "slides" ? (
+                <>
+                  <rect x="3" y="4" width="18" height="12" rx="2" />
+                  <path d="M12 16v4m-4 1 4-2 4 2M7 9h4" />
+                </>
+              ) : (
+                <path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4" />
+              )}
+            </svg>
           </span>
-        ) : (
-          <span className="text-zinc-500">
-            Drop a file here or <span className="text-blue-600 underline">browse</span>
-            <br />
-            <span className="text-xs">{hint}</span>
-          </span>
-        )}
+          {label}
+        </span>
+        <span className="block max-w-full min-w-0 text-sm">
+          {file ? (
+            <>
+              <span className="block font-semibold [overflow-wrap:anywhere]">{file.name}</span>
+              <span className="text-zinc-600">{(file.size / 1024 / 1024).toFixed(1)} MB · Click to replace</span>
+            </>
+          ) : (
+            <>
+              <span className="font-semibold text-ink underline decoration-rule underline-offset-4">Choose a file</span>{" "}
+              or drag it here
+              <span className="mt-1 block text-xs text-zinc-600">{hint}</span>
+            </>
+          )}
+        </span>
         <input
           id={id}
           type="file"
+          aria-label={label}
+          disabled={disabled}
           accept={accept}
           className="sr-only"
           onChange={(e) => {
@@ -81,7 +109,13 @@ function FilePicker({
         />
       </label>
       {file && (
-        <button type="button" onClick={() => onChange(null)} className="mt-1 text-xs text-zinc-500 underline">
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          disabled={disabled}
+          aria-label={`Remove ${label.toLowerCase()}`}
+          className="min-h-11 text-sm text-zinc-600 underline"
+        >
           Remove
         </button>
       )}
@@ -89,6 +123,7 @@ function FilePicker({
   );
 }
 
+/** Present the active upload and let the student continue into practice when ready. */
 export default function UploadForm() {
   const [title, setTitle] = useState("");
   const [keepRecording, setKeepRecording] = useState(false);
@@ -134,7 +169,7 @@ export default function UploadForm() {
 
   if (phase === "done" && pack) {
     return (
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-5 rounded-2xl border border-rule bg-white p-5 shadow-sm sm:p-7">
         <div
           className="rounded-xl bg-emerald-50 p-4 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
           role="status"
@@ -160,7 +195,7 @@ export default function UploadForm() {
             </li>
           ))}
         </ol>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Link href={`/teach/${encodeURIComponent(pack.lectureId)}`} className="btn btn-primary">
             Start teaching Clueless
           </Link>
@@ -183,7 +218,11 @@ export default function UploadForm() {
 
   return (
     <div className="flex flex-col gap-8">
-      <form onSubmit={submit} className="flex flex-col gap-4" aria-busy={busy}>
+      <form
+        onSubmit={submit}
+        className="flex flex-col gap-5 rounded-2xl border border-rule bg-white p-5 shadow-sm sm:gap-6 sm:p-7"
+        aria-busy={busy}
+      >
         {!online && (
           <p className="rounded-lg bg-zinc-100 p-3 text-sm dark:bg-zinc-900">
             You&apos;re offline. Uploading needs a connection, but your saved lectures below still work.
@@ -191,37 +230,42 @@ export default function UploadForm() {
         )}
         <div>
           <label htmlFor="title" className="mb-1 block text-sm font-medium">
-            Lecture title
+            Lecture title <span className="ml-1 font-normal text-zinc-600">(optional)</span>
           </label>
           <input
             id="title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={200}
-            placeholder="e.g. COM2004 Week 5: Hash Maps"
+            placeholder="e.g. Week 5 – Data structures"
             disabled={busy}
-            className="w-full rounded-lg border border-zinc-300 bg-transparent p-2 dark:border-zinc-700"
+            className="input w-full"
           />
         </div>
-        <div className="grid items-start gap-4 sm:grid-cols-2">
-          {" "}
-          <FilePicker
-            id="slides"
-            label="Slides"
-            hint="PDF. Export PowerPoint slides as a PDF first."
-            accept={SLIDES_ACCEPT}
-            file={slides}
-            onChange={setSlides}
-          />{" "}
-          <FilePicker
-            id="audio"
-            label="Lecture recording"
-            hint={`MP3, M4A, WAV or MP4, up to ${MAX_MB} MB`}
-            accept={AUDIO_ACCEPT}
-            file={audio}
-            onChange={setAudio}
-          />
-        </div>
+        <fieldset className="min-w-0">
+          <legend className="mb-1 text-lg font-bold">Lecture material</legend>
+          <p className="mb-4 text-sm text-zinc-600">Add at least one file. The combined limit is {MAX_MB} MB.</p>
+          <div className="grid items-start gap-3 sm:grid-cols-2">
+            <FilePicker
+              id="slides"
+              label="Lecture slides"
+              hint="PDF · Export PowerPoint slides as PDF first."
+              disabled={busy}
+              accept={SLIDES_ACCEPT}
+              file={slides}
+              onChange={setSlides}
+            />
+            <FilePicker
+              id="audio"
+              label="Lecture recording"
+              hint="MP3, M4A, WAV, MP4, WebM or Ogg"
+              disabled={busy}
+              accept={AUDIO_ACCEPT}
+              file={audio}
+              onChange={setAudio}
+            />
+          </div>
+        </fieldset>
         {audio && !MOCK && (
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -234,22 +278,19 @@ export default function UploadForm() {
           </label>
         )}
 
-        <div ref={statusRef} tabIndex={-1} role="status" aria-live="polite" className="outline-none">
+        <div ref={statusRef} tabIndex={-1} role="status" aria-live="polite" className="outline-none empty:hidden">
           {busy && upload.title && <p className="mb-2 text-sm font-semibold">Building &ldquo;{upload.title}&rdquo;</p>}
           {phase === "uploading" && (
             <div>
               <p className="mb-1 text-sm">Uploading… {Math.round(progress * 100)}%</p>
               <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
-                <div className="h-full bg-blue-600 transition-all" style={{ width: `${progress * 100}%` }} />
+                <div className="h-full bg-ink transition-all" style={{ width: `${progress * 100}%` }} />
               </div>
             </div>
           )}
           {phase === "processing" && (
             <div className="flex items-center gap-3 text-sm">
-              <span
-                className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-blue-600"
-                aria-hidden
-              />
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-ink" aria-hidden />
               <span>{PROCESSING_STEPS[step]} This can take a minute or two.</span>
             </div>
           )}
@@ -272,14 +313,23 @@ export default function UploadForm() {
             </button>
           </div>
         ) : (
-          <button type="submit" disabled={(!audio && !slides) || !online} className="btn btn-primary">
-            Build my study pack
-          </button>
+          <div className="flex justify-end border-t border-rule pt-5">
+            <button
+              type="submit"
+              disabled={(!audio && !slides) || !online}
+              className="btn btn-primary w-full sm:w-auto"
+            >
+              Build my study pack
+            </button>
+          </div>
         )}
         {MOCK && <p className="text-center text-xs text-amber-700">Mock mode: any upload returns the demo pack.</p>}
       </form>
 
-      <SavedLectures refreshKey={pack} />
+      <div>
+        <h2 className="mb-3 text-xl font-bold tracking-tight">Saved lectures</h2>
+        <SavedLectures refreshKey={pack} />
+      </div>
     </div>
   );
 }

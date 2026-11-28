@@ -1,13 +1,14 @@
+/** Shared navigation and account controls for every page. */
 import Link from "next/link";
 import { Suspense } from "react";
 import AccountMenu from "./AccountMenu";
 import CompactHeaderMenu from "./CompactHeaderMenu";
-import LanguagePicker from "./LanguagePicker";
 import Logo from "./Logo";
 import NavLinks, { StaticNavLinks } from "./NavLinks";
 import UploadStatus from "./UploadStatus";
 import ReadingPreferences from "@/components/settings/ReadingPreferences";
 
+/** Show the main navigation or its compact version according to screen width. */
 export default function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-rule bg-white">
@@ -27,7 +28,6 @@ export default function SiteHeader() {
           </Suspense>
         </div>
         <div className="ml-auto hidden items-center gap-0 lg:flex lg:gap-1">
-          <LanguagePicker />
           <ReadingPreferences />
           <AccountMenu />
         </div>
