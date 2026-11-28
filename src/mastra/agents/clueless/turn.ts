@@ -118,7 +118,11 @@ export async function runTurn(req: TurnRequest, db: Db): Promise<TurnResponse> {
 
     const schema = replySchema(possible, concept.keyFacts.length, Boolean(req.pendingMistake));
     const llmStarted = Date.now();
-    const { value: out, attempts, winner } = await hedged(
+    const {
+      value: out,
+      attempts,
+      winner,
+    } = await hedged(
       async (signal) => {
         const res = await cluelessAgent.generate(prompt, {
           structuredOutput: { schema },

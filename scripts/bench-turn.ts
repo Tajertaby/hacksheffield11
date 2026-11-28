@@ -44,28 +44,52 @@ const variants: Variant[] = [
   {
     name: "mastra agent + verbose schema (current)",
     run: async () => {
-      const r = await cluelessAgent.generate(prompt, { structuredOutput: { schema: verbose }, modelSettings: { temperature: 0.4 }, providerOptions: fastGoogleOptions });
+      const r = await cluelessAgent.generate(prompt, {
+        structuredOutput: { schema: verbose },
+        modelSettings: { temperature: 0.4 },
+        providerOptions: fastGoogleOptions,
+      });
       return { outTokens: r.usage?.outputTokens };
     },
   },
   {
     name: "mastra agent + compact schema",
     run: async () => {
-      const r = await cluelessAgent.generate(prompt, { structuredOutput: { schema: compact }, modelSettings: { temperature: 0.4 }, providerOptions: fastGoogleOptions });
+      const r = await cluelessAgent.generate(prompt, {
+        structuredOutput: { schema: compact },
+        modelSettings: { temperature: 0.4 },
+        providerOptions: fastGoogleOptions,
+      });
       return { outTokens: r.usage?.outputTokens };
     },
   },
   {
     name: "direct AI SDK + verbose schema",
     run: async () => {
-      const r = await generateObject({ model: geminiModel, system: CLUELESS_INSTRUCTIONS, prompt, schema: verbose, temperature: 0.4, providerOptions: fastGoogleOptions, maxRetries: 0 });
+      const r = await generateObject({
+        model: geminiModel,
+        system: CLUELESS_INSTRUCTIONS,
+        prompt,
+        schema: verbose,
+        temperature: 0.4,
+        providerOptions: fastGoogleOptions,
+        maxRetries: 0,
+      });
       return { outTokens: r.usage?.outputTokens };
     },
   },
   {
     name: "direct AI SDK + compact schema",
     run: async () => {
-      const r = await generateObject({ model: geminiModel, system: CLUELESS_INSTRUCTIONS, prompt, schema: compact, temperature: 0.4, providerOptions: fastGoogleOptions, maxRetries: 0 });
+      const r = await generateObject({
+        model: geminiModel,
+        system: CLUELESS_INSTRUCTIONS,
+        prompt,
+        schema: compact,
+        temperature: 0.4,
+        providerOptions: fastGoogleOptions,
+        maxRetries: 0,
+      });
       return { outTokens: r.usage?.outputTokens };
     },
   },
@@ -76,7 +100,9 @@ async function main() {
   const only = process.argv[3];
   if (only) variants.splice(0, variants.length, ...variants.filter((v) => v.name.includes(only)));
   console.log(`model ${GEMINI_MODEL_ID}, ${runs} runs per variant (interleaved)\n`);
-  const results = new Map<string, { ms: number[]; tok: number[]; errors: number }>(variants.map((v) => [v.name, { ms: [], tok: [], errors: 0 }]));
+  const results = new Map<string, { ms: number[]; tok: number[]; errors: number }>(
+    variants.map((v) => [v.name, { ms: [], tok: [], errors: 0 }]),
+  );
   for (let i = 0; i < runs; i++) {
     for (const v of variants) {
       const r = results.get(v.name)!;
