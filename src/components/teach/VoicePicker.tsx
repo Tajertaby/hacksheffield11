@@ -28,10 +28,8 @@ export default function VoicePicker() {
               role="radio"
               aria-checked={isSelected}
               onClick={() => (playing === v.key ? (stopSpeaking(), setPlaying(null)) : void choose(v.key))}
-              className={`flex flex-col items-center gap-1 rounded-xl border-2 p-3 text-center transition ${
-                isSelected
-                  ? "border-black bg-zinc-50 dark:border-white dark:bg-zinc-900"
-                  : "border-zinc-200 hover:border-zinc-400 dark:border-zinc-800"
+              className={`flex flex-col items-center gap-1 rounded-md border-2 bg-white p-3 text-center transition ${
+                isSelected ? "border-ink" : "border-rule hover:border-zinc-400"
               }`}
             >
               <span className="text-2xl" aria-hidden>
@@ -58,7 +56,7 @@ export function VoiceSelect() {
       <select
         value={selected}
         onChange={(e) => setVoicePref(e.target.value as VoiceKey)}
-        className="rounded-xl border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+        className="rounded-md border border-zinc-400 bg-white px-2 py-1.5 text-sm"
       >
         {VOICES.map((v) => (
           <option key={v.key} value={v.key}>

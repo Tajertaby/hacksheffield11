@@ -381,244 +381,249 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       className={`mx-auto flex h-[calc(100dvh-3.5rem)] w-full ${slidesOpen ? "max-w-none gap-2" : "max-w-3xl justify-center"}`}
     >
       <div className={`flex min-w-0 flex-col ${slidesOpen ? "w-1/2 max-w-3xl shrink-0" : "w-full"}`}>
-        <header className="border-b border-zinc-200 px-4 py-4 sm:px-6 dark:border-zinc-800">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <div className="min-w-0">
-              <p className="eyebrow">Teaching Clueless</p>
-              <h1 className="truncate text-lg font-bold tracking-tight">{pack.title}</h1>
+        <header className="border-b border-rule px-5 pt-4 pb-3 sm:px-8">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-extrabold tracking-tight">{pack.title}</h1>
+                <p className="text-sm text-zinc-500">You&apos;re teaching Clueless</p>
+              </div>
             </div>
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            {MOCK && <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">mock</span>}
-            {offline && <span className="rounded bg-zinc-200 px-2 py-0.5 text-zinc-700">offline</span>}
-            {!deviceOnly && stt.supported && phase !== "ready" && (
-              <button onClick={() => setPocketMode(true)} className="btn btn-secondary px-3 py-1.5">
-                📱 Pocket mode
-              </button>
-            )}
-            {slidesUrl && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (window.matchMedia("(min-width: 1200px)").matches) setSlidesOpen((open) => !open);
-                  else router.push(`/teach/${encodeURIComponent(lectureId)}/slides`);
-                }}
-                aria-expanded={slidesOpen}
-                className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700"
-              >
-                📖 View slides
-              </button>
-            )}
-            {!deviceOnly && phase !== "ready" && voiceOn && <VoiceSelect />}
-            <button
-              onClick={() => {
-                if (voiceOn) stopSpeaking();
-                setVoiceOn((v) => !v);
-              }}
-              disabled={deviceOnly}
-              aria-pressed={voiceOn && !deviceOnly}
-              className="btn btn-secondary px-3 py-1.5"
-            >
-              {voiceOn && !deviceOnly ? "🔊 Voice on" : "🔇 Voice off"}
-            </button>
-          </div>
-        </div>
-        <ol className="mt-3 flex gap-2" aria-label="Concepts">
-          {pack.concepts.map((c, i) => {
-            const state = done.has(c.id) ? "done" : i === currentIdx ? "current" : "todo";
-            return (
-              <li
-                key={c.id}
-                aria-current={state === "current" ? "step" : undefined}
-                className={`flex-1 truncate rounded-full px-3 py-1 text-center text-xs ${
-                  state === "done"
-                    ? "bg-emerald-100 text-emerald-800"
-                    : state === "current"
-                      ? "bg-indigo-600 text-white"
-                      : "bg-zinc-100 text-zinc-500 dark:bg-zinc-900"
-                }`}
-              >
-                {state === "done" ? "✓ " : ""}
-                {c.name}
-              </li>
-            );
-          })}
-        </ol>
-      </header>
-
-      <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6" aria-live="polite">
-        {phase === "ready" ? (
-          <div className="flex min-h-full flex-col items-center justify-center gap-4 py-4 text-center">
-            <div className="text-6xl" aria-hidden>
-              🤔
-            </div>
-            <p className="max-w-sm text-zinc-600 dark:text-zinc-400">
-              Clueless missed this lecture. Explain each idea out loud. Listen carefully: sometimes they&apos;ll say
-              something wrong with total confidence. Can you catch it?
-            </p>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={deviceOnly}
-                onChange={(e) => {
-                  stopSpeaking();
-                  setDeviceOnly(e.target.checked);
-                  setTyping(e.target.checked);
-                }}
-              />{" "}
-              On-device practice (typed answers and local grading)
-            </label>
-            {!deviceOnly && <VoicePicker />}
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <button onClick={start} className="btn btn-primary px-6">
-                Start teaching
-              </button>
-              {!deviceOnly && stt.supported && (
-                <button
-                  onClick={() => {
-                    setPocketMode(true);
-                    void start();
-                  }}
-                  className="rounded-lg border border-zinc-300 px-6 py-3 font-medium dark:border-zinc-700"
-                >
-                  📱 Start in pocket mode
+            <div className="flex items-center gap-2 text-sm">
+              {MOCK && <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">mock</span>}
+              {offline && <span className="rounded bg-zinc-200 px-2 py-0.5 text-zinc-700">offline</span>}
+              {!deviceOnly && stt.supported && phase !== "ready" && (
+                <button onClick={() => setPocketMode(true)} className="btn btn-secondary px-3 py-1.5">
+                  📱 Pocket mode
                 </button>
               )}
+              {slidesUrl && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.matchMedia("(min-width: 1200px)").matches) setSlidesOpen((open) => !open);
+                    else router.push(`/teach/${encodeURIComponent(lectureId)}/slides`);
+                  }}
+                  aria-expanded={slidesOpen}
+                  className="btn btn-secondary px-3 py-1.5"
+                >
+                  📖 View slides
+                </button>
+              )}
+              {!deviceOnly && phase !== "ready" && voiceOn && <VoiceSelect />}
+              <button
+                onClick={() => {
+                  if (voiceOn) stopSpeaking();
+                  setVoiceOn((v) => !v);
+                }}
+                disabled={deviceOnly}
+                aria-pressed={voiceOn && !deviceOnly}
+                className="btn btn-secondary px-3 py-1.5"
+              >
+                {voiceOn && !deviceOnly ? "🔊 Voice on" : "🔇 Voice off"}
+              </button>
             </div>
-            {!deviceOnly && stt.supported && (
-              <p className="max-w-sm text-xs text-zinc-500">
-                Pocket mode is hands-free: Clueless talks, then listens. Pause to send, or say &ldquo;say that
-                again&rdquo;.
-              </p>
-            )}
           </div>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {log.map((m, i) => (
-              <li key={i} className={`flex flex-col ${m.role === "student" ? "items-end" : "items-start"}`}>
-                <span className="mb-1 text-xs text-zinc-500">{m.role === "student" ? "You" : voiceName}</span>
-                <p
-                  className={`max-w-[85%] rounded-2xl px-4 py-2 ${
-                    m.role === "student"
-                      ? "rounded-tr-sm bg-indigo-600 text-white"
-                      : "rounded-tl-sm bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
+          <ol className="mt-4 flex gap-3" aria-label="Ideas in this lecture">
+            {pack.concepts.map((c, i) => {
+              const state = done.has(c.id) ? "done" : i === currentIdx ? "current" : "todo";
+              return (
+                <li
+                  key={c.id}
+                  aria-current={state === "current" ? "step" : undefined}
+                  className={`flex-1 truncate border-b-[3px] pb-1.5 text-sm ${
+                    state === "done"
+                      ? "border-tick font-semibold text-tick"
+                      : state === "current"
+                        ? "border-ink font-bold text-ink"
+                        : "border-rule text-zinc-500"
                   }`}
                 >
-                  {m.text}
-                </p>
-                {m.tag === "caught" && (
-                  <span className="mt-1 rounded bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
-                    🎯 You caught Clueless&apos;s mistake!
-                  </span>
-                )}
-                {m.tag === "offline" && (
-                  <span className="mt-1 text-xs text-zinc-500">Offline: graded on your device</span>
-                )}
-              </li>
-            ))}
-            {stt.listening && stt.transcript && (
-              <li className="flex flex-col items-end">
-                <span className="mb-1 text-xs text-zinc-500">You (speaking)</span>
-                <p className="max-w-[85%] rounded-2xl border border-dashed border-blue-400 px-4 py-2 text-zinc-600 dark:text-zinc-300">
-                  {stt.transcript}
-                </p>
-              </li>
-            )}
-            {phase === "thinking" && <li className="text-sm text-zinc-500">Clueless is thinking…</li>}
-          </ul>
-        )}
-        <div ref={logEndRef} />
-      </main>
+                  {state === "done" ? "✓ " : ""}
+                  {c.name}
+                </li>
+              );
+            })}
+          </ol>
+        </header>
 
-      {phase === "complete" ? (
-        <footer className="border-t border-zinc-200 p-4 text-center dark:border-zinc-800">
-          <p className="mb-3">Session complete. Let&apos;s see what you really knew.</p>
-          {reportInPlace ? (
-            <button onClick={() => setInlineReport(true)} className="btn btn-primary px-6">
-              See your gap report
-            </button>
-          ) : (
-            <Link href={`/report/${encodeURIComponent(sessionId ?? "")}`} className="btn btn-primary px-6">
-              See your gap report
-            </Link>
-          )}
-        </footer>
-      ) : (
-        phase !== "ready" && (
-          <footer className="border-t border-zinc-200 p-4 dark:border-zinc-800">
-            <p className="mb-3 text-center text-sm text-zinc-500" role="status">
-              {status}
-            </p>
-            {(error || (!typing && !cloudRecording && stt.error)) && (
-              <p className="mb-2 text-center text-sm text-red-600">{error ?? stt.error}</p>
-            )}
-
-            {(cloudRecording || stt.supported) && !typing ? (
-              <div className="flex flex-col items-center gap-2">
-                {cloudRecording ? (
-                  recordedAnswer
-                ) : (
+        <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6" aria-live="polite">
+          {phase === "ready" ? (
+            <div className="flex min-h-full flex-col items-center justify-center gap-4 py-4 text-center">
+              <div className="text-6xl" aria-hidden>
+                🤔
+              </div>
+              <p className="max-w-sm text-zinc-600 dark:text-zinc-400">
+                Clueless missed this lecture. Explain each idea out loud. Listen carefully: sometimes they&apos;ll say
+                something wrong with total confidence. Can you catch it?
+              </p>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={deviceOnly}
+                  onChange={(e) => {
+                    stopSpeaking();
+                    setDeviceOnly(e.target.checked);
+                    setTyping(e.target.checked);
+                  }}
+                />{" "}
+                On-device practice (typed answers and local grading)
+              </label>
+              {!deviceOnly && <VoicePicker />}
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <button onClick={start} className="btn btn-primary px-6">
+                  Start teaching
+                </button>
+                {!deviceOnly && stt.supported && (
                   <button
-                    onClick={toggleMic}
-                    disabled={!canTalk && !stt.listening}
-                    aria-pressed={stt.listening}
-                    aria-label={stt.listening ? "Stop and send" : "Start talking"}
-                    className={`flex h-20 w-20 items-center justify-center rounded-full text-3xl transition disabled:opacity-40 ${
-                      stt.listening ? "animate-pulse bg-red-600 text-white" : "bg-indigo-600 text-white"
+                    onClick={() => {
+                      setPocketMode(true);
+                      void start();
+                    }}
+                    className="rounded-lg border border-zinc-300 px-6 py-3 font-medium dark:border-zinc-700"
+                  >
+                    📱 Start in pocket mode
+                  </button>
+                )}
+              </div>
+              {!deviceOnly && stt.supported && (
+                <p className="max-w-sm text-xs text-zinc-500">
+                  Pocket mode is hands-free: Clueless talks, then listens. Pause to send, or say &ldquo;say that
+                  again&rdquo;.
+                </p>
+              )}
+            </div>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {log.map((m, i) => (
+                <li key={i} className={`flex flex-col ${m.role === "student" ? "items-end" : "items-start"}`}>
+                  <span className="mb-1 text-xs text-zinc-500">{m.role === "student" ? "You" : voiceName}</span>
+                  <p
+                    className={`max-w-[85%] rounded-md px-4 py-2.5 ${
+                      m.role === "student" ? "bg-ink text-white" : "border border-rule bg-white text-ink"
                     }`}
                   >
-                    {stt.listening ? "■" : "🎙️"}
-                  </button>
-                )}
-                <button onClick={() => setTyping(true)} className="text-sm text-zinc-500 underline">
-                  Type instead
-                </button>
-              </div>
-            ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void submit(draft);
-                }}
-                className="flex gap-2"
-              >
-                <label htmlFor="explain" className="sr-only">
-                  Your explanation
-                </label>
-                <textarea
-                  id="explain"
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      void submit(draft);
-                    }
-                  }}
-                  rows={2}
-                  maxLength={2000}
-                  placeholder="Explain it to Clueless…"
-                  className="flex-1 resize-none rounded-lg border border-zinc-300 bg-transparent p-2 dark:border-zinc-700"
-                />
-                <div className="flex flex-col gap-1">
-                  <button type="submit" disabled={!canTalk || !draft.trim()} className="btn btn-primary px-4 py-2">
-                    Send
-                  </button>
-                  {!deviceOnly && (cloudRecording || stt.supported) && (
-                    <button type="button" onClick={() => setTyping(false)} className="text-xs text-zinc-500 underline">
-                      Use mic
-                    </button>
+                    {m.text}
+                  </p>
+                  {m.tag === "caught" && (
+                    <span className="mt-1 rounded bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                      🎯 You caught Clueless&apos;s mistake!
+                    </span>
                   )}
-                </div>
-              </form>
+                  {m.tag === "offline" && (
+                    <span className="mt-1 text-xs text-zinc-500">Offline: graded on your device</span>
+                  )}
+                </li>
+              ))}
+              {stt.listening && stt.transcript && (
+                <li className="flex flex-col items-end">
+                  <span className="mb-1 text-xs text-zinc-500">You (speaking)</span>
+                  <p className="max-w-[85%] rounded-2xl border border-dashed border-blue-400 px-4 py-2 text-zinc-600 dark:text-zinc-300">
+                    {stt.transcript}
+                  </p>
+                </li>
+              )}
+              {phase === "thinking" && <li className="text-sm text-zinc-500">Clueless is thinking…</li>}
+            </ul>
+          )}
+          <div ref={logEndRef} />
+        </main>
+
+        {phase === "complete" ? (
+          <footer className="border-t border-zinc-200 p-4 text-center dark:border-zinc-800">
+            <p className="mb-3">Session complete. Let&apos;s see what you really knew.</p>
+            {reportInPlace ? (
+              <button onClick={() => setInlineReport(true)} className="btn btn-primary px-6">
+                See your gap report
+              </button>
+            ) : (
+              <Link href={`/report/${encodeURIComponent(sessionId ?? "")}`} className="btn btn-primary px-6">
+                See your gap report
+              </Link>
             )}
           </footer>
-        )
-      )}
+        ) : (
+          phase !== "ready" && (
+            <footer className="border-t border-zinc-200 p-4 dark:border-zinc-800">
+              <p className="mb-3 text-center text-sm text-zinc-500" role="status">
+                {status}
+              </p>
+              {(error || (!typing && !cloudRecording && stt.error)) && (
+                <p className="mb-2 text-center text-sm text-red-600">{error ?? stt.error}</p>
+              )}
+
+              {(cloudRecording || stt.supported) && !typing ? (
+                <div className="flex flex-col items-center gap-2">
+                  {cloudRecording ? (
+                    recordedAnswer
+                  ) : (
+                    <button
+                      onClick={toggleMic}
+                      disabled={!canTalk && !stt.listening}
+                      aria-pressed={stt.listening}
+                      aria-label={stt.listening ? "Stop and send" : "Start talking"}
+                      className={`flex h-20 w-20 items-center justify-center rounded-full text-3xl transition disabled:opacity-40 ${
+                        stt.listening ? "animate-pulse bg-red-600 text-white" : "bg-ink text-white"
+                      }`}
+                    >
+                      {stt.listening ? "■" : "🎙️"}
+                    </button>
+                  )}
+                  <button onClick={() => setTyping(true)} className="text-sm text-zinc-500 underline">
+                    Type instead
+                  </button>
+                </div>
+              ) : (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void submit(draft);
+                  }}
+                  className="flex gap-2"
+                >
+                  <label htmlFor="explain" className="sr-only">
+                    Your explanation
+                  </label>
+                  <textarea
+                    id="explain"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        void submit(draft);
+                      }
+                    }}
+                    rows={2}
+                    maxLength={2000}
+                    placeholder="Explain it to Clueless…"
+                    className="flex-1 resize-none rounded-lg border border-zinc-300 bg-transparent p-2 dark:border-zinc-700"
+                  />
+                  <div className="flex flex-col gap-1">
+                    <button type="submit" disabled={!canTalk || !draft.trim()} className="btn btn-primary px-4 py-2">
+                      Send
+                    </button>
+                    {!deviceOnly && (cloudRecording || stt.supported) && (
+                      <button
+                        type="button"
+                        onClick={() => setTyping(false)}
+                        className="text-xs text-zinc-500 underline"
+                      >
+                        Use mic
+                      </button>
+                    )}
+                  </div>
+                </form>
+              )}
+            </footer>
+          )
+        )}
       </div>
       {slidesOpen && slidesUrl && (
-        <aside aria-label="Lecture slides" className="flex min-w-0 flex-1 flex-col border-l border-zinc-200 dark:border-zinc-800">
+        <aside
+          aria-label="Lecture slides"
+          className="flex min-w-0 flex-1 flex-col border-l border-zinc-200 dark:border-zinc-800"
+        >
           <div className="flex items-center justify-between border-b border-zinc-200 p-3 dark:border-zinc-800">
             <h2 className="text-sm font-semibold">Lecture slides</h2>
             <CloseSlides lectureId={lectureId} onClose={() => setSlidesOpen(false)} />

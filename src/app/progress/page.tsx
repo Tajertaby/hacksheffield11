@@ -29,13 +29,7 @@ async function DemoProgress() {
               new Date(date),
             )}
           </time>
-          <meter
-            aria-label="Average mastery"
-            min={0}
-            max={100}
-            value={score}
-            className="h-4 flex-1 accent-indigo-600"
-          />
+          <meter aria-label="Average mastery" min={0} max={100} value={score} className="h-4 flex-1 accent-ink" />
           <span className="w-12 text-right tabular-nums">{score}%</span>
         </li>
       ))}
@@ -47,8 +41,7 @@ export default function ProgressPage() {
   return (
     <main className="page max-w-2xl space-y-6">
       <div>
-        <p className="eyebrow">Sample learner</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">Demo learner progress</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight">Demo learner progress</h1>
         <p className="mt-2 text-zinc-600 dark:text-zinc-400">
           Average concept mastery across two weeks of sample practice sessions.
         </p>

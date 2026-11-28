@@ -33,7 +33,11 @@ export default function SlidesPage({ lectureId }: { lectureId: string }) {
         <CloseSlides lectureId={lectureId} />
       </div>
       {url ? (
-        <iframe title="Lecture slides" src={url} className="min-h-0 flex-1 rounded-lg border border-zinc-200 dark:border-zinc-800" />
+        <iframe
+          title="Lecture slides"
+          src={url}
+          className="min-h-0 flex-1 rounded-lg border border-zinc-200 dark:border-zinc-800"
+        />
       ) : (
         <p className="rounded-lg border border-zinc-200 p-4 text-sm text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
           The slides aren&apos;t saved in this browser. Upload the PDF again on this device to view it here.

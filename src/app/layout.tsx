@@ -1,21 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Atkinson_Hyperlegible_Next, Kalam } from "next/font/google";
 import "./globals.css";
 import OfflineBanner from "@/components/offline/OfflineBanner";
 import ServiceWorkerRegister from "@/components/offline/ServiceWorkerRegister";
 import SiteFooter from "@/components/site/SiteFooter";
 import SiteHeader from "@/components/site/SiteHeader";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+// Atkinson Hyperlegible was designed for low-vision readers; Kalam is only for red-pen marks.
+const atkinson = Atkinson_Hyperlegible_Next({ variable: "--font-atkinson", subsets: ["latin", "latin-ext"] });
+const kalam = Kalam({ variable: "--font-kalam", weight: ["400", "700"], subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Clueless",
@@ -24,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="en" className={`${atkinson.variable} ${kalam.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <a
           href="#content"

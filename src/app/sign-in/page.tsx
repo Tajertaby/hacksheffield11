@@ -77,12 +77,11 @@ export default function SignInPage() {
         <section className="card flex flex-col gap-5 p-6 sm:flex-row sm:items-center">
           <span
             aria-hidden
-            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xl font-bold text-white"
+            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-ink text-xl font-bold text-white"
           >
             {initials(account)}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="eyebrow">Your account</p>
             <h1 className="truncate text-2xl font-bold tracking-tight">Hi, {displayName(account)}</h1>
             <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm text-zinc-600 sm:grid-cols-[auto_1fr] dark:text-zinc-400">
               {account.fullName && (
@@ -134,7 +133,6 @@ export default function SignInPage() {
                       <time dateTime={s.date}>
                         {new Date(s.date).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
                       </time>
-                      <span aria-hidden>→</span>
                     </span>
                   </Link>
                 </li>
@@ -274,7 +272,7 @@ export default function SignInPage() {
         <button
           type="button"
           disabled={busy}
-          className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+          className="font-bold text-ink underline decoration-rule decoration-2 underline-offset-4 hover:decoration-ink"
           onClick={() => {
             setRegister(!register);
             setError("");

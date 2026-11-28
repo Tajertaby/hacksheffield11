@@ -64,7 +64,7 @@ function FilePicker({
         {file ? (
           <span>
             <span className="font-medium">{file.name}</span>
-            <span className="text-zinc-500"> · {(file.size / 1024 / 1024).toFixed(1)} MB</span>
+            <span className="text-zinc-500"> ({(file.size / 1024 / 1024).toFixed(1)} MB)</span>
           </span>
         ) : (
           <span className="text-zinc-500">
@@ -172,7 +172,7 @@ export default function UploadForm() {
               <p className="font-medium">
                 {i + 1}. {c.name}
                 {pack.durationSec > 0 && (
-                  <span className="ml-2 font-mono text-xs text-zinc-500">
+                  <span className="ml-2 text-sm text-zinc-500 tabular-nums">
                     {formatTime(c.tStart)}–{formatTime(c.tEnd)}
                   </span>
                 )}
@@ -228,7 +228,7 @@ export default function UploadForm() {
         <FilePicker
           id="audio"
           label="Lecture recording"
-          hint={`MP3, M4A, WAV or MP4 · up to ${MAX_MB} MB`}
+          hint={`MP3, M4A, WAV or MP4, up to ${MAX_MB} MB`}
           accept={AUDIO_ACCEPT}
           file={audio}
           onChange={setAudio}
@@ -247,7 +247,7 @@ export default function UploadForm() {
         <FilePicker
           id="slides"
           label="Slides"
-          hint="PDF · export PowerPoint slides as PDF"
+          hint="PDF. Export PowerPoint slides as a PDF first."
           accept={SLIDES_ACCEPT}
           file={slides}
           onChange={setSlides}

@@ -118,8 +118,7 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
   return (
     <main className="page max-w-3xl">
       <header className="mb-6">
-        <p className="eyebrow">Gap report</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">{pack?.title ?? "Your session"}</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight">{pack?.title ?? "Your session"}</h1>
         {source === "cache" && <p className="mt-1 text-sm text-zinc-500">Offline: showing your saved report.</p>}
         {source === "local" && (
           <p className="mt-2 rounded-lg bg-zinc-100 p-3 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
@@ -233,7 +232,7 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
                     <ul className="flex flex-col gap-2">
                       {segments.map((t) => (
                         <li key={t.start}>
-                          <span className="mr-2 font-mono text-xs text-zinc-500">{formatTime(t.start)}</span>
+                          <span className="mr-2 text-sm text-zinc-500 tabular-nums">{formatTime(t.start)}</span>
                           {t.text}
                         </li>
                       ))}

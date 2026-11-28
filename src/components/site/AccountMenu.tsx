@@ -9,7 +9,7 @@ export default function AccountMenu() {
   if (profile === undefined) return <span className="h-9 w-24" aria-hidden />;
   if (!profile) {
     return (
-      <Link href="/sign-in" className="btn btn-primary px-4 py-2">
+      <Link href="/sign-in" className="btn btn-secondary px-4 py-1.5">
         Sign in
       </Link>
     );
@@ -17,12 +17,12 @@ export default function AccountMenu() {
   return (
     <Link
       href="/sign-in"
-      className="flex items-center gap-2 rounded-full border border-zinc-200 bg-white py-1 pr-3 pl-1 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+      className="flex items-center gap-2 py-1 font-semibold text-ink hover:underline hover:decoration-rule hover:decoration-2 hover:underline-offset-4"
       aria-label={`Your account: ${profile.username}`}
     >
       <span
         aria-hidden
-        className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white"
+        className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-xs font-bold text-white"
       >
         {initials(profile)}
       </span>

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import SlidesPage from "@/components/teach/SlidesPage";
 
-async function LectureSlides({ params }: PageProps<"/teach/[id]/slides">) {
+async function LectureSlides({ params }: { params: PageProps<"/teach/[id]/slides">["params"] }) {
   const { id } = await params;
   return <SlidesPage lectureId={id} />;
 }
