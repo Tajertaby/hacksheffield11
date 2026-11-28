@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { accountPool } from "@/lib/auth/account";
+import { GUEST_TTL_MS } from "@/lib/db/guest";
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -83,9 +84,11 @@ class PostgresChatStore implements ChatStore {
   }
 }
 
-/** Used when there's no DATABASE_URL (local demo, tests). Lost on restart. */
+/** Used for signed-out users, and when there's no DATABASE_URL (local demo, tests). Lost on restart. */
 export class MemoryChatStore implements ChatStore {
   private threads = new Map<string, ChatThread & { ownerId: string }>();
+  /** With a TTL, chats untouched for that long are forgotten. */
+  constructor(private ttlMs?: number) {}
   async listThreads(ownerId: string) {
     return [...this.threads.values()]
       .filter((t) => t.ownerId === ownerId)
@@ -98,6 +101,10 @@ export class MemoryChatStore implements ChatStore {
     return { id: t.id, title: t.title, updatedAt: t.updatedAt, messages: [...t.messages] };
   }
   async createThread(ownerId: string, title: string) {
+    if (this.ttlMs) {
+      const cutoff = new Date(Date.now() - this.ttlMs).toISOString();
+      for (const [id, t] of this.threads) if (t.updatedAt < cutoff) this.threads.delete(id);
+    }
     const id = "chat-" + randomUUID();
     this.threads.set(id, { id, ownerId, title, updatedAt: new Date().toISOString(), messages: [] });
     return id;
@@ -121,7 +128,11 @@ export class MemoryChatStore implements ChatStore {
   }
 }
 
-let store: ChatStore | undefined;
-export function getChatStore(): ChatStore {
-  return (store ??= process.env.DATABASE_URL ? new PostgresChatStore() : new MemoryChatStore());
+// On globalThis so every route (chat, export, delete) shares the same in-memory chats, even in dev.
+const g = globalThis as unknown as { __cluelessChats?: ChatStore; __cluelessGuestChats?: ChatStore };
+
+/** Signed-in users' chats are saved; signed-out users' chats live in memory only and expire. */
+export function getChatStore(signedIn: boolean): ChatStore {
+  if (!signedIn) return (g.__cluelessGuestChats ??= new MemoryChatStore(GUEST_TTL_MS));
+  return (g.__cluelessChats ??= process.env.DATABASE_URL ? new PostgresChatStore() : new MemoryChatStore());
 }

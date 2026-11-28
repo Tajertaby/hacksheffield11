@@ -11,6 +11,15 @@ export const LIMITS = {
   segmentText: 2000,
 } as const;
 
+/** Like cleanText, but keeps line breaks and indentation (e.g. code pasted into Ask AI). */
+export function cleanMultiline(text: string, max: number): string {
+  return text
+    .normalize("NFKC")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g, "")
+    .trim()
+    .slice(0, max);
+}
+
 /** Strip control and invisible characters (zero-width, bidi overrides), normalise look-alikes, cap length. */
 export function cleanText(text: string, max: number): string {
   return text
