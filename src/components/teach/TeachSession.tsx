@@ -339,34 +339,20 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
             : "";
 
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-2xl flex-col">
-      <header className="border-b border-zinc-200 p-4 dark:border-zinc-800">
+    <div className="mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-3xl flex-col">
+      <header className="border-b border-zinc-200 px-4 py-4 sm:px-6 dark:border-zinc-800">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              aria-label="Home"
-              title="Home"
-              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-zinc-300 px-3 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z" />
-              </svg>
-              <span>Home</span>
-            </Link>
             <div className="min-w-0">
-              <p className="text-xs tracking-wide text-zinc-500 uppercase">Teaching Clueless</p>
-              <h1 className="truncate text-lg font-semibold">{pack.title}</h1>
+              <p className="eyebrow">Teaching Clueless</p>
+              <h1 className="truncate text-lg font-bold tracking-tight">{pack.title}</h1>
             </div>
           </div>
           <div className="flex items-center gap-2 text-sm">
             {MOCK && <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">mock</span>}
             {offline && <span className="rounded bg-zinc-200 px-2 py-0.5 text-zinc-700">offline</span>}
             {!deviceOnly && stt.supported && phase !== "ready" && (
-              <button
-                onClick={() => setPocketMode(true)}
-                className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700"
-              >
+              <button onClick={() => setPocketMode(true)} className="btn btn-secondary px-3 py-1.5">
                 📱 Pocket mode
               </button>
             )}
@@ -378,7 +364,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               }}
               disabled={deviceOnly}
               aria-pressed={voiceOn && !deviceOnly}
-              className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700"
+              className="btn btn-secondary px-3 py-1.5"
             >
               {voiceOn && !deviceOnly ? "🔊 Voice on" : "🔇 Voice off"}
             </button>
@@ -395,7 +381,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   state === "done"
                     ? "bg-emerald-100 text-emerald-800"
                     : state === "current"
-                      ? "bg-black text-white dark:bg-white dark:text-black"
+                      ? "bg-indigo-600 text-white"
                       : "bg-zinc-100 text-zinc-500 dark:bg-zinc-900"
                 }`}
               >
@@ -407,7 +393,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
         </ol>
       </header>
 
-      <main className="flex-1 overflow-y-auto p-4" aria-live="polite">
+      <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6" aria-live="polite">
         {phase === "ready" ? (
           <div className="flex min-h-full flex-col items-center justify-center gap-4 py-4 text-center">
             <div className="text-6xl" aria-hidden>
@@ -431,10 +417,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
             </label>
             {!deviceOnly && <VoicePicker />}
             <div className="flex flex-col gap-3 sm:flex-row">
-              <button
-                onClick={start}
-                className="rounded-lg bg-black px-6 py-3 font-medium text-white dark:bg-white dark:text-black"
-              >
+              <button onClick={start} className="btn btn-primary px-6">
                 Start teaching
               </button>
               {!deviceOnly && stt.supported && (
@@ -464,8 +447,8 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 <p
                   className={`max-w-[85%] rounded-2xl px-4 py-2 ${
                     m.role === "student"
-                      ? "bg-blue-600 text-white"
-                      : "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
+                      ? "rounded-tr-sm bg-indigo-600 text-white"
+                      : "rounded-tl-sm bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
                   }`}
                 >
                   {m.text}
@@ -498,17 +481,11 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
         <footer className="border-t border-zinc-200 p-4 text-center dark:border-zinc-800">
           <p className="mb-3">Session complete. Let&apos;s see what you really knew.</p>
           {reportInPlace ? (
-            <button
-              onClick={() => setInlineReport(true)}
-              className="inline-block rounded-lg bg-black px-6 py-3 font-medium text-white dark:bg-white dark:text-black"
-            >
+            <button onClick={() => setInlineReport(true)} className="btn btn-primary px-6">
               See your gap report
             </button>
           ) : (
-            <Link
-              href={`/report/${encodeURIComponent(sessionId ?? "")}`}
-              className="inline-block rounded-lg bg-black px-6 py-3 font-medium text-white dark:bg-white dark:text-black"
-            >
+            <Link href={`/report/${encodeURIComponent(sessionId ?? "")}`} className="btn btn-primary px-6">
               See your gap report
             </Link>
           )}
@@ -534,9 +511,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                     aria-pressed={stt.listening}
                     aria-label={stt.listening ? "Stop and send" : "Start talking"}
                     className={`flex h-20 w-20 items-center justify-center rounded-full text-3xl transition disabled:opacity-40 ${
-                      stt.listening
-                        ? "animate-pulse bg-red-600 text-white"
-                        : "bg-black text-white dark:bg-white dark:text-black"
+                      stt.listening ? "animate-pulse bg-red-600 text-white" : "bg-indigo-600 text-white"
                     }`}
                   >
                     {stt.listening ? "■" : "🎙️"}
@@ -573,11 +548,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   className="flex-1 resize-none rounded-lg border border-zinc-300 bg-transparent p-2 dark:border-zinc-700"
                 />
                 <div className="flex flex-col gap-1">
-                  <button
-                    type="submit"
-                    disabled={!canTalk || !draft.trim()}
-                    className="rounded-lg bg-black px-4 py-2 font-medium text-white disabled:opacity-40 dark:bg-white dark:text-black"
-                  >
+                  <button type="submit" disabled={!canTalk || !draft.trim()} className="btn btn-primary px-4 py-2">
                     Send
                   </button>
                   {!deviceOnly && (cloudRecording || stt.supported) && (

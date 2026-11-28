@@ -177,10 +177,7 @@ export default function UploadForm() {
           ))}
         </ol>
         <div className="flex gap-3">
-          <Link
-            href={`/teach/${encodeURIComponent(pack.lectureId)}`}
-            className="rounded-lg bg-black px-5 py-3 font-medium text-white dark:bg-white dark:text-black"
-          >
+          <Link href={`/teach/${encodeURIComponent(pack.lectureId)}`} className="btn btn-primary">
             Start teaching Clueless
           </Link>
           <button
@@ -192,7 +189,7 @@ export default function UploadForm() {
               setSlides(null);
               setTitle("");
             }}
-            className="rounded-lg border px-5 py-3 font-medium"
+            className="btn btn-secondary"
           >
             Upload another
           </button>
@@ -272,11 +269,7 @@ export default function UploadForm() {
           {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
 
-        <button
-          type="submit"
-          disabled={busy || (!audio && !slides) || !online}
-          className="rounded-lg bg-black px-5 py-3 font-medium text-white disabled:opacity-40 dark:bg-white dark:text-black"
-        >
+        <button type="submit" disabled={busy || (!audio && !slides) || !online} className="btn btn-primary">
           {busy ? "Working…" : "Build my study pack"}
         </button>
         {MOCK && <p className="text-center text-xs text-amber-700">Mock mode: any upload returns the demo pack.</p>}

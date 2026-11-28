@@ -19,7 +19,7 @@ export default function SavedLectures({ refreshKey }: { refreshKey?: unknown }) 
 
   return (
     <section aria-labelledby="saved-heading">
-      <h2 id="saved-heading" className="mb-2 text-sm font-semibold tracking-wide text-zinc-500 uppercase">
+      <h2 id="saved-heading" className="mb-3 text-sm font-semibold tracking-wide text-zinc-500 uppercase">
         Saved on this device
       </h2>
       <ul className="flex flex-col gap-2">
@@ -27,7 +27,7 @@ export default function SavedLectures({ refreshKey }: { refreshKey?: unknown }) 
           <li key={p.lectureId}>
             <Link
               href={`/teach/${encodeURIComponent(p.lectureId)}`}
-              className="flex items-center justify-between rounded-xl border border-zinc-200 p-3 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+              className="card flex items-center justify-between gap-3 px-4 py-3 transition hover:border-indigo-300 hover:shadow-md dark:hover:border-indigo-700"
             >
               <span className="font-medium">{p.title}</span>
               <span className="text-xs text-zinc-500">

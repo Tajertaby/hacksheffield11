@@ -1,5 +1,21 @@
 import { NextResponse } from "next/server";
-import { accountFor, accountPool, authenticate, COOKIE, endLogin, SESSION_SECONDS } from "@/lib/auth/account";
+import {
+  accountFor,
+  accountPool,
+  authenticate,
+  COOKIE,
+  endLogin,
+  SESSION_SECONDS,
+  type NewProfile,
+} from "@/lib/auth/account";
+
+const USERNAME = /^[a-z0-9_-]{3,32}$/;
+// Deliberately simple: one @, a dot in the domain, no spaces. Real checking would need a confirmation email.
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Letters (any language), spaces, apostrophes, hyphens and dots; no control characters or markup.
+// E.164: a + then country code and number, 8–15 digits in all, no leading zero.
+const PHONE = /^\+[1-9]\d{7,14}$/;
+const FULL_NAME = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]{0,79}$/u;
 
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -18,7 +34,8 @@ export async function GET(request: Request) {
       "SELECT s.session_id AS id,p.title,s.created_at AS date FROM sessions s JOIN study_packs p ON p.lecture_id=s.lecture_id WHERE s.user_id=$1 ORDER BY s.created_at DESC LIMIT 50",
       [account.id],
     );
-    return json({ account: { username: account.username }, history: history.rows });
+    const { username, fullName, email, phone } = account;
+    return json({ account: { username, fullName, email, phone }, history: history.rows });
   } catch (err) {
     logFailure("GET /api/account", err);
     return json({ error: "Accounts are temporarily unavailable." }, 503);
@@ -78,17 +95,24 @@ export async function POST(request: Request) {
       if (action !== "register" && action !== "login") return json({ error: "Unknown account action." }, 400);
       const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
       const password = body.password;
-      if (
-        !/^[a-z0-9_-]{3,32}$/.test(username) ||
-        typeof password !== "string" ||
-        !password ||
-        password.length > 128 ||
-        (action === "register" && password.length < 12)
-      ) {
-        return json(
-          { error: "Use a 3–32 character username (letters, numbers, _ or -) and a password of 12–128 characters." },
-          400,
-        );
+      if (typeof password !== "string" || !password || password.length > 128) {
+        return json({ error: "Enter a password of up to 128 characters." }, 400);
+      }
+      let profile: NewProfile | undefined;
+      if (action === "register") {
+        const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+        const fullName = typeof body.fullName === "string" ? body.fullName.trim().replace(/\s+/g, " ") : "";
+        if (!FULL_NAME.test(fullName)) return json({ error: "Enter your full name (up to 80 characters)." }, 400);
+        if (!EMAIL.test(email) || email.length > 254) return json({ error: "Enter a valid email address." }, 400);
+        const phone = typeof body.phone === "string" ? body.phone.replace(/[\s().-]/g, "") : "";
+        if (!PHONE.test(phone)) return json({ error: "Enter a valid phone number with its country code." }, 400);
+        if (!USERNAME.test(username)) {
+          return json({ error: "Use a 3–32 character username (letters, numbers, _ or -)." }, 400);
+        }
+        if (password.length < 12) return json({ error: "Use a password of at least 12 characters." }, 400);
+        profile = { username, email, fullName, phone };
+      } else if (!USERNAME.test(username) && !(EMAIL.test(username) && username.length <= 254)) {
+        return json({ error: "Enter your username or email." }, 400);
       }
       const tooMany = json({ error: "Too many attempts. Try again in ten minutes." }, 429);
       const client = "client:" + clientKey(request);
@@ -104,13 +128,13 @@ export async function POST(request: Request) {
         return tooMany;
       }
       await accountPool().query("DELETE FROM learner_login_limits WHERE resets_at < now()");
-      const issued = await authenticate(username, password, action === "register");
+      const issued = await authenticate(username, password, profile);
       if (!issued) {
         // Failures keep their attempts. A taken username doesn't use up a sign-up slot.
         if (action === "register") await refund(signups);
         return action === "register"
-          ? json({ error: "That username is already in use." }, 409)
-          : json({ error: "Incorrect username or password." }, 401);
+          ? json({ error: "That username or email is already in use." }, 409)
+          : json({ error: "Incorrect username, email or password." }, 401);
       }
       await refund(client);
       if (action === "login") await refund(user);

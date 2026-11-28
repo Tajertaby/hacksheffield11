@@ -2,14 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-
-type AccountView = { account: { username: string } | null; history?: { id: string; title: string; date: string }[] };
-
-async function readAccount(): Promise<AccountView> {
-  const response = await fetch("/api/account", { cache: "no-store" });
-  if (!response.ok) throw new Error("We couldn’t load your account. Please try again.");
-  return response.json();
-}
+import { accountChanged, displayName, initials, readAccount, type AccountView } from "@/lib/client/account";
+import { COUNTRIES, DEFAULT_COUNTRY, flag, toE164 } from "@/lib/client/countries";
 
 export default function SignInPage() {
   const [view, setView] = useState<AccountView | null>(null);
@@ -32,6 +26,7 @@ export default function SignInPage() {
       active = false;
     };
   }, []);
+
   async function submit(action: "login" | "register" | "logout", form?: FormData) {
     setBusy(true);
     setError("");
@@ -39,7 +34,16 @@ export default function SignInPage() {
       const response = await fetch("/api/account", {
         method: "POST",
         headers: { "content-type": "application/json", "x-clueless-account": "1" },
-        body: JSON.stringify({ action, username: form?.get("username"), password: form?.get("password") }),
+        body: JSON.stringify({
+          action,
+          username: form?.get("username"),
+          password: form?.get("password"),
+          ...(action === "register" && {
+            email: form?.get("email"),
+            fullName: form?.get("fullName"),
+            phone: toE164(String(form?.get("country") ?? ""), String(form?.get("phone") ?? "")),
+          }),
+        }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
@@ -48,125 +52,251 @@ export default function SignInPage() {
         throw new Error("Allow cookies and use HTTPS or localhost to sign in.");
       setView(updated);
       setRegister(false);
+      accountChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn’t reach the server.");
     } finally {
       setBusy(false);
     }
   }
+
+  if (!view) {
+    return (
+      <main className="page flex justify-center">
+        <p role="status" className="text-zinc-500">
+          Loading…
+        </p>
+      </main>
+    );
+  }
+
+  const account = view.account;
+  if (account) {
+    return (
+      <main className="page flex max-w-3xl flex-col gap-6">
+        <section className="card flex flex-col gap-5 p-6 sm:flex-row sm:items-center">
+          <span
+            aria-hidden
+            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xl font-bold text-white"
+          >
+            {initials(account)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="eyebrow">Your account</p>
+            <h1 className="truncate text-2xl font-bold tracking-tight">Hi, {displayName(account)}</h1>
+            <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm text-zinc-600 sm:grid-cols-[auto_1fr] dark:text-zinc-400">
+              {account.fullName && (
+                <>
+                  <dt className="font-medium text-zinc-500">Name</dt>
+                  <dd className="truncate">{account.fullName}</dd>
+                </>
+              )}
+              <dt className="font-medium text-zinc-500">Username</dt>
+              <dd className="truncate">{account.username}</dd>
+              {account.email && (
+                <>
+                  <dt className="font-medium text-zinc-500">Email</dt>
+                  <dd className="truncate">{account.email}</dd>
+                </>
+              )}
+              {account.phone && (
+                <>
+                  <dt className="font-medium text-zinc-500">Phone</dt>
+                  <dd className="truncate">{account.phone}</dd>
+                </>
+              )}
+            </dl>
+          </div>
+          <div className="flex gap-2 sm:flex-col">
+            <Link href="/" className="btn btn-primary">
+              Choose a lecture
+            </Link>
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void submit("logout")}>
+              Sign out
+            </button>
+          </div>
+        </section>
+
+        <section aria-labelledby="recent-heading" className="flex flex-col gap-3">
+          <h2 id="recent-heading" className="text-lg font-semibold">
+            Recent practice
+          </h2>
+          {view.history?.length ? (
+            <ul className="card divide-y divide-zinc-200 dark:divide-zinc-800">
+              {view.history.map((s) => (
+                <li key={s.id}>
+                  <Link
+                    className="flex items-center justify-between gap-3 px-5 py-4 hover:bg-zinc-50 dark:hover:bg-zinc-800/60"
+                    href={`/report/${encodeURIComponent(s.id)}`}
+                  >
+                    <span className="font-medium">{s.title}</span>
+                    <span className="flex items-center gap-3 text-sm text-zinc-500">
+                      <time dateTime={s.date}>
+                        {new Date(s.date).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                      </time>
+                      <span aria-hidden>→</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="card p-5 text-sm text-zinc-600 dark:text-zinc-400">
+              Your online sessions will appear here once you start practising.
+            </p>
+          )}
+        </section>
+        {error && <ErrorText>{error}</ErrorText>}
+      </main>
+    );
+  }
+
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-5 p-6">
-      <Link href="/" className="text-sm underline">
-        ← Clueless
-      </Link>
-      <h1 className="text-3xl font-bold">
-        {view?.account ? "Your account" : register ? "Create an account" : "Sign in"}
-      </h1>
-      {!view ? (
-        <p role="status">Loading…</p>
-      ) : view.account ? (
-        <>
-          <p>
-            Signed in as <strong>{view.account.username}</strong>
-          </p>
-          <Link
-            href="/"
-            className="rounded-lg bg-black px-4 py-3 text-center font-medium text-white dark:bg-white dark:text-black"
-          >
-            Choose a lecture
-          </Link>
-          <section>
-            <h2 className="mb-2 font-semibold">Recent practice</h2>
-            {view.history?.length ? (
-              <ul className="divide-y">
-                {view.history.map((s) => (
-                  <li key={s.id}>
-                    <Link
-                      className="flex justify-between gap-3 py-3 underline"
-                      href={`/report/${encodeURIComponent(s.id)}`}
-                    >
-                      {s.title}
-                      <time dateTime={s.date}>{new Date(s.date).toLocaleDateString()}</time>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>Your online sessions will appear here once you start practising.</p>
-            )}
-          </section>
-          <button
-            type="button"
-            className="self-start text-sm underline"
-            disabled={busy}
-            onClick={() => void submit("logout")}
-          >
-            Sign out
-          </button>
-        </>
-      ) : (
-        <>
-          <p className="text-sm">Save your online practice history and revisit your reports across devices.</p>
-          <form
-            key={register ? "register" : "login"}
-            className="flex flex-col gap-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void submit(register ? "register" : "login", new FormData(e.currentTarget));
-            }}
-          >
-            <label className="flex flex-col gap-1 font-medium">
-              Username
+    <main className="page flex max-w-md flex-col items-center gap-6">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <h1 className="text-2xl font-bold tracking-tight">{register ? "Create your account" : "Welcome back"}</h1>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          {register
+            ? "Save your practice history and revisit your reports on any device."
+            : "Sign in to see your practice history and reports."}
+        </p>
+      </div>
+      <form
+        key={register ? "register" : "login"}
+        className="card flex w-full flex-col gap-4 p-6"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit(register ? "register" : "login", new FormData(e.currentTarget));
+        }}
+      >
+        {register && (
+          <>
+            <label className="field">
+              Full name
+              <input className="input" required name="fullName" autoComplete="name" maxLength={80} />
+            </label>
+            <label className="field">
+              Email
               <input
-                className="rounded-lg border bg-transparent p-2"
+                className="input"
                 required
-                autoComplete="username"
+                type="email"
+                name="email"
+                autoComplete="email"
                 autoCapitalize="none"
                 spellCheck={false}
-                name="username"
-                minLength={3}
-                maxLength={32}
-                pattern="[A-Za-z0-9_\-]+"
+                maxLength={254}
               />
             </label>
-            {register && <p className="text-sm">Use 3–32 letters, numbers, underscores or hyphens.</p>}
-            <label className="flex flex-col gap-1 font-medium">
-              Password
-              <input
-                className="rounded-lg border bg-transparent p-2"
-                required
-                type="password"
-                name="password"
-                autoComplete={register ? "new-password" : "current-password"}
-                minLength={register ? 12 : 1}
-                maxLength={128}
-              />
-            </label>
-            {register && <p className="text-sm">Use at least 12 characters.</p>}
-            <button
-              disabled={busy}
-              className="rounded-lg bg-black px-4 py-3 font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black"
-            >
-              {busy ? "Please wait…" : register ? "Create account" : "Sign in"}
-            </button>
-          </form>
-          <button
-            disabled={busy}
-            className="self-start text-sm underline"
-            onClick={() => {
-              setRegister(!register);
-              setError("");
-            }}
-          >
-            {register ? "Already have an account? Sign in" : "New to Clueless? Create an account"}
-          </button>
-        </>
-      )}
-      {error && (
-        <p className="text-sm text-red-600" role="alert">
-          {error}
-        </p>
-      )}
+            <fieldset className="field min-w-0">
+              <legend className="mb-1.5">Phone number</legend>
+              <div className="flex gap-2">
+                <label className="sr-only" htmlFor="country">
+                  Country code
+                </label>
+                <select
+                  id="country"
+                  name="country"
+                  defaultValue={DEFAULT_COUNTRY}
+                  autoComplete="tel-country-code"
+                  className="input w-32 shrink-0 px-2"
+                >
+                  {COUNTRIES.map((c) => (
+                    <option key={c.iso} value={c.iso}>
+                      {flag(c.iso)} +{c.dial} {c.name}
+                    </option>
+                  ))}
+                </select>
+                <label className="sr-only" htmlFor="phone">
+                  Phone number
+                </label>
+                <input
+                  id="phone"
+                  className="input min-w-0 flex-1"
+                  required
+                  type="tel"
+                  name="phone"
+                  autoComplete="tel-national"
+                  inputMode="tel"
+                  placeholder="7700 900123"
+                  maxLength={20}
+                  pattern="[0-9 ()+.\-]{6,20}"
+                />
+              </div>
+            </fieldset>
+          </>
+        )}
+        <label className="field">
+          {register ? "Username" : "Username or email"}
+          <input
+            className="input"
+            required
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            name="username"
+            minLength={3}
+            maxLength={register ? 32 : 254}
+            pattern={register ? "[A-Za-z0-9_\\-]+" : undefined}
+            aria-describedby={register ? "username-hint" : undefined}
+          />
+          {register && (
+            <span id="username-hint" className="text-xs font-normal text-zinc-500">
+              3–32 letters, numbers, underscores or hyphens. Shown in the header when you’re signed in.
+            </span>
+          )}
+        </label>
+        <label className="field">
+          Password
+          <input
+            className="input"
+            required
+            type="password"
+            name="password"
+            autoComplete={register ? "new-password" : "current-password"}
+            minLength={register ? 12 : 1}
+            maxLength={128}
+            aria-describedby={register ? "password-hint" : undefined}
+          />
+          {register && (
+            <span id="password-hint" className="text-xs font-normal text-zinc-500">
+              At least 12 characters.
+            </span>
+          )}
+        </label>
+        {error && <ErrorText>{error}</ErrorText>}
+        <button disabled={busy} className="btn btn-primary mt-1 w-full">
+          {busy ? "Please wait…" : register ? "Create account" : "Sign in"}
+        </button>
+      </form>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        {register ? "Already have an account?" : "New to Clueless?"}{" "}
+        <button
+          type="button"
+          disabled={busy}
+          className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+          onClick={() => {
+            setRegister(!register);
+            setError("");
+          }}
+        >
+          {register ? "Sign in" : "Create an account"}
+        </button>
+      </p>
+      <p className="text-center text-xs text-zinc-500">
+        You don’t need an account to practise. Signing in just keeps your history across devices.
+      </p>
     </main>
+  );
+}
+
+function ErrorText({ children }: { children: React.ReactNode }) {
+  return (
+    <p
+      className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-300"
+      role="alert"
+    >
+      {children}
+    </p>
   );
 }

@@ -67,6 +67,13 @@ CREATE TABLE IF NOT EXISTS learner_accounts (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Profile fields. Required at sign-up; nullable so accounts made before they existed still work.
+ALTER TABLE learner_accounts ADD COLUMN IF NOT EXISTS email text;
+ALTER TABLE learner_accounts ADD COLUMN IF NOT EXISTS full_name text;
+-- International format, e.g. +447700900123.
+ALTER TABLE learner_accounts ADD COLUMN IF NOT EXISTS phone text;
+CREATE UNIQUE INDEX IF NOT EXISTS learner_accounts_email_key ON learner_accounts (lower(email));
+
 CREATE TABLE IF NOT EXISTS learner_logins (
   token_hash text PRIMARY KEY,
   account_id text NOT NULL REFERENCES learner_accounts(id) ON DELETE CASCADE,
