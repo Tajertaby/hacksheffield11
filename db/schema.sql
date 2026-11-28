@@ -88,3 +88,35 @@ CREATE TABLE IF NOT EXISTS learner_login_limits (
   attempts integer NOT NULL,
   resets_at timestamptz NOT NULL
 );
+
+-- "Ask AI" conversations. owner_id is an account id (acct-…) or a browser's anonymous id.
+CREATE TABLE IF NOT EXISTS chat_threads (
+  id text PRIMARY KEY,
+  owner_id text NOT NULL,
+  title text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS chat_threads_owner_idx ON chat_threads (owner_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id bigserial PRIMARY KEY,
+  thread_id text NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
+  role text NOT NULL CHECK (role IN ('user', 'assistant')),
+  content text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS chat_messages_thread_idx ON chat_messages (thread_id, id);
+
+-- Problem reports from the Contact page, read by the team.
+CREATE TABLE IF NOT EXISTS contact_messages (
+  id bigserial PRIMARY KEY,
+  account_id text,
+  name text,
+  email text NOT NULL,
+  topic text NOT NULL,
+  page text,
+  message text NOT NULL,
+  user_agent text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);

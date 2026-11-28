@@ -24,8 +24,33 @@ export interface Progress {
   days: ProgressDay[];
 }
 
+/** A lecture someone has practised, newest first. */
+export interface PractisedLecture {
+  lectureId: string;
+  sessions: number;
+  lastPractised: string;
+}
+
+/** Everything stored about one learner's practice, for "export my data". */
+export interface UserData {
+  sessions: { sessionId: string; lectureId: string; createdAt: string }[];
+  events: {
+    time: string;
+    sessionId: string;
+    lectureId: string;
+    conceptId: string;
+    eventType: string;
+    score: number;
+    detail?: string | null;
+  }[];
+}
+
 export interface ProgressReader {
   getDailyMastery(userId: string, lectureId: string): Promise<DailyConceptMastery[]>;
+  listPractisedLectures(userId: string): Promise<PractisedLecture[]>;
+  exportUserData(userId: string): Promise<UserData>;
+  /** Permanently removes the learner's sessions and teach events. Returns how many rows went. */
+  deleteUserData(userId: string): Promise<{ sessions: number; events: number }>;
 }
 
 /** The in-memory equivalent of daily_mastery: same columns, same UTC day buckets. */

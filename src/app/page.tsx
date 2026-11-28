@@ -17,42 +17,69 @@ const SESSION = [
   },
 ];
 
+const FAQ: { q: string; a: React.ReactNode }[] = [
+  {
+    q: "Do I need an account?",
+    a: "No. You can teach, see your report and ask questions straight away. An account saves your practice history and chats so you can come back to them on any device.",
+  },
+  {
+    q: "How does Clueless know whether my explanation is right?",
+    a: "Each lecture is turned into a study pack: its main ideas and the key facts for each one. Clueless marks what you say against those facts, so the report shows exactly which facts you covered and which you missed.",
+  },
+  {
+    q: "What is a planted mistake?",
+    a: "Now and then Clueless says something wrong with total confidence, like a classmate who half-listened. If you notice and correct it, that counts in your favour. If you agree with it, the report flags that idea as one to revisit.",
+  },
+  {
+    q: "What can I upload?",
+    a: "Lecture slides as a PDF, a recording (MP3, M4A, WAV or MP4), or both, up to 19 MB in total. Export PowerPoint or Keynote slides as a PDF first.",
+  },
+  {
+    q: "My microphone isn't working. What can I do?",
+    a: "Allow microphone access when your browser asks, and check no other app is using it. Most up-to-date browsers support speaking answers. If it still won't work, choose Type instead: you're marked exactly the same way.",
+  },
+  {
+    q: "Does it work without internet?",
+    a: "Yes, for lectures saved on your device. With no signal, Clueless marks you on your phone with a simpler keyword check, and you can teach the lecture again online later for full marking.",
+  },
+  {
+    q: "Who can see my practice and chats?",
+    a: "Signed in, your practice and chats are saved to your account, and only you can open them. Signed out, your practice isn't saved: it's kept for a few hours so you can read your report, then it's gone. Ask AI chats are kept for this browser.",
+  },
+  {
+    q: "Can I trust the answers in Ask AI?",
+    a: "Mostly, but AI can be wrong. Check anything important against your lecture notes, and use Ask AI to understand ideas rather than to write coursework for you.",
+  },
+  {
+    q: "Something isn't working. How do I tell you?",
+    a: (
+      <>
+        Use the{" "}
+        <Link href="/contact?from=%2F" className="font-semibold text-ink underline underline-offset-2">
+          contact form
+        </Link>
+        . Tell us what you clicked and what happened, and we&apos;ll look into it.
+      </>
+    ),
+  },
+];
+
 /** The opening moment: Clueless's confident claim, struck through in red pen and corrected. */
 function MarkedScript() {
   return (
     <figure className="ruled relative -mx-5 border-y border-rule pt-5 pr-5 pb-10 shadow-[0_12px_30px_-18px_rgb(27_42_74/0.35)] sm:mx-0 sm:rotate-[0.6deg] sm:border sm:pr-8">
-      <figcaption className="mb-6 pl-[5.25rem] text-sm text-zinc-500">{demoPack.title}, question 1</figcaption>
+      <figcaption className="mb-9 pl-[5.25rem] text-sm text-zinc-500">{demoPack.title}, question 1</figcaption>
       <div className="flex flex-col gap-8 text-[1.05rem] leading-8">
         <p className="relative pl-[5.25rem]">
           <span className="absolute top-0 left-0 w-[4rem] text-right text-sm font-semibold text-zinc-500">
             Clueless
           </span>
           So a hash map{" "}
-          <span className="whitespace-nowrap">
-            <span className="relative inline-block whitespace-nowrap">
-              <del className="[text-decoration:none]">keeps its keys in sorted order</del>
-              <svg
-                aria-hidden
-                viewBox="0 0 100 10"
-                preserveAspectRatio="none"
-                className="pointer-events-none absolute top-1/2 left-[-3%] h-3 w-[106%] -translate-y-1/2 overflow-visible"
-              >
-                <path
-                  className="pen-stroke"
-                  pathLength={1}
-                  d="M1 5.5 C 25 4.5, 50 5.8, 75 4.8 S 95 5.2, 99 4.4"
-                  fill="none"
-                  stroke="var(--color-pen)"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                />
-              </svg>
-              <ins className="pen-note absolute -top-8 right-0 font-hand text-xl leading-none font-bold whitespace-nowrap text-pen no-underline">
-                not sorted!
-              </ins>
-            </span>
-            ,
-          </span>{" "}
+          {/* A background stroke (not an SVG) so the strike follows the text when it wraps on small phones. */}
+          <del className="pen-strike">keeps its keys in sorted order</del>,{" "}
+          <ins className="pen-note absolute -top-7 right-0 font-hand text-xl leading-none font-bold whitespace-nowrap text-pen no-underline">
+            not sorted!
+          </ins>
           and that&apos;s why lookups are fast?
         </p>
         <p className="relative pl-[5.25rem]">
@@ -119,13 +146,35 @@ export default function Home() {
             Lectures saved on this device keep working with no signal. Clueless marks you on your phone instead.
           </p>
           <Link
-            href="/progress"
-            className="mt-4 inline-block font-semibold text-ink underline decoration-rule decoration-2 underline-offset-4 hover:decoration-ink"
+            href="/progress/sample"
+            className="mt-2 inline-flex min-h-11 items-center font-semibold text-ink underline decoration-rule decoration-2 underline-offset-4 hover:decoration-ink"
           >
             See two weeks of one learner&apos;s progress
           </Link>
         </div>
         <SavedLectures />
+      </section>
+
+      <section aria-labelledby="faq-heading" className="max-w-3xl">
+        <h2 id="faq-heading" className="text-2xl font-extrabold tracking-tight text-ink">
+          Questions students ask
+        </h2>
+        <div className="mt-6 border-t-2 border-ink">
+          {FAQ.map((item) => (
+            <details key={item.q} className="group border-b border-rule">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 font-bold text-ink [&::-webkit-details-marker]:hidden">
+                {item.q}
+                <span
+                  aria-hidden
+                  className="shrink-0 text-2xl leading-none font-normal text-zinc-400 transition-transform group-open:rotate-45"
+                >
+                  +
+                </span>
+              </summary>
+              <p className="max-w-[65ch] pb-5 text-zinc-600">{item.a}</p>
+            </details>
+          ))}
+        </div>
       </section>
     </main>
   );

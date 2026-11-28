@@ -1,0 +1,127 @@
+import { randomUUID } from "node:crypto";
+import { accountPool } from "@/lib/auth/account";
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+  createdAt: string;
+}
+export interface ChatThreadSummary {
+  id: string;
+  title: string;
+  updatedAt: string;
+}
+export interface ChatThread extends ChatThreadSummary {
+  messages: ChatMessage[];
+}
+
+/** Saved "Ask AI" conversations. Every read and write is scoped to the owner. */
+export interface ChatStore {
+  listThreads(ownerId: string): Promise<ChatThreadSummary[]>;
+  getThread(ownerId: string, threadId: string): Promise<ChatThread | null>;
+  createThread(ownerId: string, title: string): Promise<string>;
+  addMessage(threadId: string, role: ChatMessage["role"], content: string): Promise<void>;
+  deleteThread(ownerId: string, threadId: string): Promise<boolean>;
+  /** Deletes every chat the owner has (messages go with them). Returns how many chats. */
+  deleteAllThreads(ownerId: string): Promise<number>;
+}
+
+/** A short title from the first question. */
+export function titleFrom(question: string) {
+  const oneLine = question.replace(/\s+/g, " ").trim();
+  return oneLine.length > 60 ? oneLine.slice(0, 57).trimEnd() + "…" : oneLine || "New chat";
+}
+
+class PostgresChatStore implements ChatStore {
+  private get db() {
+    return accountPool();
+  }
+  async listThreads(ownerId: string) {
+    const r = await this.db.query<{ id: string; title: string; updated_at: Date }>(
+      "SELECT id,title,updated_at FROM chat_threads WHERE owner_id=$1 ORDER BY updated_at DESC LIMIT 100",
+      [ownerId],
+    );
+    return r.rows.map((t) => ({ id: t.id, title: t.title, updatedAt: t.updated_at.toISOString() }));
+  }
+  async getThread(ownerId: string, threadId: string) {
+    const t = await this.db.query<{ id: string; title: string; updated_at: Date }>(
+      "SELECT id,title,updated_at FROM chat_threads WHERE id=$1 AND owner_id=$2",
+      [threadId, ownerId],
+    );
+    if (!t.rows[0]) return null;
+    const m = await this.db.query<{ role: ChatMessage["role"]; content: string; created_at: Date }>(
+      "SELECT role,content,created_at FROM chat_messages WHERE thread_id=$1 ORDER BY id",
+      [threadId],
+    );
+    return {
+      id: t.rows[0].id,
+      title: t.rows[0].title,
+      updatedAt: t.rows[0].updated_at.toISOString(),
+      messages: m.rows.map((r) => ({ role: r.role, content: r.content, createdAt: r.created_at.toISOString() })),
+    };
+  }
+  async createThread(ownerId: string, title: string) {
+    const id = "chat-" + randomUUID();
+    await this.db.query("INSERT INTO chat_threads(id,owner_id,title) VALUES($1,$2,$3)", [id, ownerId, title]);
+    return id;
+  }
+  async addMessage(threadId: string, role: ChatMessage["role"], content: string) {
+    await this.db.query("INSERT INTO chat_messages(thread_id,role,content) VALUES($1,$2,$3)", [
+      threadId,
+      role,
+      content,
+    ]);
+    await this.db.query("UPDATE chat_threads SET updated_at=now() WHERE id=$1", [threadId]);
+  }
+  async deleteThread(ownerId: string, threadId: string) {
+    const r = await this.db.query("DELETE FROM chat_threads WHERE id=$1 AND owner_id=$2", [threadId, ownerId]);
+    return Boolean(r.rowCount);
+  }
+  async deleteAllThreads(ownerId: string) {
+    const r = await this.db.query("DELETE FROM chat_threads WHERE owner_id=$1", [ownerId]);
+    return r.rowCount ?? 0;
+  }
+}
+
+/** Used when there's no DATABASE_URL (local demo, tests). Lost on restart. */
+export class MemoryChatStore implements ChatStore {
+  private threads = new Map<string, ChatThread & { ownerId: string }>();
+  async listThreads(ownerId: string) {
+    return [...this.threads.values()]
+      .filter((t) => t.ownerId === ownerId)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map(({ id, title, updatedAt }) => ({ id, title, updatedAt }));
+  }
+  async getThread(ownerId: string, threadId: string) {
+    const t = this.threads.get(threadId);
+    if (!t || t.ownerId !== ownerId) return null;
+    return { id: t.id, title: t.title, updatedAt: t.updatedAt, messages: [...t.messages] };
+  }
+  async createThread(ownerId: string, title: string) {
+    const id = "chat-" + randomUUID();
+    this.threads.set(id, { id, ownerId, title, updatedAt: new Date().toISOString(), messages: [] });
+    return id;
+  }
+  async addMessage(threadId: string, role: ChatMessage["role"], content: string) {
+    const t = this.threads.get(threadId);
+    if (!t) return;
+    const now = new Date().toISOString();
+    t.messages.push({ role, content, createdAt: now });
+    t.updatedAt = now;
+  }
+  async deleteThread(ownerId: string, threadId: string) {
+    const t = this.threads.get(threadId);
+    if (!t || t.ownerId !== ownerId) return false;
+    return this.threads.delete(threadId);
+  }
+  async deleteAllThreads(ownerId: string) {
+    let n = 0;
+    for (const [id, t] of this.threads) if (t.ownerId === ownerId && this.threads.delete(id)) n++;
+    return n;
+  }
+}
+
+let store: ChatStore | undefined;
+export function getChatStore(): ChatStore {
+  return (store ??= process.env.DATABASE_URL ? new PostgresChatStore() : new MemoryChatStore());
+}

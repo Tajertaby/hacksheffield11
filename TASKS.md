@@ -18,7 +18,7 @@ Markers: `[ ]` todo · `[~]` in progress (add your initial) · `[?]` built, not 
 
 ## Built so far: verify each one
 
-- [x] Unit tests pass. ✓ when: `npm test` is green (179 tests passed on 28 Nov)
+- [x] Unit tests pass. ✓ when: `npm test` is green (215 tests passed on 28 Nov)
 - [x] `npm run check` passes. ✓ when: prettier + eslint + tests all green
 - [?] Mock mode. ✓ when: with `NEXT_PUBLIC_MOCK_API=true`, upload → teach → report clicks through with no backend
 - [x] Upload + ingest (`POST /api/lectures`). ✓ when: a real PDF + 2-min audio returns a sensible StudyPack
@@ -62,7 +62,7 @@ Markers: `[ ]` todo · `[~]` in progress (add your initial) · `[?]` built, not 
 - [ ] Escalation queue + resolve API (P4). ✓ when: resolving updates the score
 - [ ] TA dashboard `/ta` (P1). ✓ when: TA guidance changes Clueless's next reply
 - [x] 10+ golden conversations + `npm run eval` (P2). ✓ when: the metrics table prints
-- [ ] Privacy: export, delete, on-device only (P1 + P4). ✓ when: delete really removes DB rows
+- [x] Privacy: export, delete, on-device only (P1 + P4). ✓ when: delete really removes DB rows
 - [ ] Structured errors `{ error: { code, message } }` (all). ✓ when: every route returns them
 - [ ] Accessibility: dyslexia font, contrast, text size, keyboard, aria-live (P1). ✓ when: whole flow works keyboard-only
 - [x] Dockerfile + docker compose (P4). ✓ when: `docker compose up` runs the app on a fresh machine
@@ -92,3 +92,6 @@ Markers: `[ ]` todo · `[~]` in progress (add your initial) · `[?]` built, not 
 - 28 Nov · Account tables migrated on the shared Tiger DB. The account flow passed against Postgres, and the test accounts were deleted. A production build tested as an iPhone in headless Chrome over the tunnel: home, teach (start, typed answer, planted mistake), sign-up and progress all worked with no console errors. Mic, speech-to-text and audio playback still need a real phone.
 - 28 Nov · New site layout (PR #10) and profile columns (email, full_name, phone) migrated on the shared Tiger DB. Sign-up, header username, sign-out, email sign-in and duplicate-email refusal passed in headless Chrome at phone size, and the test accounts were deleted. Keyboard-only navigation of the new header is not yet checked.
 - 28 Nov · Paper redesign (PR #12) merged with the lecture slides feature; the merge also fixed a slides page type error that was failing CI on main. A production build at phone size loaded home, sign-in, teach, slides, upload and progress, and a typed teaching turn completed with no console errors. The slides view itself (needs an uploaded PDF) and keyboard-only navigation are not yet checked.
+- 28 Nov · Privacy: /privacy exports practice, chats and profile as JSON and deletes them. Live check on the shared DB: export held 1 session, 1 event and 1 chat; after delete 0 sessions, 0 events and 0 chats remained for that learner. On-device only is the teach page's On-device practice option (local engine, no server writes).
+- 28 Nov · Keyboard-only (Tab/Enter/Space/Escape) passed in headless Chrome: skip link first, home → demo lecture, start teaching, typed answer sent, reading menu, FAQ, sign-in error announced, Ask AI box reachable, focus ring visible on every stop. Reaching the report by keyboard (all three concepts) is not yet checked, so Accessibility stays open.
+- 28 Nov · New and verified live: Ask AI (/ask) answers and saves chats (reopen, follow-up, delete); /progress updates by itself within ~5s of a turn (today's mastery now read from raw events, the aggregate lagged up to 15 min); username change refuses taken names; /contact saves reports; FAQ on home; every page fits 320px–1920px with no sideways scroll.

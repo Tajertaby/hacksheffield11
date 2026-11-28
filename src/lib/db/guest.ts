@@ -66,6 +66,59 @@ export class GuestDb implements AppDb {
     return mine.length ? bucketDaily(mine) : this.mainDb().getDailyMastery(userId, lectureId);
   }
 
+  // Progress and "your data" see both: this process's guest sessions and anything saved earlier.
+  async listPractisedLectures(userId: string) {
+    this.prune();
+    const merged = new Map((await this.mainDb().listPractisedLectures(userId)).map((l) => [l.lectureId, { ...l }]));
+    for (const s of this.sessions.values()) {
+      if (s.userId !== userId) continue;
+      const row = merged.get(s.lectureId) ?? { lectureId: s.lectureId, sessions: 0, lastPractised: s.createdAt };
+      row.sessions++;
+      if (s.createdAt > row.lastPractised) row.lastPractised = s.createdAt;
+      merged.set(s.lectureId, row);
+    }
+    return [...merged.values()].sort((a, b) => b.lastPractised.localeCompare(a.lastPractised));
+  }
+
+  async exportUserData(userId: string) {
+    const saved = await this.mainDb().exportUserData(userId);
+    const mine = [...this.sessions.values()].filter((s) => s.userId === userId);
+    return {
+      sessions: [
+        ...saved.sessions,
+        ...mine.map(({ sessionId, lectureId, createdAt }) => ({ sessionId, lectureId, createdAt })),
+      ],
+      events: [
+        ...saved.events,
+        ...mine.flatMap((s) =>
+          (this.events.get(s.sessionId) ?? []).map(
+            ({ time, sessionId, lectureId, conceptId, eventType, score, detail }) => ({
+              time,
+              sessionId,
+              lectureId,
+              conceptId,
+              eventType,
+              score,
+              detail,
+            }),
+          ),
+        ),
+      ],
+    };
+  }
+
+  async deleteUserData(userId: string) {
+    const deleted = await this.mainDb().deleteUserData(userId);
+    for (const [id, s] of this.sessions) {
+      if (s.userId !== userId) continue;
+      deleted.events += this.events.get(id)?.length ?? 0;
+      deleted.sessions++;
+      this.sessions.delete(id);
+      this.events.delete(id);
+    }
+    return deleted;
+  }
+
   private prune() {
     const cutoff = this.now() - GUEST_TTL_MS;
     for (const [id, s] of this.sessions) {
