@@ -463,7 +463,8 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   }
 
   const currentIdx = pack.concepts.findIndex((c) => c.id === conceptId);
-  const voiceName = getVoice(voiceKey).name;
+  const selectedVoice = getVoice(voiceKey);
+  const voiceName = selectedVoice.name;
   const reportInPlace = sessionId !== null && isLocalSession(sessionId) && (!MOCK || deviceOnly);
 
   const recordedAnswer = cloudRecording && (pocket ? phase === "your_turn" : canTalk) && (
@@ -621,17 +622,28 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               const score = pendingMistake && state === "current" ? Math.min(raw, 0.6) : raw;
               const meter =
                 score >= 0.75
-                  ? { icon: "💡", label: "Clueless has nailed it" }
+                  ? { icon: "💡", image: null, label: "Clueless has nailed it" }
                   : score >= 0.4
-                    ? { icon: "🤔", label: "Clueless is half-getting it" }
-                    : { icon: "🤯", label: "Clueless is totally lost" };
+                    ? { icon: "🤔", image: null, label: "Clueless is half-getting it" }
+                    : { icon: null, image: "/confused-face-purple.png", label: "Clueless is totally lost" };
               return (
                 <li key={c.id} aria-current={state === "current" ? "step" : undefined} className="min-w-0 flex-1">
                   <span
-                    className={`flex items-center gap-1.5 text-sm ${state === "current" ? "font-bold text-ink" : state === "done" ? "font-semibold text-tick" : "text-zinc-500"}`}
+                    className={`flex items-center gap-0 text-sm ${state === "current" ? "font-bold text-ink" : state === "done" ? "font-semibold text-tick" : "text-zinc-500"}`}
                     title={meter.label}
                   >
-                    <span aria-hidden>{meter.icon}</span>
+                    {meter.image && (
+                      <span className="h-[30px] w-[30px] shrink-0" aria-hidden>
+                        <Image
+                          src={meter.image}
+                          alt=""
+                          width={30}
+                          height={30}
+                          className="h-[30px] w-[30px] object-contain"
+                        />
+                      </span>
+                    )}
+                    {meter.icon && <span aria-hidden>{meter.icon}</span>}
                     <span className="truncate">{c.name}</span>
                     <span className="sr-only">: {meter.label}</span>
                   </span>
@@ -663,7 +675,17 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           )}
           {phase === "ready" ? (
             <div className="flex min-h-full flex-col items-center justify-evenly gap-4 py-4 text-center">
-              <Mascot mood="idle" persona={voiceKey} size={140} />
+              {selectedVoice.icon ? (
+                <Image
+                  src={selectedVoice.icon}
+                  alt={`${selectedVoice.name} avatar`}
+                  width={140}
+                  height={140}
+                  className="h-[140px] w-[140px] object-contain"
+                />
+              ) : (
+                <Mascot mood="idle" persona={voiceKey} size={140} />
+              )}
               <blockquote className="w-full max-w-sm border-l-2 border-ink py-1 pl-4 text-left">
                 <p
                   className="text-xl text-zinc-600 dark:text-zinc-400"
@@ -785,7 +807,17 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           phase !== "ready" && (
             <footer className="border-t border-zinc-200 p-4 dark:border-zinc-800">
               <div className="mb-3 flex items-center justify-center gap-3">
-                <Mascot mood={mood} persona={voiceKey} level={mic.level} size={56} />
+                {selectedVoice.icon ? (
+                  <Image
+                    src={selectedVoice.icon}
+                    alt=""
+                    width={56}
+                    height={56}
+                    className="h-14 w-14 shrink-0 object-contain"
+                  />
+                ) : (
+                  <Mascot mood={mood} persona={voiceKey} level={mic.level} size={56} />
+                )}
                 {stt.listening && <Waveform bars={mic.bars} live={mic.live} />}
                 <p className="text-sm text-zinc-500" role="status">
                   {status}
