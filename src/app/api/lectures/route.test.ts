@@ -92,6 +92,6 @@ describe("POST /api/lectures", () => {
     ingestLecture.mockRejectedValue(new Error("Ingest failed: Transcription came back empty"));
     const res = await upload({ audio: audio() });
     expect(res.status).toBe(500);
-    expect((await res.json()).error).toContain("Transcription came back empty");
+    expect((await res.json()).error.message).toContain("Transcription came back empty");
   });
 });

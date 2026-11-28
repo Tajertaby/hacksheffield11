@@ -30,7 +30,7 @@ export default function ContactForm() {
         body: JSON.stringify(data),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error ?? "We couldn't send your message.");
+      if (!response.ok) throw new Error(result.error?.message ?? "We couldn't send your message.");
       setSentTo(String(data.email));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't reach the server.");

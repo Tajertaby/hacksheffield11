@@ -1,3 +1,4 @@
+import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { ownerFor } from "@/lib/auth/limits";
 import { isAnswerStyle, styleArm, ANSWER_STYLES } from "@/lib/chat/styles";
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
   const owner = await ownerFor(request);
   const body = (await request.json().catch(() => null)) as { style?: unknown; helpful?: unknown } | null;
   if (!owner || !isAnswerStyle(body?.style) || typeof body?.helpful !== "boolean") {
-    return NextResponse.json({ error: "Invalid feedback." }, { status: 400 });
+    return apiError("Invalid feedback.", 400);
   }
   const saved = await rewardArm(owner.id, styleArm(body.style), body.helpful ? 1 : 0);
   return NextResponse.json({ ok: Boolean(saved) });

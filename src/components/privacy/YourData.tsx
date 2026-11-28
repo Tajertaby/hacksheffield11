@@ -15,7 +15,7 @@ export default function YourData() {
     setError("");
     try {
       const response = await fetch("/api/me", { headers: { "x-clueless-user": getUserId() } });
-      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? "Export failed.");
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error?.message ?? "Export failed.");
       const url = URL.createObjectURL(await response.blob());
       const a = document.createElement("a");
       a.href = url;
@@ -39,7 +39,7 @@ export default function YourData() {
         body: JSON.stringify({ confirm: confirm.trim().toLowerCase() }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      if (!response.ok) throw new Error(result.error?.message);
       const d = result.deleted;
       // Start fresh in this browser: a new anonymous id, no saved reports.
       try {

@@ -144,3 +144,28 @@ CREATE TABLE IF NOT EXISTS ui_translations (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (lang, source_hash)
 );
+
+CREATE TABLE IF NOT EXISTS learner_preferences (
+  account_id text PRIMARY KEY REFERENCES learner_accounts(id) ON DELETE CASCADE,
+  profile jsonb NOT NULL
+);
+CREATE TABLE IF NOT EXISTS teaching_traces (
+  turn_id uuid PRIMARY KEY,
+  session_id text NOT NULL REFERENCES sessions(session_id) ON DELETE CASCADE,
+  data jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS teaching_traces_session ON teaching_traces(session_id);
+ALTER TABLE teaching_traces ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+
+CREATE TABLE IF NOT EXISTS hint_trials (
+  session_id text REFERENCES sessions(session_id) ON DELETE CASCADE,
+  concept_id text NOT NULL, arm text NOT NULL, baseline float NOT NULL, reward boolean,
+  PRIMARY KEY (session_id, concept_id)
+);
+CREATE TABLE IF NOT EXISTS teaching_reviews (
+  id uuid PRIMARY KEY, session_id text NOT NULL REFERENCES sessions(session_id) ON DELETE CASCADE,
+  concept_id text NOT NULL, reason text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+  resolved_at timestamptz, score float CHECK(score BETWEEN 0 AND 1), guidance text,
+  delivered boolean NOT NULL DEFAULT false,
+  UNIQUE(session_id,concept_id)
+);

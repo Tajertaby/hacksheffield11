@@ -1,3 +1,4 @@
+import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { isValidId } from "@/lib/db/validate";
@@ -12,11 +13,11 @@ const cache = new Map<string, MlChapter[]>();
  */
 export async function GET(_req: Request, ctx: RouteContext<"/api/lectures/[id]/chapters">) {
   const { id } = await ctx.params;
-  if (!isValidId(id)) return NextResponse.json({ error: "Invalid lecture id" }, { status: 400 });
+  if (!isValidId(id)) return apiError("Invalid lecture id", 400);
   const cached = cache.get(id);
   if (cached) return NextResponse.json({ chapters: cached });
   const pack = await getDb().getStudyPack(id);
-  if (!pack) return NextResponse.json({ error: "Lecture not found" }, { status: 404 });
+  if (!pack) return apiError("Lecture not found", 404);
   const result = await chapterize(pack.transcript, Math.min(6, Math.max(1, pack.concepts.length + 1)));
   if (!result) return NextResponse.json({ chapters: [] });
   cache.set(id, result.chapters);

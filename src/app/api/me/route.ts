@@ -1,3 +1,4 @@
+import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { accountFor, accountPool, COOKIE } from "@/lib/auth/account";
 import { ownerFor } from "@/lib/auth/limits";
@@ -11,7 +12,7 @@ const noStore = { "Cache-Control": "private, no-store" };
 /** GET /api/me → everything Clueless stores about you, as a JSON download. */
 export async function GET(request: Request) {
   const owner = await ownerFor(request);
-  if (!owner) return NextResponse.json({ error: "Open the app in a browser to export your data." }, { status: 400 });
+  if (!owner) return apiError("Open the app in a browser to export your data.", 400);
   try {
     const account = owner.signedIn ? await accountFor(request) : null;
     const store = getChatStore(owner.signedIn);
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
     });
   } catch (err) {
     console.error("[me] export failed:", reason(err));
-    return NextResponse.json({ error: "Export is unavailable right now. Try again in a minute." }, { status: 503 });
+    return apiError("Export is unavailable right now. Try again in a minute.", 503);
   }
 }
 
@@ -47,14 +48,14 @@ export async function GET(request: Request) {
  */
 export async function DELETE(request: Request) {
   if (request.headers.get("x-clueless-account") !== "1") {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    return apiError("Invalid request.", 400);
   }
   const body = (await request.json().catch(() => null)) as { confirm?: unknown } | null;
   if (body?.confirm !== "delete") {
-    return NextResponse.json({ error: 'Type "delete" to confirm.' }, { status: 400 });
+    return apiError('Type "delete" to confirm.', 400);
   }
   const owner = await ownerFor(request);
-  if (!owner) return NextResponse.json({ error: "Nothing to delete." }, { status: 400 });
+  if (!owner) return apiError("Nothing to delete.", 400);
   try {
     const practice = await getGuestDb().deleteUserData(owner.id);
     const chats = await getChatStore(owner.signedIn).deleteAllThreads(owner.id);
@@ -72,9 +73,9 @@ export async function DELETE(request: Request) {
     return response;
   } catch (err) {
     console.error("[me] delete failed:", reason(err));
-    return NextResponse.json(
-      { error: "Couldn't finish deleting your data. Try again in a minute; anything already deleted stays deleted." },
-      { status: 503 },
+    return apiError(
+      "Couldn't finish deleting your data. Try again in a minute; anything already deleted stays deleted.",
+      503,
     );
   }
 }

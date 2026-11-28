@@ -12,6 +12,20 @@
 
 **2:40–2:55 · Close.** “A green score is a practice signal. The timestamp lets you check the lecture yourself. When the network disappears the night before an exam, your saved pack is still there.”
 
+## Narration
+
+Have you ever recognised every word on a slide, then drawn a blank when somebody asked you to explain it? Clueless is the classmate who missed your lecture. It builds a study pack from your slides, a recording, or both. You teach the classmate what it missed.
+
+Would you explain how a hash map finds a value? Listen to what our classmate says back. Does that sound right? Try correcting it in your own words.
+
+Here’s the result of that conversation. The counter shows whether we caught the mistake. Each concept has a score and a list of gaps. This timestamp takes us straight to the relevant part of the recording. If an explanation still feels abstract, we can open it in our preferred style.
+
+What happens when the network disappears? Here’s the saved lecture. I can still practise on this device. The offline grader looks for keywords, so it can miss a good paraphrase.
+
+Our evaluation replays ten conversations, including attempts to get the answer and corrections of planted mistakes. A teaching assistant can review a disputed grade and send guidance. The score is a practice signal. The timestamp takes you back to the source.
+
+The synthesized read at 150 words per minute took 65 seconds. Budget up to 105 seconds for the judge and screen changes, giving a 2 minute 50 second run. The keyboard and offline walkthrough is saved in the local backup file `docs/demo-backup.webm`.
+
 ## Devpost draft
 
 **Clueless — teach the classmate who missed your lecture**

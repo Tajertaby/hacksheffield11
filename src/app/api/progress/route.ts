@@ -1,3 +1,4 @@
+import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { ownerFor } from "@/lib/auth/limits";
 import { getGuestDb } from "@/lib/db";
@@ -28,7 +29,7 @@ function knowledgeFor(concepts: { id: string }[], traced: MlMastery) {
  */
 export async function GET(request: Request) {
   const owner = await ownerFor(request);
-  if (!owner) return NextResponse.json({ error: "Open the app in a browser to see your progress." }, { status: 400 });
+  if (!owner) return apiError("Open the app in a browser to see your progress.", 400);
   try {
     const db = getGuestDb();
     const practised = (await db.listPractisedLectures(owner.id)).slice(0, MAX_LECTURES);
@@ -69,7 +70,7 @@ export async function GET(request: Request) {
     );
   } catch (err) {
     console.error("[progress] couldn't load progress:", err instanceof Error ? err.message : String(err));
-    return NextResponse.json({ error: "Progress is unavailable right now. Try again in a minute." }, { status: 503 });
+    return apiError("Progress is unavailable right now. Try again in a minute.", 503);
   }
 }
 
@@ -81,15 +82,15 @@ export async function GET(request: Request) {
 export async function DELETE(request: Request) {
   const lectureId = new URL(request.url).searchParams.get("lectureId");
   if (request.headers.get("x-clueless-account") !== "1" || !lectureId || !isValidId(lectureId)) {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    return apiError("Invalid request.", 400);
   }
   const owner = await ownerFor(request);
-  if (!owner) return NextResponse.json({ error: "Nothing to remove." }, { status: 400 });
+  if (!owner) return apiError("Nothing to remove.", 400);
   try {
     const deleted = await getGuestDb().deleteUserLecture(owner.id, lectureId);
     return NextResponse.json({ ok: true, deleted }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     console.error("[progress] couldn't remove lecture:", err instanceof Error ? err.message : String(err));
-    return NextResponse.json({ error: "Couldn't remove it just now. Try again in a minute." }, { status: 503 });
+    return apiError("Couldn't remove it just now. Try again in a minute.", 503);
   }
 }

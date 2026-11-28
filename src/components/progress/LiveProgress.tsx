@@ -91,7 +91,7 @@ export default function LiveProgress() {
           cache: "no-store",
         });
         const body = await response.json();
-        if (!response.ok) throw new Error(body.error);
+        if (!response.ok) throw new Error(body.error?.message);
         if (active) {
           setData(body);
           setError("");

@@ -8,7 +8,8 @@ import { getVoicePref } from "./voice-pref";
 export const MOCK = process.env.NEXT_PUBLIC_MOCK_API === "true";
 
 async function json<T>(res: Response): Promise<T> {
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  if (!res.ok)
+    throw new Error((await res.json().catch(() => null))?.error?.message ?? `Request failed (${res.status})`);
   return res.json() as Promise<T>;
 }
 
@@ -68,7 +69,7 @@ export function uploadLecture(
       } else {
         let message = `Upload failed (${xhr.status})`;
         try {
-          message = (JSON.parse(xhr.responseText) as { error?: string }).error || message;
+          message = (JSON.parse(xhr.responseText) as { error?: { message: string } }).error?.message || message;
         } catch {
           /* not JSON: keep the generic message */
         }
@@ -91,15 +92,36 @@ export async function createSession(userId: string, lectureId: string): Promise<
   );
 }
 
-export async function sendTurn(req: TurnRequest): Promise<TurnResponse> {
+export async function sendTurn(req: TurnRequest, onStatus?: (stage: string) => void): Promise<TurnResponse> {
   if (MOCK) return mockTurn(req);
-  return json(
-    await fetch("/api/turn", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(req),
-    }),
-  );
+  const res = await fetch("/api/turn", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: onStatus ? "text/event-stream" : "application/json" },
+    body: JSON.stringify(req),
+  });
+  if (!res.ok || !res.headers.get("content-type")?.includes("text/event-stream")) return json(res);
+  if (!res.body) throw new Error("Empty turn response");
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = "";
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error("Turn stream ended early");
+      pending += value;
+      let boundary;
+      while ((boundary = pending.indexOf("\n\n")) >= 0) {
+        const frame = pending.slice(0, boundary);
+        pending = pending.slice(boundary + 2);
+        const [event, line] = frame.split("\n");
+        const data = JSON.parse(line.slice(6));
+        if (event === "event: status") onStatus?.(data.stage);
+        if (event === "event: done") return data as TurnResponse;
+        if (event === "event: error") throw new Error(data.message);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 export async function getReport(sessionId: string): Promise<GapReport> {

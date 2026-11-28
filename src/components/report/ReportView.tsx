@@ -9,6 +9,7 @@ import type { Progress } from "@/lib/db/progress";
 import { isLocalSession, localReport, localSessionLectureId } from "@/lib/client/local-engine";
 import { readRecording } from "@/lib/client/recording-cache";
 import { getCachedPack } from "@/lib/client/identity";
+import ExplainCard from "./ExplainCard";
 import ConceptMap from "./ConceptMap";
 import ConfidenceReveal from "./ConfidenceReveal";
 import LectureChapters from "./LectureChapters";
@@ -165,6 +166,7 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
       <section aria-label="Concepts" className="flex flex-col gap-4">
         {report.concepts.map((c) => {
           const s = STATUS_STYLE[c.status];
+          const concept = pack?.concepts.find((item) => item.id === c.conceptId);
           const segments = (pack?.transcript ?? []).filter((t) => t.end > c.rewatch.tStart && t.start < c.rewatch.tEnd);
           const isOpen = open === c.conceptId;
           return (
@@ -201,6 +203,9 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
                 <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">You covered everything here.</p>
               )}
 
+              {c.status === "red" && concept && (
+                <ExplainCard sessionId={sessionId} concept={concept} onDevice={MOCK || source !== "server"} />
+              )}
               {c.rewatch.tEnd > 0 && (
                 <button
                   onClick={() => setOpen(isOpen ? null : c.conceptId)}

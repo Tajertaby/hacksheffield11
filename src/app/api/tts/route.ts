@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { apiError } from "@/shared/api-error";
 import { cleanText, LIMITS, screenText } from "@/guardrails/screen";
 import { getVoice, isVoiceKey } from "@/shared/voices";
 const MODEL_ID = process.env.ELEVENLABS_MODEL_ID || "eleven_flash_v2_5"; // lowest-latency model
@@ -6,18 +6,18 @@ const MAX_CHARS = LIMITS.ttsText;
 
 export async function POST(request: Request) {
   const apiKey = process.env.ELEVENLABS_API_KEY ?? process.env.ELEVENLABS_KEY;
-  if (!apiKey) return NextResponse.json({ error: "TTS not configured" }, { status: 503 });
+  if (!apiKey) return apiError("TTS not configured", 503);
 
   const body = (await request.json().catch(() => null)) as { text?: unknown; voice?: string } | null;
   const text = typeof body?.text === "string" ? cleanText(body.text, MAX_CHARS) : "";
-  if (!text) return NextResponse.json({ error: "text is required" }, { status: 400 });
+  if (!text) return apiError("text is required", 400);
   // Anyone can call this route, so don't let it voice harmful text on our ElevenLabs account.
   const flagged = screenText(text);
   if (flagged === "unsafe" || flagged === "manipulation") {
-    return NextResponse.json({ error: "text not allowed" }, { status: 400 });
+    return apiError("text not allowed", 400);
   }
   if (body?.voice !== undefined && !isVoiceKey(body.voice)) {
-    return NextResponse.json({ error: "unknown voice" }, { status: 400 });
+    return apiError("unknown voice", 400);
   }
 
   // Per-voice override (ELEVENLABS_VOICE_JESS, ...); ELEVENLABS_VOICE_ID still overrides the default voice.
@@ -38,11 +38,11 @@ export async function POST(request: Request) {
     );
     if (!res.ok || !res.body) {
       console.error(`[tts] ElevenLabs ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
-      return NextResponse.json({ error: "TTS failed" }, { status: 502 });
+      return apiError("TTS failed", 502);
     }
     return new Response(res.body, { headers: { "content-type": "audio/mpeg", "cache-control": "no-store" } });
   } catch (err) {
     console.error("[tts] error:", (err as Error).message);
-    return NextResponse.json({ error: "TTS failed" }, { status: 502 });
+    return apiError("TTS failed", 502);
   }
 }

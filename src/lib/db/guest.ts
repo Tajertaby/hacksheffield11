@@ -1,6 +1,7 @@
 // Guests (no account) don't get their teaching sessions saved: their sessions and events live in
 // this process's memory only, are never written to Postgres, and expire after GUEST_TTL_MS.
 // Lectures are shared content, so study packs still come from the main db.
+import { forgetGuestTrace, readTraces } from "@/lib/teaching/trace";
 import type { GapReport, Session, StudyPack, TeachEvent } from "@/shared/contract";
 import { buildGapReport } from "@/shared/engine";
 import type { AppDb } from ".";
@@ -84,6 +85,8 @@ export class GuestDb implements AppDb {
     const saved = await this.mainDb().exportUserData(userId);
     const mine = [...this.sessions.values()].filter((s) => s.userId === userId);
     return {
+      ...saved,
+      ...(mine.length ? { traces: (await Promise.all(mine.map((s) => readTraces(s.sessionId)))).flat() } : {}),
       sessions: [
         ...saved.sessions,
         ...mine.map(({ sessionId, lectureId, createdAt }) => ({ sessionId, lectureId, createdAt })),
@@ -113,6 +116,7 @@ export class GuestDb implements AppDb {
       if (s.userId !== userId) continue;
       deleted.events += this.events.get(id)?.length ?? 0;
       deleted.sessions++;
+      forgetGuestTrace(id);
       this.sessions.delete(id);
       this.events.delete(id);
     }
@@ -125,6 +129,7 @@ export class GuestDb implements AppDb {
       if (s.userId !== userId || s.lectureId !== lectureId) continue;
       deleted.events += this.events.get(id)?.length ?? 0;
       deleted.sessions++;
+      forgetGuestTrace(id);
       this.sessions.delete(id);
       this.events.delete(id);
     }
@@ -135,6 +140,7 @@ export class GuestDb implements AppDb {
     const cutoff = this.now() - GUEST_TTL_MS;
     for (const [id, s] of this.sessions) {
       if (Date.parse(s.createdAt) < cutoff) {
+        forgetGuestTrace(id);
         this.sessions.delete(id);
         this.events.delete(id);
       }

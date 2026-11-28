@@ -61,6 +61,8 @@ interface LogEntry {
 
 export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [pack, setPack] = useState<StudyPack | null>(null);
+  const [turnStatus, setTurnStatus] = useState("Thinking");
+  const [awaitingReview, setAwaitingReview] = useState(false);
   const [phase, setPhase] = useState<Phase>("loading");
   const [introText, setIntroText] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -94,7 +96,8 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
 
   const online = useOnline();
   const router = useRouter();
-  const cloudRecording = online && !MOCK && !deviceOnly;
+  const [liveCaptions, setLiveCaptions] = useState(false);
+  const cloudAvailable = online && !MOCK && !deviceOnly;
   // Clueless speaks and listens in the lecture's language, detected from the study pack.
   const detectedLang = useMemo(
     () =>
@@ -108,6 +111,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     setSpeechLanguage(lang.speech);
   }, [lang.speech]);
   const stt = useSpeechRecognition(lang.speech);
+  const cloudRecording = cloudAvailable && (pocket || !liveCaptions || stt.networkFailed);
   const mic = useMicLevel(stt.listening);
   const voiceKey = useVoicePref();
   const logEndRef = useRef<HTMLDivElement>(null);
@@ -224,7 +228,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   /** Hand the turn to the student; in pocket mode that also opens the mic. */
   function yourTurn() {
     setPhase("your_turn");
-    if (pocketRef.current && stt.supported) {
+    if (pocketRef.current && stt.supported && !stt.networkFailed) {
       earcon("listen");
       stt.start();
     }
@@ -313,6 +317,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     setDraft("");
     setError(null);
     setLog((l) => [...l, { role: "student", text }]);
+    setTurnStatus("Thinking");
     setPhase("thinking");
 
     const req: TurnRequest = {
@@ -331,8 +336,17 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       wasOffline = true;
     } else {
       try {
-        res = await sendTurn(req);
-        if (!MOCK && !res.refused) rememberTurn(pack.lectureId, { ...req, sessionId: `local-${sessionId}` }, res);
+        res = await sendTurn(req, (stage) =>
+          setTurnStatus(
+            stage === "grading"
+              ? "Checking your explanation"
+              : stage === "speaking"
+                ? "Preparing to speak"
+                : "Choosing a follow-up",
+          ),
+        );
+        if (!MOCK && !res.refused && res.move !== "paused_for_ta")
+          rememberTurn(pack.lectureId, { ...req, sessionId: `local-${sessionId}` }, res);
         setOffline(false);
       } catch {
         // Lost connection mid-session: grade this turn on the device so the session keeps going.
@@ -344,7 +358,8 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       }
     }
 
-    const caught = res.grade.caughtMistake === true;
+    setAwaitingReview(res.move === "paused_for_ta");
+    const caught = res.move !== "paused_for_ta" && res.grade.caughtMistake === true;
     if (caught) {
       setCaughtCount((n) => n + 1);
       showStamp("Caught it!");
@@ -393,7 +408,13 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       return next;
     });
     // A refused turn didn't count, so a planted mistake is still waiting to be caught.
-    setPendingMistake(res.refused ? pendingMistake : res.move === "planted_mistake" ? res.plantedMistake : null);
+    setPendingMistake(
+      res.refused || res.move === "paused_for_ta"
+        ? pendingMistake
+        : res.move === "planted_mistake"
+          ? res.plantedMistake
+          : null,
+    );
 
     if (res.move === "understood" && res.nextConceptId) {
       setDone((d) => new Set(d).add(conceptId));
@@ -445,10 +466,14 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const voiceName = getVoice(voiceKey).name;
   const reportInPlace = sessionId !== null && isLocalSession(sessionId) && (!MOCK || deviceOnly);
 
-  const recordedAnswer = cloudRecording && canTalk && (
+  const recordedAnswer = cloudRecording && (pocket ? phase === "your_turn" : canTalk) && (
     <RecordedAnswer
+      handsFree={pocket}
       onText={(text) => {
-        if (pocketRef.current) setPocketMode(false);
+        if (pocketRef.current) {
+          void submit(text);
+          return;
+        }
         setDraft(text);
         setTyping(true);
       }}
@@ -476,13 +501,10 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
         state={pocketState}
         transcript={stt.transcript}
         lastReply={[...log].reverse().find((m) => m.role === "clueless")?.text ?? ""}
-        flash={
-          flash ??
-          (stt.networkFailed ? "Speech service unavailable. Exit pocket mode for more input options." : stt.error)
-        }
+        flash={flash ?? (stt.networkFailed && cloudRecording ? "Listening with recorded transcription." : stt.error)}
         sessionId={sessionId}
         onShowReport={reportInPlace ? () => setInlineReport(true) : undefined}
-        recordingFallback={stt.networkFailed && recordedAnswer}
+        recordingFallback={(stt.networkFailed || !stt.supported) && recordedAnswer}
         onTap={pocketTap}
         onExit={() => setPocketMode(false)}
         name={voiceName}
@@ -491,7 +513,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   }
   const status =
     phase === "thinking"
-      ? "Clueless is thinking…"
+      ? turnStatus + "…"
       : phase === "speaking"
         ? "Clueless is talking. Jump in whenever you like."
         : stt.listening
@@ -553,7 +575,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 </button>
               )}
               {offline && <span className="rounded bg-zinc-200 px-2 py-0.5 text-zinc-700">offline</span>}
-              {!deviceOnly && stt.supported && phase !== "ready" && (
+              {!deviceOnly && (stt.supported || cloudRecording) && phase !== "ready" && (
                 <button onClick={() => setPocketMode(true)} className="btn btn-secondary min-h-10 px-3 py-1.5">
                   📱 Pocket mode
                 </button>
@@ -674,7 +696,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 <button onClick={start} className="btn btn-primary px-6">
                   Start teaching
                 </button>
-                {!deviceOnly && stt.supported && (
+                {!deviceOnly && (stt.supported || cloudRecording) && (
                   <button
                     onClick={() => {
                       setPocketMode(true);
@@ -686,7 +708,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   </button>
                 )}
               </div>
-              {!deviceOnly && stt.supported && (
+              {!deviceOnly && (stt.supported || cloudRecording) && (
                 <p className="max-w-sm text-xs text-zinc-500">
                   Pocket mode is hands-free: Clueless talks, then listens. Pause to send, or say &ldquo;say that
                   again&rdquo;.
@@ -740,7 +762,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   </p>
                 </li>
               )}
-              {phase === "thinking" && <li className="text-sm text-zinc-500">Clueless is thinking…</li>}
+              {phase === "thinking" && <li className="text-sm text-zinc-500">{turnStatus}…</li>}
             </ul>
           )}
           <div ref={logEndRef} />
@@ -773,6 +795,24 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 <p className="mb-2 text-center text-sm text-red-600">{error ?? stt.error}</p>
               )}
 
+              {canTalk && sessionId?.startsWith("acct-") && (
+                <div className="mb-3 flex justify-center gap-3">
+                  {awaitingReview ? (
+                    <button className="btn" onClick={() => void submit("Check TA guidance")}>
+                      Check TA guidance
+                    </button>
+                  ) : (
+                    <>
+                      <button className="text-sm underline" onClick={() => void submit("I dispute the grade")}>
+                        Dispute grade
+                      </button>
+                      <button className="text-sm underline" onClick={() => void submit("Flag this fact")}>
+                        Flag a fact
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
               {(cloudRecording || stt.supported) && !typing ? (
                 <div className="flex flex-col items-center gap-2">
                   {cloudRecording ? (
@@ -790,7 +830,27 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                       {stt.listening ? "■" : "🎙️"}
                     </button>
                   )}
-                  <button onClick={() => setTyping(true)} className="text-sm text-zinc-500 underline">
+                  {cloudAvailable && stt.supported && !stt.networkFailed && canTalk && (
+                    <button
+                      className="text-sm underline"
+                      onClick={() => {
+                        if (liveCaptions) void stt.stop();
+                        setLiveCaptions(!liveCaptions);
+                      }}
+                    >
+                      {liveCaptions ? "Use recorded transcription" : "Use live browser captions"}
+                    </button>
+                  )}
+                  {liveCaptions && stt.networkFailed && cloudAvailable && (
+                    <p role="status">Live captions are unavailable. Record your answer to transcribe it.</p>
+                  )}
+                  <button
+                    onClick={() => {
+                      if (stt.listening) void stt.stop();
+                      setTyping(true);
+                    }}
+                    className="text-sm text-zinc-500 underline"
+                  >
                     Type instead
                   </button>
                 </div>

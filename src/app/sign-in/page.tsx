@@ -57,7 +57,7 @@ export default function SignInPage() {
         }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      if (!response.ok) throw new Error(result.error?.message);
       const updated = await readAccount();
       if (action !== "logout" && !updated.account)
         throw new Error("Allow cookies and use HTTPS or localhost to sign in.");
@@ -135,6 +135,14 @@ export default function SignInPage() {
           }}
         />
 
+        <Link href="/onboarding" className="font-semibold underline">
+          Learning preferences
+        </Link>
+        {view.teachingAssistant && (
+          <Link href="/ta" className="font-semibold underline">
+            Teaching assistant reviews
+          </Link>
+        )}
         <section aria-labelledby="recent-heading" className="flex flex-col gap-3">
           <h2 id="recent-heading" className="text-lg font-semibold">
             Recent practice
@@ -346,7 +354,7 @@ function ChangePassword() {
         body: JSON.stringify({ action: "change_password", currentPassword: data.get("currentPassword"), newPassword }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      if (!response.ok) throw new Error(result.error?.message);
       form.reset();
       setOpen(false);
       setDone(true);
@@ -475,7 +483,7 @@ function ChangeUsername({ current, onChanged }: { current: string; onChanged: (u
         body: JSON.stringify({ action: "rename", username }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      if (!response.ok) throw new Error(result.error?.message);
       onChanged(result.username);
       setMessage({ ok: true, text: `Your username is now ${result.username}.` });
     } catch (err) {

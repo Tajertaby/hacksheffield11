@@ -60,7 +60,13 @@ describe("offline engine ↔ server parity", () => {
     const localSession = localCreateSession("u1", demoPack.lectureId);
     const local = await play((req) => localTurn(demoPack, req), localSession.sessionId);
 
-    expect(local).toEqual(server);
+    for (const response of server) {
+      expect(response.turnId).toBeTruthy();
+      expect(response.citations).toEqual([]);
+      expect(response.grade.confidence).toBeNull();
+    }
+    expect(server).toHaveLength(local.length);
+    local.forEach((turn, i) => expect(server[i]).toMatchObject(turn));
     expect(server.at(-1)?.move).toBe("session_complete");
 
     const serverReport = (await db.getGapReport(serverSession.sessionId))!;

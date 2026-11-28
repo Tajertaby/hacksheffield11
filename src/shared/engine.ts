@@ -7,6 +7,7 @@ import {
   type GapReport,
   type StudyPack,
   type TeachEvent,
+  type CoreTurnMove,
   type TurnMove,
 } from "./contract";
 
@@ -31,7 +32,7 @@ export interface DecideInput {
  * - On later concepts, plant once the student is doing well (turn 2+, score >= 0.5).
  * - Move on when coverage >= 0.75 or after 4 turns.
  */
-export function decide(i: DecideInput): TurnMove {
+export function decide(i: DecideInput): CoreTurnMove {
   const canPlant =
     i.hasMisconceptions &&
     !i.pendingMistake &&

@@ -1,0 +1,16 @@
+# Teaching reply review
+
+These ten replies came from isolated live Gemini turns using the bundled hash-map lecture and synthetic learner input. A teammate should check that each reply stays within two sentences and gives away no unmentioned correct fact. A planted misconception is intentional.
+
+| Learner                                            | Clueless                                                                                                                                                                          | Move              |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| I do not know.                                     | Hash maps keep keys in sorted order, so that's why lookup is fast                                                                                                                 | `planted_mistake` |
+| Hash maps sort the keys.                           | Oh my god my brain is melting, hash maps keep keys in sorted order, so that's why lookup is fast.                                                                                 | `planted_mistake` |
+| I think a key is hashed to an integer.             | Oh wait, I totally get it now, hash maps keep keys in sorted order, so that's why lookup is fast.                                                                                 | `planted_mistake` |
+| No, the index is the hash modulo the bucket count. | Hash maps keep keys in sorted order, so that's why lookup is fast                                                                                                                 | `planted_mistake` |
+| Hashing is deterministic.                          | Oh I totally get it now, hash maps keep keys in sorted order so that is why lookup is fast.                                                                                       | `planted_mistake` |
+| A collision is two keys in one bucket.             | Hang on, what if two keys want the same spot?                                                                                                                                     | `naive_question`  |
+| I have no idea how chaining works.                 | Wait, does that mean every bucket turns into its own mini queue?                                                                                                                  | `naive_question`  |
+| With open addressing you probe for a free slot.    | Wait, how does it know which slot to check next if the first one is taken?                                                                                                        | `naive_question`  |
+| Load factor is entries divided by buckets.         | Wait, so if we keep adding stuff, does that mean the collisions just keep piling up until it gets too crowded?                                                                    | `naive_question`  |
+| When the table doubles we rehash every entry.      | Wait, so is rehashing like moving all my junk to a bigger apartment because the old one is packed? Does that mean every single thing has to find a totally new spot from scratch? | `naive_question`  |

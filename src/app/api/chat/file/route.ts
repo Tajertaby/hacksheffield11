@@ -1,3 +1,4 @@
+import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { ownerFor } from "@/lib/auth/limits";
 import { getChatStore } from "@/lib/chat/store";
@@ -6,10 +7,10 @@ import { getChatStore } from "@/lib/chat/store";
 export async function GET(request: Request) {
   const id = new URL(request.url).searchParams.get("id");
   const owner = await ownerFor(request);
-  if (!owner || !id) return NextResponse.json({ error: "File not found." }, { status: 404 });
+  if (!owner || !id) return apiError("File not found.", 404);
   try {
     const file = await getChatStore(owner.signedIn).getAttachment(owner.id, id);
-    if (!file) return NextResponse.json({ error: "File not found." }, { status: 404 });
+    if (!file) return apiError("File not found.", 404);
     const inline = file.mediaType.startsWith("image/") || file.mediaType === "application/pdf";
     return new NextResponse(Buffer.from(file.data), {
       headers: {
@@ -23,6 +24,6 @@ export async function GET(request: Request) {
     });
   } catch (err) {
     console.error("[chat] couldn't load file:", err instanceof Error ? err.message : String(err));
-    return NextResponse.json({ error: "Files are unavailable right now." }, { status: 503 });
+    return apiError("Files are unavailable right now.", 503);
   }
 }
