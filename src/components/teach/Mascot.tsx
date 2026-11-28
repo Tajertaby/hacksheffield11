@@ -12,19 +12,57 @@ const LABEL: Record<Mood, string> = {
   done: "happy",
 };
 
+// The same deep purple as the persona icons (public/jess-flat.png and friends).
+const INK = "#300247";
+
 /** A five-point star centred on (x, y). */
 function star(x: number, y: number, r: number) {
-  const pts = Array.from({ length: 10 }, (_, i) => {
+  return Array.from({ length: 10 }, (_, i) => {
     const a = (Math.PI / 5) * i - Math.PI / 2;
     const rr = i % 2 ? r * 0.45 : r;
     return `${x + Math.cos(a) * rr},${y + Math.sin(a) * rr}`;
-  });
-  return pts.join(" ");
+  }).join(" ");
+}
+
+/** Hair drawn behind the head (Jess's bob frames the face). */
+function HairBack({ persona }: { persona: VoiceKey }) {
+  if (persona !== "jess") return null;
+  return <rect x="20" y="28" width="88" height="80" rx="40" fill={INK} />;
+}
+
+/** Hair drawn over the top of the head, matching each persona icon. */
+function HairFront({ persona }: { persona: VoiceKey }) {
+  if (persona === "jess") {
+    return <path d="M31 56C33 40 46 31 64 31s31 9 33 25c-9-6-20-9-33-9s-24 3-33 9Z" fill={INK} />;
+  }
+  if (persona === "will") {
+    return (
+      <path d="M29 58C27 37 44 24 65 24c22 0 37 13 35 33-6-7-13-10-21-9 2-5-3-8-9-5-12 5-27 6-41 15Z" fill={INK} />
+    );
+  }
+  // Charlie: curls all over the top.
+  const curls = [
+    [34, 46],
+    [41, 35],
+    [52, 28],
+    [64, 25],
+    [76, 28],
+    [87, 35],
+    [94, 46],
+  ];
+  return (
+    <g fill={INK}>
+      <path d="M31 56c0-17 15-29 33-29s33 12 33 29c-10-5-21-7-33-7s-23 2-33 7Z" />
+      {curls.map(([x, y]) => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r="9" />
+      ))}
+    </g>
+  );
 }
 
 /**
- * Clueless, drawn in ink like a doodle in the margin. Each persona has its own hair, the face
- * follows the mood, and the ring around it breathes with the microphone level (0..1).
+ * Clueless, drawn in the same style as the persona icons. The face follows the mood, and the
+ * ring around it breathes with the microphone level (0..1).
  */
 export default function Mascot({
   mood,
@@ -37,10 +75,10 @@ export default function Mascot({
   level?: number;
   size?: number;
 }) {
-  const ink = "var(--color-ink)";
-  const hair = "var(--persona, var(--color-ink))";
   const lean = mood === "listening" ? 5 : mood === "thinking" ? -4 : 0;
-  const ring = 54 + Math.min(1, level) * 9;
+  const ring = 58 + Math.min(1, level) * 8;
+  const sleepy = persona === "will" && mood === "idle";
+  const line = { fill: "none", stroke: INK, strokeWidth: 5, strokeLinecap: "round" as const };
 
   return (
     <svg
@@ -52,78 +90,41 @@ export default function Mascot({
       className="mascot shrink-0 overflow-visible"
       data-mood={mood}
     >
-      {/* Mic ring: only while listening, grows with your voice. */}
       {mood === "listening" && (
         <circle
           cx="64"
-          cy="66"
+          cy="68"
           r={ring}
           fill="none"
-          stroke={hair}
+          stroke={INK}
           strokeWidth={2 + level * 3}
-          opacity={0.25 + level * 0.6}
+          opacity={0.2 + level * 0.6}
           className="mascot-ring"
         />
       )}
-      <g transform={`rotate(${lean} 64 70)`} className={mood === "speaking" ? "mascot-bob" : undefined}>
-        {/* Hair, per persona, behind the head. */}
-        {persona === "jess" && (
-          <>
-            <path d="M94 40c14 4 20 20 12 34-3-10-8-16-15-20" fill={hair} stroke={ink} strokeWidth="2.5" />
-            <path
-              d="M30 52c2-22 18-32 36-32s32 10 34 30c-12-10-28-14-40-10-12 3-22 8-30 12Z"
-              fill={hair}
-              stroke={ink}
-              strokeWidth="2.5"
-              strokeLinejoin="round"
-            />
-          </>
-        )}
-        {persona === "will" && (
-          <path
-            d="M28 54c-2-22 16-36 36-36s38 12 36 36c-8-6-20-9-36-9s-28 3-36 9Z"
-            fill={hair}
-            stroke={ink}
-            strokeWidth="2.5"
-            strokeLinejoin="round"
-          />
-        )}
-        {persona === "charlie" && (
-          <path
-            d="M30 52 36 26l10 14 8-22 10 18 10-20 8 22 12-12 2 26c-12-8-24-10-38-10s-26 3-38 10Z"
-            fill={hair}
-            stroke={ink}
-            strokeWidth="2.5"
-            strokeLinejoin="round"
-          />
-        )}
-        {/* Head */}
-        <path
-          d="M64 30c22 0 38 15 38 38 0 22-16 38-38 38S26 90 26 68c0-23 16-38 38-38Z"
-          fill="white"
-          stroke={ink}
-          strokeWidth="3"
-        />
-        {persona === "will" && (
-          // Beanie band
-          <path d="M28 54c10-6 22-9 36-9s28 3 36 9" fill="none" stroke={ink} strokeWidth="3" strokeLinecap="round" />
-        )}
+      <g transform={`rotate(${lean} 64 72)`} className={mood === "speaking" ? "mascot-bob" : undefined}>
+        <HairBack persona={persona} />
+        {/* Ears, then the face */}
+        <circle cx="30" cy="74" r="8" fill="white" stroke={INK} strokeWidth="5" />
+        <circle cx="98" cy="74" r="8" fill="white" stroke={INK} strokeWidth="5" />
+        <circle cx="64" cy="70" r="36" fill="white" stroke={INK} strokeWidth="6" />
+        <HairFront persona={persona} />
 
         {/* Eyebrows */}
         {mood === "smug" ? (
           <>
-            <path d="M42 54c5-6 11-7 16-4" fill="none" stroke={ink} strokeWidth="3" strokeLinecap="round" />
-            <path d="M72 52h14" fill="none" stroke={ink} strokeWidth="3" strokeLinecap="round" />
+            <path d="M42 58c5-6 11-7 16-4" {...line} />
+            <path d="M72 56h14" {...line} />
           </>
         ) : mood === "thinking" ? (
           <>
-            <path d="M42 54l14-3" fill="none" stroke={ink} strokeWidth="3" strokeLinecap="round" />
-            <path d="M72 50c5-3 10-3 14 1" fill="none" stroke={ink} strokeWidth="3" strokeLinecap="round" />
+            <path d="M42 58l14-3" {...line} />
+            <path d="M72 53c5-3 10-3 14 1" {...line} />
           </>
-        ) : mood === "listening" || mood === "enlightened" ? (
+        ) : mood !== "done" ? (
           <>
-            <path d="M42 50c4-4 10-4 14 0" fill="none" stroke={ink} strokeWidth="3" strokeLinecap="round" />
-            <path d="M72 50c4-4 10-4 14 0" fill="none" stroke={ink} strokeWidth="3" strokeLinecap="round" />
+            <path d={sleepy ? "M42 60h14" : "M42 57c4-4 10-4 14 0"} {...line} />
+            <path d={sleepy ? "M72 60h14" : "M72 57c4-4 10-4 14 0"} {...line} />
           </>
         ) : null}
 
@@ -131,85 +132,67 @@ export default function Mascot({
         {mood === "enlightened" ? (
           <>
             <polygon
-              points={star(50, 64, 8)}
+              points={star(50, 70, 8)}
               fill="var(--color-highlight)"
-              stroke={ink}
-              strokeWidth="2"
+              stroke={INK}
+              strokeWidth="2.5"
               strokeLinejoin="round"
             />
             <polygon
-              points={star(78, 64, 8)}
+              points={star(78, 70, 8)}
               fill="var(--color-highlight)"
-              stroke={ink}
-              strokeWidth="2"
+              stroke={INK}
+              strokeWidth="2.5"
               strokeLinejoin="round"
             />
           </>
         ) : mood === "done" ? (
           <>
-            <path d="M43 66c3-5 10-5 13 0" fill="none" stroke={ink} strokeWidth="3" strokeLinecap="round" />
-            <path d="M71 66c3-5 10-5 13 0" fill="none" stroke={ink} strokeWidth="3" strokeLinecap="round" />
+            <path d="M43 71c3-5 10-5 13 0" {...line} />
+            <path d="M71 71c3-5 10-5 13 0" {...line} />
           </>
-        ) : mood === "smug" ? (
+        ) : mood === "smug" || sleepy ? (
+          // Half-closed: a lid line with the pupil showing under it
           <>
-            <path d="M43 64h12" stroke={ink} strokeWidth="3" strokeLinecap="round" />
-            <circle cx="51" cy="66.5" r="2.6" fill={ink} />
-            <path d="M72 64h12" stroke={ink} strokeWidth="3" strokeLinecap="round" />
-            <circle cx="80" cy="66.5" r="2.6" fill={ink} />
-          </>
-        ) : persona === "will" && mood === "idle" ? (
-          // Sleepy
-          <>
-            <path d="M43 65h12M72 65h12" stroke={ink} strokeWidth="3" strokeLinecap="round" />
+            <path d="M43 69h13M71 69h13" {...line} />
+            <circle cx="50" cy="72" r="3.2" fill={INK} />
+            <circle cx="78" cy="72" r="3.2" fill={INK} />
           </>
         ) : (
           <>
-            <circle cx="50" cy={mood === "thinking" ? 62 : 65} r={mood === "listening" ? 5.5 : 4} fill={ink} />
-            <circle cx="78" cy={mood === "thinking" ? 62 : 65} r={mood === "listening" ? 5.5 : 4} fill={ink} />
+            <circle cx="50" cy={mood === "thinking" ? 67 : 70} r={mood === "listening" ? 6.5 : 5.5} fill={INK} />
+            <circle cx="78" cy={mood === "thinking" ? 67 : 70} r={mood === "listening" ? 6.5 : 5.5} fill={INK} />
           </>
         )}
 
         {/* Mouth */}
         {mood === "speaking" ? (
-          <ellipse cx="64" cy="86" rx="7" ry="5" fill={ink} className="mascot-mouth" />
+          <ellipse cx="64" cy="90" rx="8" ry="6" fill={INK} className="mascot-mouth" />
         ) : mood === "smug" ? (
-          <path d="M54 85c8 4 15 2 20-5" fill="none" stroke={ink} strokeWidth="3" strokeLinecap="round" />
+          <path d="M54 89c8 4 15 2 20-5" {...line} />
         ) : mood === "thinking" ? (
-          <path d="M57 87h12" stroke={ink} strokeWidth="3" strokeLinecap="round" />
+          <path d="M57 91h12" {...line} />
         ) : mood === "listening" ? (
-          <ellipse cx="64" cy="86" rx="3.5" ry="4" fill="none" stroke={ink} strokeWidth="2.5" />
+          <ellipse cx="64" cy="90" rx="4" ry="4.5" fill="none" stroke={INK} strokeWidth="4" />
+        ) : sleepy ? (
+          <path d="M55 88c5 4 13 4 18 0" {...line} />
         ) : (
-          <path d="M53 83c6 7 16 7 22 0" fill="none" stroke={ink} strokeWidth="3" strokeLinecap="round" />
+          // The open smile from the icons
+          <path d="M51 85h26c0 9-6 14-13 14s-13-5-13-14Z" fill={INK} />
         )}
 
-        {/* Extras */}
         {mood === "thinking" && (
-          <g fill="none" stroke={ink} strokeWidth="2">
-            <circle cx="104" cy="34" r="3" />
-            <circle cx="112" cy="22" r="5" />
+          <g fill="none" stroke={INK} strokeWidth="3">
+            <circle cx="106" cy="34" r="3" />
+            <circle cx="114" cy="22" r="5" />
           </g>
-        )}
-        {persona === "charlie" && mood !== "done" && (
-          <path
-            d="M106 80l-6 10h6l-4 10 10-14h-6l4-6Z"
-            fill="var(--color-highlight)"
-            stroke={ink}
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
         )}
       </g>
       {mood === "enlightened" && (
-        <g
-          className="mascot-sparkle"
-          fill="var(--color-highlight)"
-          stroke={ink}
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        >
-          <polygon points={star(18, 28, 7)} />
-          <polygon points={star(112, 20, 6)} />
-          <polygon points={star(114, 104, 5)} />
+        <g className="mascot-sparkle" fill="var(--color-highlight)" stroke={INK} strokeWidth="2" strokeLinejoin="round">
+          <polygon points={star(16, 28, 7)} />
+          <polygon points={star(112, 18, 6)} />
+          <polygon points={star(116, 106, 5)} />
         </g>
       )}
     </svg>
