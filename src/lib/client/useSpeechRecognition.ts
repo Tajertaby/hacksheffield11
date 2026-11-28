@@ -32,12 +32,32 @@ function getCtor(): RecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+function micError(code: string): string {
+  switch (code) {
+    case "not-allowed":
+    case "NotAllowedError":
+    case "SecurityError":
+      return "Allow microphone access for this site and for your browser in your device settings, then tap the mic again.";
+    case "audio-capture":
+    case "NotFoundError":
+    case "NotReadableError":
+      return "The browser couldn’t open the microphone. Check your input device and try again.";
+    case "network":
+      return "The browser couldn’t reach its speech recognition service. Check your connection and try again.";
+    case "service-not-allowed":
+      return "Your browser has disabled speech recognition for this site. Try another browser or type your answer.";
+    default:
+      return `Speech recognition failed (${code}). Tap the mic to retry.`;
+  }
+}
+
 export function useSpeechRecognition(lang = "en-GB") {
   const supported = useSyncExternalStore(
     noopSubscribe,
     () => getCtor() !== null,
     () => false,
   );
+  const [networkFailed, setNetworkFailed] = useState(false);
   const [listening, setListening] = useState(false);
   const [finalText, setFinalText] = useState("");
   const [interimText, setInterimText] = useState("");
@@ -49,13 +69,19 @@ export function useSpeechRecognition(lang = "en-GB") {
   useEffect(() => {
     return () => {
       wantRef.current = false;
-      recRef.current?.abort();
+      const rec = recRef.current;
+      recRef.current = null;
+      rec?.abort();
     };
   }, []);
 
   const start = useCallback(() => {
     const Ctor = getCtor();
-    if (!Ctor) return;
+    if (!Ctor || wantRef.current) return;
+    if (!window.isSecureContext) {
+      setError("Open this lecture over HTTPS or localhost to use the microphone.");
+      return;
+    }
     finalRef.current = "";
     setFinalText("");
     setInterimText("");
@@ -66,6 +92,7 @@ export function useSpeechRecognition(lang = "en-GB") {
     rec.interimResults = true;
     rec.lang = lang;
     rec.onresult = (e) => {
+      if (recRef.current !== rec) return;
       let interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
@@ -76,26 +103,31 @@ export function useSpeechRecognition(lang = "en-GB") {
       setInterimText(interim);
     };
     rec.onerror = (e) => {
-      if (e.error === "no-speech" || e.error === "aborted") return;
+      if (recRef.current !== rec || !wantRef.current || e.error === "no-speech") return;
       wantRef.current = false;
-      setError(e.error === "not-allowed" ? "Microphone access was blocked." : `Speech error: ${e.error}`);
+      setListening(false);
+      setNetworkFailed(e.error === "network");
+      setError(micError(e.error));
+    };
+    const startRecognition = () => {
+      try {
+        rec.start();
+        setListening(true);
+      } catch (err) {
+        wantRef.current = false;
+        setListening(false);
+        setError(micError(err instanceof Error ? err.name : "start failed"));
+      }
     };
     // Browsers end recognition after pauses; restart while the user still wants to talk.
     rec.onend = () => {
-      if (wantRef.current) {
-        try {
-          rec.start();
-          return;
-        } catch {
-          /* fall through */
-        }
-      }
-      setListening(false);
+      if (recRef.current !== rec) return;
+      if (wantRef.current) startRecognition();
+      else setListening(false);
     };
     recRef.current = rec;
     wantRef.current = true;
-    rec.start();
-    setListening(true);
+    startRecognition();
   }, [lang]);
 
   /** Stop listening and return everything heard (final + any pending interim text). */
@@ -108,5 +140,5 @@ export function useSpeechRecognition(lang = "en-GB") {
     return text;
   }, [interimText]);
 
-  return { supported, listening, transcript: (finalText + interimText).trim(), error, start, stop };
+  return { supported, networkFailed, listening, transcript: (finalText + interimText).trim(), error, start, stop };
 }

@@ -111,8 +111,9 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
 
       {weakest && weakest.status !== "green" && (
         <p className="mb-6 rounded-xl bg-zinc-100 p-4 text-sm dark:bg-zinc-900">
-          Start with <strong>{weakest.name}</strong>: rewatch {formatTime(weakest.rewatch.tStart)}–
-          {formatTime(weakest.rewatch.tEnd)}, then teach Clueless again.
+          Review <strong>{weakest.name}</strong>
+          {weakest.rewatch.tEnd > 0 && ` at ${formatTime(weakest.rewatch.tStart)}–${formatTime(weakest.rewatch.tEnd)}`},
+          then teach Clueless again.
         </p>
       )}
 
@@ -163,15 +164,17 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
                 <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">You covered everything here.</p>
               )}
 
-              <button
-                onClick={() => setOpen(isOpen ? null : c.conceptId)}
-                aria-expanded={isOpen}
-                aria-controls={`rewatch-${c.conceptId}`}
-                className="mt-3 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium dark:border-zinc-700"
-              >
-                ▶ Rewatch {formatTime(c.rewatch.tStart)}–{formatTime(c.rewatch.tEnd)}
-              </button>
-              {isOpen && (
+              {c.rewatch.tEnd > 0 && (
+                <button
+                  onClick={() => setOpen(isOpen ? null : c.conceptId)}
+                  aria-expanded={isOpen}
+                  aria-controls={`rewatch-${c.conceptId}`}
+                  className="mt-3 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium dark:border-zinc-700"
+                >
+                  ▶ Rewatch {formatTime(c.rewatch.tStart)}–{formatTime(c.rewatch.tEnd)}
+                </button>
+              )}
+              {isOpen && c.rewatch.tEnd > 0 && (
                 <div id={`rewatch-${c.conceptId}`} className="mt-3 rounded-lg bg-zinc-50 p-3 text-sm dark:bg-zinc-900">
                   {segments.length ? (
                     <ul className="flex flex-col gap-2">

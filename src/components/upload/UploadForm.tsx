@@ -11,13 +11,12 @@ import SavedLectures from "@/components/offline/SavedLectures";
 type Phase = "idle" | "uploading" | "processing" | "done" | "error";
 
 const AUDIO_ACCEPT = "audio/*,video/mp4,.mp3,.m4a,.wav,.webm,.ogg";
-const SLIDES_ACCEPT = ".pdf,.pptx,application/pdf";
-const MAX_MB = 200;
+const SLIDES_ACCEPT = ".pdf,application/pdf";
+const MAX_MB = 19;
 
 // Messages cycled while the server works, so a long ingest doesn't look frozen.
 const PROCESSING_STEPS = [
-  "Transcribing the lecture…",
-  "Lining the transcript up with the slides…",
+  "Reading your lecture material…",
   "Finding the key concepts…",
   "Thinking up common misconceptions…",
   "Teaching Clueless what to ask…",
@@ -30,7 +29,6 @@ function FilePicker({
   accept,
   file,
   onChange,
-  required,
 }: {
   id: string;
   label: string;
@@ -38,13 +36,12 @@ function FilePicker({
   accept: string;
   file: File | null;
   onChange: (f: File | null) => void;
-  required?: boolean;
 }) {
   const [drag, setDrag] = useState(false);
   return (
     <div>
       <label htmlFor={id} className="mb-1 block text-sm font-medium">
-        {label} {!required && <span className="font-normal text-zinc-500">(optional)</span>}
+        {label}
       </label>
       <label
         htmlFor={id}
@@ -78,9 +75,11 @@ function FilePicker({
           id={id}
           type="file"
           accept={accept}
-          required={required}
           className="sr-only"
-          onChange={(e) => onChange(e.target.files?.[0] ?? null)}
+          onChange={(e) => {
+            onChange(e.target.files?.[0] ?? null);
+            e.target.value = "";
+          }}
         />
       </label>
       {file && (
@@ -113,13 +112,14 @@ export default function UploadForm() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!audio) return setError("Add the lecture recording first.");
-    const tooBig = [audio, slides].find((f) => f && f.size > MAX_MB * 1024 * 1024);
-    if (tooBig) return setError(`${tooBig.name} is over ${MAX_MB} MB.`);
+    const source = audio ?? slides;
+    if (!source) return setError("Add lecture slides or a recording.");
+    if ((audio?.size ?? 0) + (slides?.size ?? 0) > MAX_MB * 1024 * 1024)
+      return setError(`Upload up to ${MAX_MB} MB in total.`);
 
     const form = new FormData();
-    form.set("title", title.trim() || audio.name.replace(/\.[^.]+$/, ""));
-    form.set("audio", audio);
+    form.set("title", title.trim() || source.name.replace(/\.[^.]+$/, ""));
+    if (audio) form.set("audio", audio);
     if (slides) form.set("slides", slides);
 
     setPhase("uploading");
@@ -151,8 +151,8 @@ export default function UploadForm() {
         >
           <p className="font-semibold">Study pack ready: {pack.title}</p>
           <p className="text-sm">
-            {pack.concepts.length} concepts from {formatTime(pack.durationSec)} of lecture. Saved on this device for
-            offline use.
+            {pack.concepts.length} concepts{pack.durationSec > 0 && ` from ${formatTime(pack.durationSec)} of lecture`}.
+            Saved on this device for offline use.
           </p>
         </div>
         <ol className="flex flex-col gap-2">
@@ -160,9 +160,11 @@ export default function UploadForm() {
             <li key={c.id} className="rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
               <p className="font-medium">
                 {i + 1}. {c.name}
-                <span className="ml-2 font-mono text-xs text-zinc-500">
-                  {formatTime(c.tStart)}–{formatTime(c.tEnd)}
-                </span>
+                {pack.durationSec > 0 && (
+                  <span className="ml-2 font-mono text-xs text-zinc-500">
+                    {formatTime(c.tStart)}–{formatTime(c.tEnd)}
+                  </span>
+                )}
               </p>
               <p className="text-sm text-zinc-600 dark:text-zinc-400">{c.summary}</p>
             </li>
@@ -220,12 +222,11 @@ export default function UploadForm() {
           accept={AUDIO_ACCEPT}
           file={audio}
           onChange={setAudio}
-          required
         />
         <FilePicker
           id="slides"
           label="Slides"
-          hint="PDF or PPTX: helps Clueless get the concepts right"
+          hint="PDF · export PowerPoint slides as PDF"
           accept={SLIDES_ACCEPT}
           file={slides}
           onChange={setSlides}
@@ -254,7 +255,7 @@ export default function UploadForm() {
 
         <button
           type="submit"
-          disabled={busy || !audio || !online}
+          disabled={busy || (!audio && !slides) || !online}
           className="rounded-lg bg-black px-5 py-3 font-medium text-white disabled:opacity-40 dark:bg-white dark:text-black"
         >
           {busy ? "Working…" : "Build my study pack"}

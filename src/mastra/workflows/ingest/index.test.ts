@@ -99,8 +99,23 @@ describe("ingestLecture", () => {
     expect(generate.mock.calls.map((c) => c[0])).toEqual(["ingest-transcriber", "ingest-concepts"]);
   });
 
-  it("fails clearly without audio or transcript, or when no concepts come back", async () => {
-    await expect(ingestLecture({ title: "L" })).rejects.toThrow(/Provide audio or a transcript/);
+  it("extracts from PDF slides alone without generating a transcript or recording times", async () => {
+    generate.mockImplementation(conceptsReply([concept({})]));
+    const slides = { base64: "JVBERg==", mediaType: "application/pdf" };
+    const pack = await ingestLecture({ title: "Slides", slides });
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate.mock.calls[0][1][0].content).toContainEqual({
+      type: "file",
+      data: slides.base64,
+      mediaType: slides.mediaType,
+    });
+    expect(pack.transcript).toEqual([]);
+    expect(pack.durationSec).toBe(0);
+    expect(pack.concepts[0]).toMatchObject({ name: "Hashing", tStart: 0, tEnd: 0 });
+  });
+
+  it("fails clearly without source material, or when no concepts come back", async () => {
+    await expect(ingestLecture({ title: "L" })).rejects.toThrow(/Provide lecture slides, audio, or a transcript/);
     generate.mockImplementation(conceptsReply([]));
     await expect(ingestLecture({ title: "L", transcript })).rejects.toThrow(/No concepts/);
   });

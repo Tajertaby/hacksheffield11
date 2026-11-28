@@ -1,4 +1,4 @@
-// POST multipart {title, audio, slides?, transcript?} → StudyPack (runs the ingest workflow).
+// POST multipart {title, audio?, slides?, transcript?} → StudyPack (runs the ingest workflow).
 // Slow by nature; never call this live in the demo.
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
@@ -56,21 +56,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "transcript must be JSON [{start,end,text}]" }, { status: 400 });
     }
   }
-  if (audio instanceof File && audio.size > 0) {
-    if (audio.size + (slides instanceof File ? slides.size : 0) > MAX_INLINE_BYTES) {
-      return NextResponse.json(
-        { error: "Recording too large (max ~19 MB). Try a compressed MP3/M4A or a shorter clip." },
-        { status: 413 },
-      );
-    }
-    input.audio = await toInline(audio);
-  }
-  if (!input.audio && !input.transcript) {
-    return NextResponse.json({ error: "Add the lecture recording" }, { status: 400 });
+  const totalBytes = (audio instanceof File ? audio.size : 0) + (slides instanceof File ? slides.size : 0);
+  if (totalBytes > MAX_INLINE_BYTES) {
+    return NextResponse.json({ error: "Upload up to 19 MB in total." }, { status: 413 });
   }
   if (slides instanceof File && slides.size > 0) {
-    const s = await toInline(slides);
-    if (s.mediaType === "application/pdf") input.slides = s; // Gemini reads PDFs; PPTX is ignored
+    const file = await toInline(slides);
+    if (file.mediaType !== "application/pdf") {
+      return NextResponse.json({ error: "Export your slides as a PDF and upload that file." }, { status: 400 });
+    }
+    input.slides = file;
+  }
+  if (audio instanceof File && audio.size > 0) input.audio = await toInline(audio);
+  if (!input.audio && !input.slides && !input.transcript?.length) {
+    return NextResponse.json({ error: "Add lecture slides or a recording." }, { status: 400 });
   }
 
   try {

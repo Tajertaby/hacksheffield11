@@ -58,15 +58,16 @@ describe("POST /api/lectures", () => {
     expect(await getDb().getStudyPack(pack.lectureId)).toEqual(pack);
   });
 
-  it("passes PDF slides to ingest (even untyped ones) but drops PowerPoint", async () => {
+  it("passes PDF slides to ingest (even untyped ones) and rejects unsupported PowerPoint files", async () => {
     await upload({ audio: audio(), slides: new File(["%PDF"], "s.pdf", { type: "application/pdf" }) });
     expect(ingestLecture.mock.calls[0][0].slides.mediaType).toBe("application/pdf");
 
-    await upload({ audio: audio(), slides: new File(["%PDF"], "s.pdf") });
+    expect((await upload({ slides: new File(["%PDF"], "s.pdf") })).status).toBe(200);
+    expect(ingestLecture.mock.calls[1][0].audio).toBeUndefined();
     expect(ingestLecture.mock.calls[1][0].slides.mediaType).toBe("application/pdf");
 
-    await upload({ audio: audio(), slides: new File(["pk"], "s.pptx") });
-    expect(ingestLecture.mock.calls[2][0].slides).toBeUndefined();
+    expect((await upload({ audio: audio(), slides: new File(["pk"], "s.pptx") })).status).toBe(400);
+    expect(ingestLecture).toHaveBeenCalledTimes(2);
   });
 
   it("keeps a real browser-provided type", async () => {

@@ -7,9 +7,11 @@ import { createSession, getStudyPack, sendTurn, speak, stopSpeaking, MOCK } from
 import { cachePack, getCachedPack, getUserId } from "@/lib/client/identity";
 import { isLocalSession, localCreateSession, localTurn } from "@/lib/client/local-engine";
 import { earcon, isRepeatCommand, primeAudio, useWakeLock } from "@/lib/client/pocket";
+import { useOnline } from "@/lib/client/useOnline";
 import { useSpeechRecognition } from "@/lib/client/useSpeechRecognition";
 import { demoPack } from "@/shared/fixtures/demo-pack";
 import PocketView, { type PocketState } from "./PocketView";
+import RecordedAnswer from "./RecordedAnswer";
 import VoicePicker, { VoiceSelect } from "./VoicePicker";
 import { useVoicePref } from "@/lib/client/voice-pref";
 import { getVoice } from "@/shared/voices";
@@ -46,6 +48,8 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   // Offline sessions show their report in place: /report/<new id> was never cached, so navigating would fail.
   const [inlineReport, setInlineReport] = useState(false);
 
+  const online = useOnline();
+  const cloudRecording = online && !MOCK;
   const stt = useSpeechRecognition();
   const voiceKey = useVoicePref();
   const logEndRef = useRef<HTMLDivElement>(null);
@@ -273,6 +277,16 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const canTalk = phase === "your_turn";
   const reportInPlace = sessionId !== null && isLocalSession(sessionId) && !MOCK;
 
+  const recordedAnswer = cloudRecording && canTalk && (
+    <RecordedAnswer
+      onText={(text) => {
+        if (pocketRef.current) setPocketMode(false);
+        setDraft(text);
+        setTyping(true);
+      }}
+    />
+  );
+
   if (inlineReport && sessionId) return <ReportView sessionId={sessionId} />;
 
   if (pocket && phase !== "ready") {
@@ -294,9 +308,13 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
         state={pocketState}
         transcript={stt.transcript}
         lastReply={[...log].reverse().find((m) => m.role === "clueless")?.text ?? ""}
-        flash={flash ?? stt.error}
+        flash={
+          flash ??
+          (stt.networkFailed ? "Speech service unavailable. Exit pocket mode for more input options." : stt.error)
+        }
         sessionId={sessionId}
         onShowReport={reportInPlace ? () => setInlineReport(true) : undefined}
+        recordingFallback={stt.networkFailed && recordedAnswer}
         onTap={pocketTap}
         onExit={() => setPocketMode(false)}
         name={voiceName}
@@ -311,7 +329,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
         : stt.listening
           ? "Listening. Tap to finish."
           : phase === "your_turn"
-            ? "Your turn. Tap the mic and explain."
+            ? typing
+              ? "Your turn. Review or type your answer."
+              : "Your turn. Record your explanation."
             : "";
 
   return (
@@ -469,23 +489,29 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
             <p className="mb-3 text-center text-sm text-zinc-500" role="status">
               {status}
             </p>
-            {(error || stt.error) && <p className="mb-2 text-center text-sm text-red-600">{error ?? stt.error}</p>}
+            {(error || (!typing && !cloudRecording && stt.error)) && (
+              <p className="mb-2 text-center text-sm text-red-600">{error ?? stt.error}</p>
+            )}
 
-            {stt.supported && !typing ? (
+            {(cloudRecording || stt.supported) && !typing ? (
               <div className="flex flex-col items-center gap-2">
-                <button
-                  onClick={toggleMic}
-                  disabled={!canTalk && !stt.listening}
-                  aria-pressed={stt.listening}
-                  aria-label={stt.listening ? "Stop and send" : "Start talking"}
-                  className={`flex h-20 w-20 items-center justify-center rounded-full text-3xl transition disabled:opacity-40 ${
-                    stt.listening
-                      ? "animate-pulse bg-red-600 text-white"
-                      : "bg-black text-white dark:bg-white dark:text-black"
-                  }`}
-                >
-                  {stt.listening ? "■" : "🎙️"}
-                </button>
+                {cloudRecording ? (
+                  recordedAnswer
+                ) : (
+                  <button
+                    onClick={toggleMic}
+                    disabled={!canTalk && !stt.listening}
+                    aria-pressed={stt.listening}
+                    aria-label={stt.listening ? "Stop and send" : "Start talking"}
+                    className={`flex h-20 w-20 items-center justify-center rounded-full text-3xl transition disabled:opacity-40 ${
+                      stt.listening
+                        ? "animate-pulse bg-red-600 text-white"
+                        : "bg-black text-white dark:bg-white dark:text-black"
+                    }`}
+                  >
+                    {stt.listening ? "■" : "🎙️"}
+                  </button>
+                )}
                 <button onClick={() => setTyping(true)} className="text-sm text-zinc-500 underline">
                   Type instead
                 </button>
@@ -523,7 +549,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   >
                     Send
                   </button>
-                  {stt.supported && (
+                  {(cloudRecording || stt.supported) && (
                     <button type="button" onClick={() => setTyping(false)} className="text-xs text-zinc-500 underline">
                       Use mic
                     </button>

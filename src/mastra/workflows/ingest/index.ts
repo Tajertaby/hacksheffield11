@@ -1,4 +1,4 @@
-// Ingest workflow: lecture audio (+ optional PDF slides) → StudyPack.
+// Ingest workflow: lecture audio and/or PDF slides → StudyPack.
 //   1. transcribe   audio → timestamped transcript segments (Gemini listens to the audio directly)
 //   2. concepts     transcript + slides → concepts with key facts, misconceptions, naive questions
 //   3. assemble     validate timestamps/ids and build the StudyPack
@@ -61,7 +61,10 @@ const transcribe = createStep({
   execute: async ({ inputData }) => {
     const { title, slides } = inputData;
     if (inputData.transcript?.length) return { title, slides, transcript: inputData.transcript };
-    if (!inputData.audio) throw new Error("Provide audio or a transcript");
+    if (!inputData.audio) {
+      if (slides?.mediaType === "application/pdf") return { title, slides, transcript: [] };
+      throw new Error("Provide lecture slides, audio, or a transcript");
+    }
 
     const res = await transcriber.generate(
       [
@@ -115,8 +118,7 @@ const extractConcepts = createStep({
       text: `LECTURE: ${title}
 ${slides ? "The slides are attached: use them to get terminology and facts right." : ""}
 
-TRANSCRIPT (timestamps in seconds):
-${timestamped}
+${transcript.length ? `TRANSCRIPT (timestamps in seconds):\n${timestamped}` : "Use the attached slides as the sole source and follow slide order."}
 
 Extract 3-6 core concepts, in the order the lecture covers them. For each:
 - id: short kebab-case slug
@@ -127,7 +129,7 @@ Extract 3-6 core concepts, in the order the lecture covers them. For each:
   statement (they will be said aloud as if true), each contradicting one key fact
 - naiveQuestions: 3 short, curious questions from someone who missed the lecture, each nudging
   toward a key fact without revealing it
-- tStart/tEnd: the seconds where the lecture covers this concept, taken from the transcript`,
+- tStart/tEnd: ${transcript.length ? "take the seconds from the transcript" : "set both to zero because there is no recording"}`,
     });
 
     const res = await conceptExtractor.generate([{ role: "user", content }], {

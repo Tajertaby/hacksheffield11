@@ -33,6 +33,7 @@ export default function PocketView({
   flash,
   sessionId,
   onShowReport,
+  recordingFallback,
   onTap,
   onExit,
   name = "Clueless",
@@ -47,6 +48,7 @@ export default function PocketView({
   sessionId: string | null;
   /** When set, the report is shown in place instead of navigating (offline sessions). */
   onShowReport?: () => void;
+  recordingFallback?: React.ReactNode;
   onTap: () => void;
   onExit: () => void;
   /** The chosen voice's name, e.g. "Jess". */
@@ -94,6 +96,8 @@ export default function PocketView({
             <CompleteBody ring={look.ring} icon={look.icon} />
           </Link>
         )
+      ) : recordingFallback ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6">{recordingFallback}</div>
       ) : (
         <button
           onClick={onTap}
