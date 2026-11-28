@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { formatTime, type StudyPack } from "@/shared/contract";
 import { MOCK, uploadLecture } from "@/lib/client/api";
 import { saveRecording } from "@/lib/client/recording-cache";
+import { saveSlides } from "@/lib/client/slides-cache";
 import { cachePack } from "@/lib/client/identity";
 import { useOnline } from "@/lib/client/useOnline";
 import SavedLectures from "@/components/offline/SavedLectures";
@@ -134,6 +135,10 @@ export default function UploadForm() {
         if (p >= 1) setPhase("processing");
       });
       cachePack(result);
+      if (slides && !MOCK)
+        await saveSlides(result.lectureId, slides).catch(() => {
+          // Storage may be full. Keep the generated study pack usable even without the original PDF.
+        });
       if (audio && keepRecording && !MOCK)
         await saveRecording(result.lectureId, audio).catch(() => {
           // Storage may be full. The timestamped transcript remains available for review.
