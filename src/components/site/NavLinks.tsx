@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { DEMO_LECTURE_ID } from "@/shared/fixtures/demo-pack";
 
 const NAV = [
+  { href: "/", label: "Home", match: "/" },
   { href: `/teach/${DEMO_LECTURE_ID}`, label: "Demo lecture", match: "/teach" },
   { href: "/upload", label: "Upload", match: "/upload" },
   { href: "/progress", label: "Progress", match: "/progress" },
@@ -28,7 +29,7 @@ export function StaticNavLinks() {
 export default function NavLinks() {
   const pathname = usePathname();
   return NAV.map((item) => {
-    const active = pathname.startsWith(item.match);
+    const active = pathname === item.match || pathname.startsWith(item.match + "/");
     return (
       <Link
         key={item.href}

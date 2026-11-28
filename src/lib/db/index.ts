@@ -62,12 +62,17 @@ const g = globalThis as unknown as { __cluelessDb?: AppDb; __cluelessGuestDb?: A
 
 /** Where sessions without an account go: memory only, never saved (see guest.ts). */
 export function getGuestDb(): AppDb {
-  g.__cluelessGuestDb ??= new GuestDb(getDb);
+  // Older guest adapters may still hold a reference to a previous module’s getDb.
+  if (g.__cluelessDb && typeof g.__cluelessDb.listPractisedLectures !== "function") getDb();
+  if (typeof g.__cluelessGuestDb?.deleteUserLecture !== "function") g.__cluelessGuestDb = new GuestDb(getDb);
   return g.__cluelessGuestDb;
 }
 
 export function getDb(): AppDb {
-  if (!g.__cluelessDb) {
+  if (
+    typeof g.__cluelessDb?.deleteUserLecture !== "function" ||
+    typeof g.__cluelessDb.listPractisedLectures !== "function"
+  ) {
     const memory = new MemoryDb();
     const url = process.env.DATABASE_URL;
     g.__cluelessDb = url ? new ResilientDb(PostgresDb.fromUrl(url), memory) : memory;

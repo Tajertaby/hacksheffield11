@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { getImageProps } from "next/image";
 import Link from "next/link";
 import { demoPack } from "@/shared/fixtures/demo-pack";
 import SavedLectures from "@/components/offline/SavedLectures";
@@ -66,10 +66,13 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
 ];
 
 function MarkedScript() {
+  const { props: avatar } = getImageProps({ src: "/jess-flat.png", alt: "", width: 64, height: 64 });
   return (
     <figure className="study-example">
       <figcaption className="flex items-center gap-3 border-b border-rule pb-4">
-        <Image src="/jess-flat.png" alt="" width={64} height={64} className="size-12 rounded-full bg-violet-100 p-1" />
+        {/* getImageProps supplies optimized sources without a client component during route validation. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img {...avatar} alt="" className="size-12 rounded-full bg-violet-100 p-1" />
         <span>
           <span className="block text-sm text-zinc-600">Demo lecture</span>
           <strong className="text-xl">{demoPack.title}</strong>

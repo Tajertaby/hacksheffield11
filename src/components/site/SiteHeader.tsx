@@ -15,7 +15,7 @@ export default function SiteHeader() {
         <Link href="/" aria-label="Clueless home" className="flex min-h-11 shrink-0 items-center">
           <Logo />
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-0 md:flex lg:gap-1">
+        <nav aria-label="Main" className="hidden items-center gap-0 lg:flex lg:gap-1">
           <Suspense fallback={<StaticNavLinks />}>
             <NavLinks />
           </Suspense>
@@ -26,7 +26,7 @@ export default function SiteHeader() {
             <UploadStatus />
           </Suspense>
         </div>
-        <div className="ml-auto hidden items-center gap-0 md:flex lg:gap-1">
+        <div className="ml-auto hidden items-center gap-0 lg:flex lg:gap-1">
           <LanguagePicker />
           <ReadingPreferences />
           <AccountMenu />

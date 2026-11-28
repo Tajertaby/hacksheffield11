@@ -31,7 +31,7 @@ export default function CompactHeaderMenu() {
   }, [open]);
 
   return (
-    <div ref={menu} className="relative md:hidden">
+    <div ref={menu} className="relative lg:hidden">
       <button
         ref={trigger}
         type="button"

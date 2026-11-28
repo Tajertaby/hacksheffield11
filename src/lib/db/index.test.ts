@@ -2,7 +2,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/shared/contract";
 import { demoPack } from "@/shared/fixtures/demo-pack";
-import { getDb } from ".";
+import { getDb, getGuestDb } from ".";
 import { MemoryDb } from "./memory";
 
 const pg = vi.hoisted(() => ({ db: {} as Record<string, ReturnType<typeof vi.fn>> }));
@@ -48,6 +48,14 @@ describe("getDb", () => {
   it("keeps one instance across calls (hot reloads)", () => {
     fakePostgres(() => async () => null);
     expect(freshDb()).toBe(getDb());
+  });
+
+  it("refreshes a legacy adapter before the guest progress page uses it", async () => {
+    delete process.env.DATABASE_URL;
+    const cache = globalThis as { __cluelessDb?: unknown };
+    cache.__cluelessDb = { getStudyPack: vi.fn() };
+    expect(await getGuestDb().listPractisedLectures("new-guest")).toEqual([]);
+    expect(cache.__cluelessDb).toBeInstanceOf(MemoryDb);
   });
 
   it("runs a whole session in memory when Postgres is down", async () => {
