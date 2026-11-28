@@ -7,10 +7,14 @@ export interface Profile {
   fullName: string | null;
   email: string | null;
   phone: string | null;
+  /** False for accounts created through Auth0 (nothing to change on the password form). */
+  hasPassword?: boolean;
 }
 export interface AccountView {
   account: Profile | null;
   history?: { id: string; title: string; date: string }[];
+  /** Signed out only: whether "Continue with Auth0" is available. */
+  auth0?: boolean;
 }
 
 const CHANGED = "clueless:account-changed";

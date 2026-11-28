@@ -73,6 +73,9 @@ ALTER TABLE learner_accounts ADD COLUMN IF NOT EXISTS full_name text;
 -- International format, e.g. +447700900123.
 ALTER TABLE learner_accounts ADD COLUMN IF NOT EXISTS phone text;
 CREATE UNIQUE INDEX IF NOT EXISTS learner_accounts_email_key ON learner_accounts (lower(email));
+-- Auth0 user id (e.g. "google-oauth2|123") for accounts that sign in through Auth0.
+ALTER TABLE learner_accounts ADD COLUMN IF NOT EXISTS auth0_sub text;
+CREATE UNIQUE INDEX IF NOT EXISTS learner_accounts_auth0_sub_key ON learner_accounts (auth0_sub);
 
 CREATE TABLE IF NOT EXISTS learner_logins (
   token_hash text PRIMARY KEY,

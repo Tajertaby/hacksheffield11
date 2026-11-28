@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import { NextRequest } from "next/server";
 import { PostgresDb } from "@/lib/db/postgres";
 
@@ -20,7 +20,12 @@ export interface Account {
   fullName: string | null;
   email: string | null;
   phone: string | null;
+  /** False for accounts created through Auth0, which have no password to change. */
+  hasPassword: boolean;
 }
+
+/** Accounts created through Auth0 get an unusable password: a random secret under this salt prefix. */
+const AUTH0_SALT_PREFIX = "auth0-";
 
 /** What a new account provides at sign-up (already validated and normalised by the route). */
 export interface NewProfile {
@@ -38,8 +43,10 @@ export async function accountFor(request: Request): Promise<Account | null> {
   const token = tokenFrom(request);
   if (!token) return null;
   const result = await accountPool().query<Account>(
-    'SELECT a.id,a.username,a.full_name AS "fullName",a.email,a.phone FROM learner_accounts a JOIN learner_logins l ON l.account_id=a.id WHERE l.token_hash=$1 AND l.expires_at>now()',
-    [digest(token)],
+    `SELECT a.id,a.username,a.full_name AS "fullName",a.email,a.phone,
+     a.password_hash NOT LIKE $2 AS "hasPassword"
+     FROM learner_accounts a JOIN learner_logins l ON l.account_id=a.id WHERE l.token_hash=$1 AND l.expires_at>now()`,
+    [digest(token), AUTH0_SALT_PREFIX + "%"],
   );
   return result.rows[0] ?? null;
 }
@@ -78,11 +85,94 @@ export async function authenticate(login: string, password: string, profile?: Ne
         return null;
       }
     }
-    await client.query("DELETE FROM learner_logins WHERE account_id=$1 AND expires_at<=now()", [id]);
-    await client.query(
-      "INSERT INTO learner_logins(token_hash,account_id,expires_at) VALUES($1,$2,now()+$3*interval '1 second')",
-      [digest(token), id, SESSION_SECONDS],
-    );
+    await startLogin(client, id, token);
+    await client.query("COMMIT");
+    return token;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Records a new login for the account (and clears its expired ones). Run inside a transaction. */
+async function startLogin(client: PoolClient, accountId: string, token: string) {
+  await client.query("DELETE FROM learner_logins WHERE account_id=$1 AND expires_at<=now()", [accountId]);
+  await client.query(
+    "INSERT INTO learner_logins(token_hash,account_id,expires_at) VALUES($1,$2,now()+$3*interval '1 second')",
+    [digest(token), accountId, SESSION_SECONDS],
+  );
+}
+
+/** What Auth0 tells us about the person who just signed in (from the ID token). */
+export interface Auth0User {
+  sub: string;
+  email?: string;
+  email_verified?: boolean;
+  name?: string;
+}
+
+/** A valid, unique-looking username from an email or name, e.g. "sam.student@uni.ac.uk" → "samstudent". */
+export function usernameFrom(user: Auth0User) {
+  const base = (user.email?.split("@")[0] ?? user.name ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "")
+    .slice(0, 24);
+  return base.length >= 3 ? base : "student";
+}
+
+/**
+ * Signs in someone Auth0 has authenticated, and returns a Clueless login token. Finds their account
+ * by Auth0 id; else links an existing account with the same email if Auth0 verified that email;
+ * else creates an account (username from their email, no usable password).
+ */
+export async function signInWithAuth0(user: Auth0User): Promise<string> {
+  const client = await accountPool().connect();
+  const token = randomBytes(32).toString("hex");
+  try {
+    await client.query("BEGIN");
+    const email = user.email?.trim().toLowerCase() || null;
+    let id = (await client.query<{ id: string }>("SELECT id FROM learner_accounts WHERE auth0_sub=$1", [user.sub]))
+      .rows[0]?.id;
+    if (!id && email && user.email_verified) {
+      id = (
+        await client.query<{ id: string }>(
+          "UPDATE learner_accounts SET auth0_sub=$1 WHERE lower(email)=$2 AND auth0_sub IS NULL RETURNING id",
+          [user.sub, email],
+        )
+      ).rows[0]?.id;
+    }
+    if (!id) {
+      const salt = AUTH0_SALT_PREFIX + randomBytes(16).toString("hex");
+      const hash = ((await derive(randomBytes(32).toString("hex"), salt, 64)) as Buffer).toString("hex");
+      const base = usernameFrom(user);
+      // An unverified or already-used email isn't stored, so it can't take over someone's address.
+      const emailFree =
+        email &&
+        user.email_verified &&
+        !(await client.query("SELECT 1 FROM learner_accounts WHERE lower(email)=$1", [email])).rowCount;
+      const storedEmail = emailFree ? email : null;
+      for (let attempt = 0; attempt < 5 && !id; attempt++) {
+        const username = attempt ? `${base.slice(0, 27)}-${randomBytes(2).toString("hex")}` : base;
+        id = (
+          await client.query<{ id: string }>(
+            `INSERT INTO learner_accounts(id,username,email,full_name,password_hash,auth0_sub) VALUES($1,$2,$3,$4,$5,$6)
+             ON CONFLICT DO NOTHING RETURNING id`,
+            [
+              "acct-" + randomUUID(),
+              username,
+              storedEmail,
+              user.name?.slice(0, 80) ?? null,
+              salt + ":" + hash,
+              user.sub,
+            ],
+          )
+        ).rows[0]?.id;
+      }
+      if (!id) throw new Error("Couldn't create an account for this Auth0 user");
+    }
+    await startLogin(client, id, token);
     await client.query("COMMIT");
     return token;
   } catch (err) {

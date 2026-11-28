@@ -221,3 +221,14 @@ describe("POST /api/account change_password", () => {
     expect((await change("guess 11", "a brand new password")).status).toBe(429);
   });
 });
+
+describe("GET /api/account when signed out", () => {
+  it("says whether Auth0 sign-in is available", async () => {
+    for (const k of ["AUTH0_DOMAIN", "AUTH0_CLIENT_ID", "AUTH0_CLIENT_SECRET", "AUTH0_SECRET"]) delete process.env[k];
+    accountFor.mockResolvedValueOnce(null);
+    expect(await (await GET(new Request("http://localhost/api/account"))).json()).toEqual({
+      account: null,
+      auth0: false,
+    });
+  });
+});

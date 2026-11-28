@@ -9,6 +9,7 @@ import {
   SESSION_SECONDS,
   type NewProfile,
 } from "@/lib/auth/account";
+import { auth0Configured } from "@/lib/auth/auth0";
 
 const USERNAME = /^[a-z0-9_-]{3,32}$/;
 // Deliberately simple: one @, a dot in the domain, no spaces. Real checking would need a confirmation email.
@@ -30,13 +31,14 @@ function logFailure(where: string, err: unknown) {
 export async function GET(request: Request) {
   try {
     const account = await accountFor(request);
-    if (!account) return json({ account: null });
+    // auth0: whether to offer "Continue with Auth0" on the sign-in page.
+    if (!account) return json({ account: null, auth0: auth0Configured() });
     const history = await accountPool().query<{ id: string; title: string; date: string }>(
       "SELECT s.session_id AS id,p.title,s.created_at AS date FROM sessions s JOIN study_packs p ON p.lecture_id=s.lecture_id WHERE s.user_id=$1 ORDER BY s.created_at DESC LIMIT 50",
       [account.id],
     );
-    const { username, fullName, email, phone } = account;
-    return json({ account: { username, fullName, email, phone }, history: history.rows });
+    const { username, fullName, email, phone, hasPassword } = account;
+    return json({ account: { username, fullName, email, phone, hasPassword }, history: history.rows });
   } catch (err) {
     logFailure("GET /api/account", err);
     return json({ error: "Accounts are temporarily unavailable." }, 503);

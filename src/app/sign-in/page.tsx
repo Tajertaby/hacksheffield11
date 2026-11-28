@@ -12,6 +12,17 @@ export default function SignInPage() {
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
+    const auth0Problem = new URLSearchParams(window.location.search).get("auth0");
+    if (auth0Problem) {
+      // Shown once: drop the flag from the address bar.
+      window.history.replaceState(null, "", window.location.pathname);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setError(
+        auth0Problem === "unavailable"
+          ? "Auth0 signed you in, but accounts are unavailable right now. Please try again."
+          : "Auth0 sign-in didn’t complete. Please try again.",
+      );
+    }
     readAccount()
       .then((data) => {
         if (active) setView(data);
@@ -144,7 +155,7 @@ export default function SignInPage() {
             </p>
           )}
         </section>
-        <ChangePassword />
+        {account.hasPassword !== false && <ChangePassword />}
         {error && <ErrorText>{error}</ErrorText>}
       </main>
     );
@@ -160,6 +171,18 @@ export default function SignInPage() {
             : "Sign in to see your practice history and reports."}
         </p>
       </div>
+      {view.auth0 && (
+        <div className="flex w-full flex-col gap-3">
+          {/* A plain link, not next/link: prefetching it would start a login. */}
+          <a href="/auth/login" className="btn btn-secondary w-full">
+            Continue with Auth0
+          </a>
+          <p className="text-center text-xs text-zinc-500">Google and other sign-in options, through Auth0.</p>
+          <p className="flex items-center gap-3 text-xs text-zinc-500 uppercase before:h-px before:flex-1 before:bg-zinc-300 after:h-px after:flex-1 after:bg-zinc-300 dark:before:bg-zinc-700 dark:after:bg-zinc-700">
+            or
+          </p>
+        </div>
+      )}
       <form
         key={register ? "register" : "login"}
         className="card flex w-full flex-col gap-4 p-6"
