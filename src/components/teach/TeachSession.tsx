@@ -30,7 +30,7 @@ import Notebook, { type Note } from "./Notebook";
 import VoicePicker, { VoiceSelect } from "./VoicePicker";
 import Waveform from "./Waveform";
 import { useMicLevel } from "@/lib/client/useMicLevel";
-import { detectLanguage, LANGUAGES, languageFor } from "@/lib/client/language";
+import { detectLanguage, languageFor } from "@/lib/client/language";
 import { useVoicePref } from "@/lib/client/voice-pref";
 import { getVoice } from "@/shared/voices";
 import ReportView from "@/components/report/ReportView";
@@ -96,9 +96,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const online = useOnline();
   const router = useRouter();
   const cloudRecording = online && !MOCK && !deviceOnly;
-  // Clueless speaks and listens in the lecture's language: detected from the study pack,
-  // or the student's choice for this lecture (remembered on this device).
-  const [teachLang, setTeachLang] = useState<string | null>(null);
+  // Clueless speaks and listens in the lecture's language, detected from the study pack.
   const detectedLang = useMemo(
     () =>
       pack
@@ -106,28 +104,10 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
         : "en",
     [pack],
   );
-  const lang = languageFor(teachLang ?? detectedLang);
+  const lang = languageFor(detectedLang);
   useEffect(() => {
     setSpeechLanguage(lang.speech);
   }, [lang.speech]);
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(`clueless:teachLang:${lectureId}`);
-      // Browser-only preference, read after hydration.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (saved) setTeachLang(saved);
-    } catch {
-      /* storage blocked: use the detected language */
-    }
-  }, [lectureId]);
-  const chooseLang = (code: string) => {
-    setTeachLang(code);
-    try {
-      localStorage.setItem(`clueless:teachLang:${lectureId}`, code);
-    } catch {
-      /* lasts for this visit */
-    }
-  };
   const stt = useSpeechRecognition(lang.speech);
   const mic = useMicLevel(stt.listening);
   const voiceKey = useVoicePref();
@@ -694,22 +674,6 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   ))}
                 </p>
               </blockquote>
-              <label className="flex items-center gap-3 text-sm">
-                <span className="font-semibold">Clueless speaks</span>
-                <select
-                  value={lang.code}
-                  onChange={(e) => chooseLang(e.target.value)}
-                  className="min-h-11 rounded-md border border-zinc-400 bg-white px-2 text-sm"
-                  translate="no"
-                >
-                  {LANGUAGES.map((l) => (
-                    <option key={l.code} value={l.code}>
-                      {l.name}
-                      {l.code === detectedLang ? " (lecture language)" : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
               <VoicePicker localOnly={deviceOnly} />
               <label className="flex min-h-11 items-center gap-3 text-sm">
                 <input
