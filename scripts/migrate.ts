@@ -3,20 +3,27 @@ import "./env";
 import { readFileSync } from "node:fs";
 import { Client } from "pg";
 
-const url = process.env.DATABASE_URL;
-if (!url) {
-  console.error("DATABASE_URL is not set (the app will use the in-memory db).");
-  process.exit(1);
+async function main() {
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    console.error("DATABASE_URL is not set (the app will use the in-memory db).");
+    process.exit(1);
+  }
+
+  const client = new Client({
+    connectionString: url,
+    ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : { rejectUnauthorized: false },
+  });
+  await client.connect();
+  try {
+    await client.query(readFileSync("db/schema.sql", "utf8"));
+    console.log("✓ schema applied");
+  } finally {
+    await client.end();
+  }
 }
 
-const client = new Client({
-  connectionString: url,
-  ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : { rejectUnauthorized: false },
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
 });
-await client.connect();
-try {
-  await client.query(readFileSync("db/schema.sql", "utf8"));
-  console.log("✓ schema applied");
-} finally {
-  await client.end();
-}

@@ -6,8 +6,8 @@ const google = createGoogleGenerativeAI({
   apiKey: process.env.GEMINI_API_KEY ?? process.env.GEMINI_KEY,
 });
 
-// Fast model for turns, to hit the < 2.5s latency target (measured ~1-3.5s on the free tier).
-export const GEMINI_MODEL_ID = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
+// Fast model for turns, to hit the < 2.5s latency target (benchmarked: median ~1s, steadier than 3.1-flash-lite).
+export const GEMINI_MODEL_ID = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 export const geminiModel = google(GEMINI_MODEL_ID);
 
 // Ingest isn't latency-sensitive and only makes 2 calls per lecture, so use a stronger model.
