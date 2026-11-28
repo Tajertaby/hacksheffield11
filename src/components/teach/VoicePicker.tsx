@@ -92,12 +92,14 @@ export function VoiceSelect() {
           )}
         </span>
         <span className="max-w-20 truncate">{voice.name}</span>
-        <span aria-hidden className="text-xs">▾</span>
+        <span aria-hidden className="text-xs">
+          ▾
+        </span>
       </summary>
       <div
         role="group"
         aria-label="Choose Clueless voice"
-        className="card absolute left-1/2 top-full z-50 mt-2 flex w-max -translate-x-1/2 flex-col gap-1 p-2"
+        className="card absolute top-full left-1/2 z-50 mt-2 flex w-max -translate-x-1/2 flex-col gap-1 p-2"
       >
         {VOICES.map((v) => (
           <button
@@ -108,7 +110,7 @@ export function VoiceSelect() {
               setVoicePref(v.key);
               if (menu.current) menu.current.open = false;
             }}
-            className={`flex min-h-11 items-center gap-3 whitespace-nowrap rounded-md px-2 py-1 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
+            className={`flex min-h-11 items-center gap-3 rounded-md px-2 py-1 text-left whitespace-nowrap hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
               v.key === selected ? "bg-zinc-100 dark:bg-zinc-800" : ""
             }`}
           >
