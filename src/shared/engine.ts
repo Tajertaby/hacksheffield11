@@ -60,8 +60,19 @@ export function factCovered(fact: string, text: string): boolean {
   return keyWords.filter((w) => said.has(w)).length / keyWords.length >= 0.4;
 }
 
+/** Hedges like "not sure" or "don't know" contain a negation but aren't corrections. */
+const HEDGES =
+  /\b(?:i'?m |i am )?(?:not (?:really |too |totally )?(?:sure|certain)|don'?t (?:really )?(?:know|remember|recall|get it|understand)|no idea)\b/gi;
+
 export function looksLikeCorrection(text: string): boolean {
-  return /\b(no|nope|not|wrong|actually|incorrect|isn'?t|doesn'?t|don'?t|never)\b/i.test(text);
+  const withoutHedges = text.replace(HEDGES, " ");
+  return /\b(no|nope|not|wrong|actually|incorrect|isn'?t|doesn'?t|don'?t|never)\b/i.test(withoutHedges);
+}
+
+/** Clueless's confident line for a planted misconception (fallback / offline wording). */
+export function plantLine(misconception: string): string {
+  const m = misconception.trim().replace(/[.!?]+$/, "");
+  return `Oh I get it! So basically, ${m.charAt(0).toLowerCase()}${m.slice(1)}.`;
 }
 
 export function heuristicGrade(concept: Concept, studentTexts: string[], pendingMistake: string | null, latest: string) {
