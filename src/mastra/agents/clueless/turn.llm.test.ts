@@ -130,6 +130,15 @@ describe("runTurn with the LLM", () => {
     }
   });
 
+  it("sends Gemini's safety filters on every turn", async () => {
+    const { db, req } = await setup();
+    generate.mockResolvedValue(llm({}));
+    await runTurn(req({}), db);
+    const { safetySettings } = generate.mock.calls[0][1].providerOptions.google;
+    expect(safetySettings).toHaveLength(4);
+    expect(safetySettings.every((s: { threshold: string }) => s.threshold === "BLOCK_MEDIUM_AND_ABOVE")).toBe(true);
+  });
+
   it("never calls the LLM without an API key", async () => {
     delete process.env.GEMINI_API_KEY;
     const { db, req } = await setup();

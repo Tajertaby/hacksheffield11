@@ -16,6 +16,7 @@ import {
 } from "@/shared/engine";
 import { fastGoogleOptions, hasGeminiKey } from "@/shared/gemini";
 import { cluelessAgent } from "./agent";
+import { SAFETY_SETTINGS } from "./safety";
 import { hedged } from "./hedge";
 
 const LLM_TIMEOUT_MS = 4000;
@@ -127,7 +128,8 @@ export async function runTurn(req: TurnRequest, db: Db): Promise<TurnResponse> {
         const res = await cluelessAgent.generate(prompt, {
           structuredOutput: { schema },
           modelSettings: { temperature: 0.4 },
-          providerOptions: fastGoogleOptions,
+          // If Gemini blocks a turn, there's no structured output and we fall back to a template reply.
+          providerOptions: { google: { ...fastGoogleOptions.google, safetySettings: SAFETY_SETTINGS } },
           abortSignal: signal,
         });
         const o = res.object as LlmOut | undefined;
