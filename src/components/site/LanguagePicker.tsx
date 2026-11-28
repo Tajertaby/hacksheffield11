@@ -28,7 +28,7 @@ export default function LanguagePicker() {
   return (
     <details ref={menu} className="relative" translate="no">
       <summary
-        className="btn btn-ghost min-h-11 cursor-pointer list-none gap-1.5 px-2 py-2 [&::-webkit-details-marker]:hidden"
+        className="btn min-h-11 cursor-pointer list-none gap-1.5 px-2 py-2 text-zinc-600 transition-colors hover:text-ink hover:underline hover:decoration-pen hover:decoration-2 hover:underline-offset-[6px] focus-visible:underline focus-visible:decoration-pen focus-visible:decoration-2 focus-visible:underline-offset-[6px] [&::-webkit-details-marker]:hidden"
         aria-label={`Language: ${current.name}`}
         title="Language"
       >
