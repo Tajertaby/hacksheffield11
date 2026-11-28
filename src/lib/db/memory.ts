@@ -44,6 +44,31 @@ export class MemoryDb implements Db, ProgressReader {
     }
     return [...byLecture.values()].sort((a, b) => b.lastPractised.localeCompare(a.lastPractised));
   }
+  async exportUserData(userId: string) {
+    return {
+      sessions: [...this.sessions.values()]
+        .filter((s) => s.userId === userId)
+        .map(({ sessionId, lectureId, createdAt }) => ({ sessionId, lectureId, createdAt })),
+      events: this.events
+        .filter((e) => e.userId === userId)
+        .map(({ time, sessionId, lectureId, conceptId, eventType, score, detail }) => ({
+          time,
+          sessionId,
+          lectureId,
+          conceptId,
+          eventType,
+          score,
+          detail,
+        })),
+    };
+  }
+  async deleteUserData(userId: string) {
+    const before = this.events.length;
+    this.events = this.events.filter((e) => e.userId !== userId);
+    let sessions = 0;
+    for (const [id, s] of this.sessions) if (s.userId === userId && this.sessions.delete(id)) sessions++;
+    return { sessions, events: before - this.events.length };
+  }
   async getGapReport(sessionId: string): Promise<GapReport | null> {
     const s = this.sessions.get(sessionId);
     const pack = s && this.packs.get(s.lectureId);

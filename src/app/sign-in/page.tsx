@@ -152,6 +152,13 @@ export default function SignInPage() {
             </p>
           )}
         </section>
+        <p className="text-sm text-zinc-600">
+          Want a copy of your data, or to delete your account?{" "}
+          <Link href="/privacy" className="font-semibold text-ink underline underline-offset-2">
+            Manage your data
+          </Link>
+          .
+        </p>
         {error && <ErrorText>{error}</ErrorText>}
       </main>
     );

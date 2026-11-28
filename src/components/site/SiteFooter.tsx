@@ -30,6 +30,9 @@ export default function SiteFooter() {
           <Link href="/sign-in" className="inline-flex min-h-11 items-center hover:text-ink">
             Account
           </Link>
+          <Link href="/privacy" className="inline-flex min-h-11 items-center hover:text-ink">
+            Your data
+          </Link>
         </nav>
       </div>
     </footer>

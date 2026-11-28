@@ -22,6 +22,8 @@ export interface ChatStore {
   createThread(ownerId: string, title: string): Promise<string>;
   addMessage(threadId: string, role: ChatMessage["role"], content: string): Promise<void>;
   deleteThread(ownerId: string, threadId: string): Promise<boolean>;
+  /** Deletes every chat the owner has (messages go with them). Returns how many chats. */
+  deleteAllThreads(ownerId: string): Promise<number>;
 }
 
 /** A short title from the first question. */
@@ -75,6 +77,10 @@ class PostgresChatStore implements ChatStore {
     const r = await this.db.query("DELETE FROM chat_threads WHERE id=$1 AND owner_id=$2", [threadId, ownerId]);
     return Boolean(r.rowCount);
   }
+  async deleteAllThreads(ownerId: string) {
+    const r = await this.db.query("DELETE FROM chat_threads WHERE owner_id=$1", [ownerId]);
+    return r.rowCount ?? 0;
+  }
 }
 
 /** Used when there's no DATABASE_URL (local demo, tests). Lost on restart. */
@@ -107,6 +113,11 @@ export class MemoryChatStore implements ChatStore {
     const t = this.threads.get(threadId);
     if (!t || t.ownerId !== ownerId) return false;
     return this.threads.delete(threadId);
+  }
+  async deleteAllThreads(ownerId: string) {
+    let n = 0;
+    for (const [id, t] of this.threads) if (t.ownerId === ownerId && this.threads.delete(id)) n++;
+    return n;
   }
 }
 
