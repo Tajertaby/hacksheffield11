@@ -1,5 +1,6 @@
 "use client";
 
+/** Display mastery and recent practice for personal lectures. */
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { masteryStatus } from "@/shared/contract";
@@ -60,6 +61,7 @@ function Trend({ days }: { days: LectureProgress["days"] }) {
   );
 }
 
+/** Refresh learner progress as new practice arrives. */
 export default function LiveProgress() {
   const [data, setData] = useState<ProgressData | null>(null);
   const [error, setError] = useState("");
@@ -120,7 +122,7 @@ export default function LiveProgress() {
 
   if (!data && !error) return <p className="text-zinc-500">Loading your progress…</p>;
 
-  const lectures = data?.lectures ?? [];
+  const lectures = data?.lectures.filter((lecture) => lecture.lectureId !== DEMO_LECTURE_ID) ?? [];
   const sessions = lectures.reduce((n, l) => n + l.sessions, 0);
   const caught = lectures.reduce((n, l) => n + l.mistakesCaught, 0);
   const planted = caught + lectures.reduce((n, l) => n + l.mistakesMissed, 0);
@@ -146,8 +148,8 @@ export default function LiveProgress() {
             every planted mistake you catch is counted.
           </p>
           <div className="flex flex-wrap gap-3">
-            <Link href={`/teach/${DEMO_LECTURE_ID}`} className="btn btn-primary min-h-11">
-              Teach the demo lecture
+            <Link href="/current-lesson" className="btn btn-primary min-h-11">
+              Open current lesson
             </Link>
             <Link href="/progress/sample" className="btn btn-secondary min-h-11">
               See a sample learner

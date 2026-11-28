@@ -1,8 +1,11 @@
 "use client";
 
+/** Capture short microphone answers for server-side transcription. */
+
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { stopSpeaking } from "@/lib/client/api";
 
+/** Open the recorder automatically in hands-free mode and submit after a pause. */
 export default function RecordedAnswer({
   onText,
   handsFree = false,
@@ -122,7 +125,9 @@ export default function RecordedAnswer({
         </p>
       )}
       <p className="text-center text-xs">
-        Record up to two minutes. Gemini transcribes the audio so you can review your answer before sending.
+        {handsFree
+          ? "Pause after speaking to send your answer."
+          : "Record up to two minutes. Gemini transcribes the audio so you can review your answer before sending."}
       </p>
       {error && (
         <p role="alert" className="text-sm text-red-600">

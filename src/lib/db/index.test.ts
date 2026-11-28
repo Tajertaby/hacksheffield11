@@ -8,6 +8,8 @@ import { MemoryDb } from "./memory";
 const pg = vi.hoisted(() => ({ db: {} as Record<string, ReturnType<typeof vi.fn>> }));
 vi.mock("./postgres", () => ({ PostgresDb: { fromUrl: () => pg.db } }));
 
+const uploaded = { ...demoPack, lectureId: "uploaded-lesson" };
+
 const METHODS = [
   "saveStudyPack",
   "getStudyPack",
@@ -64,32 +66,42 @@ describe("getDb", () => {
     });
     const db = freshDb();
 
-    const s = await db.createSession("u1", demoPack.lectureId);
+    await db.saveStudyPack(uploaded);
+    const s = await db.createSession("u1", uploaded.lectureId);
     await db.logTeachEvent({
       time: new Date().toISOString(),
       sessionId: s.sessionId,
       userId: "u1",
-      lectureId: demoPack.lectureId,
+      lectureId: uploaded.lectureId,
       conceptId: "hashing",
       eventType: "explained",
       score: 0.8,
     });
-    expect(await db.getStudyPack(demoPack.lectureId)).toEqual(demoPack);
+    expect(await db.getStudyPack(uploaded.lectureId)).toEqual(uploaded);
     expect(await db.getSessionEvents(s.sessionId)).toHaveLength(1);
     expect((await db.getGapReport(s.sessionId))?.concepts[0].mastery).toBe(0.8);
     expect(pg.db.createSession).toHaveBeenCalled();
   });
 
-  it("prefers Postgres when it answers", async () => {
-    const stored = { ...demoPack, title: "From Postgres" };
-    fakePostgres((m) => async () => (m === "getStudyPack" ? stored : null));
-    expect(await freshDb().getStudyPack(demoPack.lectureId)).toBe(stored);
+  it("keeps the retired demo unavailable even when Postgres still has its row", async () => {
+    fakePostgres(() => async () => demoPack);
+    expect(await freshDb().getStudyPack(demoPack.lectureId)).toBeNull();
   });
 
-  it("falls through to memory when Postgres has no row (e.g. the demo pack wasn't seeded)", async () => {
-    fakePostgres(() => async () => null);
+  it("prefers Postgres when it answers", async () => {
+    const stored = { ...uploaded, title: "From Postgres" };
+    fakePostgres((m) => async () => (m === "getStudyPack" ? stored : null));
+    expect(await freshDb().getStudyPack(uploaded.lectureId)).toBe(stored);
+  });
+
+  it("reads a fallback upload when Postgres has no row", async () => {
+    fakePostgres((method) => async () => {
+      if (method === "saveStudyPack") throw new Error("offline");
+      return null;
+    });
     const db = freshDb();
-    expect(await db.getStudyPack(demoPack.lectureId)).toEqual(demoPack);
+    await db.saveStudyPack(uploaded);
+    expect(await db.getStudyPack(uploaded.lectureId)).toEqual(uploaded);
     expect(await db.getStudyPack("nope")).toBeNull();
     expect(await db.getSession("nope")).toBeNull();
   });

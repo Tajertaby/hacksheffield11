@@ -52,7 +52,7 @@ jobs:
       - name: Smoke test the app
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          npm start > server.log 2>&1 &
+          CLUELESS_SMOKE_FIXTURE=1 npm start > server.log 2>&1 &
           fail() { echo "::error::$1"; cat server.log; exit 1; }
 
           for i in {1..30}; do
@@ -60,15 +60,15 @@ jobs:
             sleep 1
           done
           curl -fsS -o /dev/null http://localhost:3000/ || fail "home page didn't load"
-          curl -fsS -o /dev/null http://localhost:3000/teach/demo-hash-maps || fail "teach page didn't load"
+          curl -fsS -o /dev/null http://localhost:3000/current-lesson || fail "teach page didn't load"
 
           session=$(curl -fsS -X POST http://localhost:3000/api/sessions \
             -H 'content-type: application/json' \
-            -d '{"userId":"ci","lectureId":"demo-hash-maps"}' | jq -r .sessionId) || fail "couldn't create a session"
+            -d '{"userId":"ci","lectureId":"ci-practice"}' | jq -r .sessionId) || fail "couldn't create a session"
 
           curl -fsS -X POST http://localhost:3000/api/turn \
             -H 'content-type: application/json' \
-            -d "{\"sessionId\":\"$session\",\"userId\":\"ci\",\"lectureId\":\"demo-hash-maps\",\"conceptId\":\"hashing\",\"studentText\":\"A hash function turns a key into an integer\"}" \
+            -d "{\"sessionId\":\"$session\",\"userId\":\"ci\",\"lectureId\":\"ci-practice\",\"conceptId\":\"hashing\",\"studentText\":\"A hash function turns a key into an integer\"}" \
             | jq -e '.move == "planted_mistake"' > /dev/null || fail "first turn didn't plant a mistake"
 
           curl -fsS "http://localhost:3000/api/report?sessionId=$session" \

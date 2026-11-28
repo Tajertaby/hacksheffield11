@@ -1,5 +1,7 @@
 "use client";
 
+/** Coordinate lecture practice, including the transition from tutor to novice. */
+
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -21,7 +23,7 @@ import { isLocalSession, localCreateSession, localTurn, rememberTurn } from "@/l
 import { earcon, isRepeatCommand, primeAudio, useWakeLock } from "@/lib/client/pocket";
 import { useOnline } from "@/lib/client/useOnline";
 import { useSpeechRecognition } from "@/lib/client/useSpeechRecognition";
-import { demoPack } from "@/shared/fixtures/demo-pack";
+
 import PocketView, { type PocketState } from "./PocketView";
 import SpeakerIcon from "./SpeakerIcon";
 import RecordedAnswer from "./RecordedAnswer";
@@ -60,6 +62,7 @@ interface LogEntry {
   tag?: "planted" | "caught" | "offline";
 }
 
+/** Keep the chosen character and input settings when starting the graded teaching session. */
 export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [pack, setPack] = useState<StudyPack | null>(null);
   const [turnStatus, setTurnStatus] = useState("Thinking");
@@ -132,7 +135,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   // The student can answer while Clueless is still talking; answering cuts it off.
   const canTalk = phase === "your_turn" || (phase === "speaking" && !finalReply);
 
-  useWakeLock(pocket && phase !== "ready");
+  useWakeLock(pocket && (tutoring || phase !== "ready"));
 
   const { listening, transcript, stop: sttStop } = stt;
   useEffect(() => {
@@ -144,7 +147,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     return () => clearTimeout(t);
   }, [pocket, listening, transcript, sttStop]);
 
-  // Load the study pack: API → local cache → bundled demo pack.
+  // Load the study pack: API → local cache.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -154,7 +157,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       } catch {
         setOffline(true);
       }
-      p ??= getCachedPack(lectureId) ?? (lectureId === demoPack.lectureId ? demoPack : null);
+      p ??= getCachedPack(lectureId);
       if (cancelled) return;
       if (!p) return setPhase("not_found");
       cachePack(p);
@@ -298,10 +301,11 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     const intro = opener(pack.title, first.name.toLowerCase());
     if (tutorCompleted !== undefined) {
       const character = getVoice(voiceKey).name;
-      setHandoff(
+      const transition =
         (tutorCompleted ? "You’ve got it. You’re ready to teach. " : "") +
-          `${character} missed this lecture. Can you walk them through it?`,
-      );
+        `${character} missed this lecture. Can you walk them through it?`;
+      setHandoff(transition);
+      if (pocketRef.current) await speakText(transition);
       setTutoring(false);
     }
     setSessionId(sid);
@@ -495,7 +499,15 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   );
 
   if (tutoring)
-    return <LectureTutor pack={pack} character={voiceName} onStart={(completed) => void start(completed)} />;
+    return (
+      <LectureTutor
+        pocket={pocket}
+        onPocket={setPocketMode}
+        pack={pack}
+        character={voiceName}
+        onStart={(completed) => void start(completed)}
+      />
+    );
   if (inlineReport && sessionId) return <ReportView sessionId={sessionId} />;
 
   if (pocket && phase !== "ready") {

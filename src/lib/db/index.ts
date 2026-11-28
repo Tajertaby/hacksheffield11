@@ -1,6 +1,7 @@
 // getDb(): Postgres when DATABASE_URL is set, else in-memory. If Postgres errors at runtime,
 // each call falls back to the in-memory db so the demo never dies (writes made during an
 // outage live only in memory).
+import { DEMO_LECTURE_ID } from "@/shared/fixtures/demo-pack";
 import type { Db } from "@/shared/contract";
 import { GuestDb } from "./guest";
 import { MemoryDb } from "./memory";
@@ -50,9 +51,9 @@ class ResilientDb implements AppDb {
     await this.fallback.deleteUserData(userId);
     return deleted;
   };
-  // Reads also consult the fallback when Postgres has no row (e.g. the session was created during an outage,
-  // or the demo pack hasn't been seeded).
-  getStudyPack = async (id: string) => (await this.run("getStudyPack", id)) ?? this.fallback.getStudyPack(id);
+  // Existing historical reports remain readable, but the retired pack cannot start new practice.
+  getStudyPack = async (id: string) =>
+    id === DEMO_LECTURE_ID ? null : ((await this.run("getStudyPack", id)) ?? this.fallback.getStudyPack(id));
   getSession = async (id: string) => (await this.run("getSession", id)) ?? this.fallback.getSession(id);
   getGapReport = async (id: string) => (await this.run("getGapReport", id)) ?? this.fallback.getGapReport(id);
 }
@@ -68,6 +69,7 @@ export function getGuestDb(): AppDb {
   return g.__cluelessGuestDb;
 }
 
+/** Choose the available lecture store for this server process. */
 export function getDb(): AppDb {
   if (
     typeof g.__cluelessDb?.deleteUserLecture !== "function" ||

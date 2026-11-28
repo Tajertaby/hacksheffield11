@@ -1,5 +1,7 @@
+/** Fallback page served when the requested route is unavailable offline. */
 import SavedLectures from "@/components/offline/SavedLectures";
 
+/** Identify the offline fallback in the browser tab. */
 export const metadata = { title: "Offline · Clueless" };
 
 // Served by the service worker for any page that isn't cached while you're offline.

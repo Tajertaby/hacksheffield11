@@ -1,6 +1,7 @@
+/** Introduce lecture practice and link students to their study packs. */
 import { getImageProps } from "next/image";
 import Link from "next/link";
-import { demoPack } from "@/shared/fixtures/demo-pack";
+
 import SavedLectures from "@/components/offline/SavedLectures";
 
 const SESSION = [
@@ -74,8 +75,8 @@ function MarkedScript() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img {...avatar} alt="" className="size-12 rounded-full bg-violet-100 p-1" />
         <span>
-          <span className="block text-sm text-zinc-600">Demo lecture</span>
-          <strong className="text-xl">{demoPack.title}</strong>
+          <span className="block text-sm text-zinc-600">Example feedback</span>
+          <strong className="text-xl">Hash maps</strong>
         </span>
       </figcaption>
       <blockquote className="mt-6 text-xl leading-snug font-bold">
@@ -86,15 +87,16 @@ function MarkedScript() {
         A hash function finds the bucket. The keys can be in any order.
       </p>
       <Link
-        href={`/teach/${demoPack.lectureId}`}
+        href="/current-lesson"
         className="mt-5 inline-flex min-h-11 items-center gap-2 font-bold underline decoration-rule underline-offset-4"
       >
-        Teach the demo lecture <span aria-hidden>→</span>
+        Open current lesson <span aria-hidden>→</span>
       </Link>
     </figure>
   );
 }
 
+/** Show how teaching works and surface lectures saved on this device. */
 export default function Home() {
   return (
     <main className="page flex flex-col gap-12 sm:gap-16">

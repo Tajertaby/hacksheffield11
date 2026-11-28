@@ -1,13 +1,22 @@
-// Always contains the demo pack so the demo works with zero setup.
+// In-memory backing for guest and offline-service practice.
 import type { Db, GapReport, Session, StudyPack, TeachEvent } from "@/shared/contract";
 import { buildGapReport } from "@/shared/engine";
 import { demoPack } from "@/shared/fixtures/demo-pack";
 import { bucketDaily, PROGRESS_DAYS, type ProgressReader } from "./progress";
 
+/** Keep study packs and practice events available without Postgres. */
 export class MemoryDb implements Db, ProgressReader {
-  private packs = new Map<string, StudyPack>([[demoPack.lectureId, demoPack]]);
+  private packs = new Map<string, StudyPack>();
   private sessions = new Map<string, Session>();
   private events: TeachEvent[] = [];
+
+  constructor() {
+    if (process.env.NODE_ENV === "test") this.packs.set(demoPack.lectureId, demoPack);
+    else if (process.env.CLUELESS_SMOKE_FIXTURE === "1") {
+      const pack = { ...demoPack, lectureId: "ci-practice" };
+      this.packs.set(pack.lectureId, pack);
+    }
+  }
 
   async saveStudyPack(pack: StudyPack) {
     this.packs.set(pack.lectureId, pack);

@@ -1,16 +1,24 @@
 "use client";
 
+/** Keep tutor dialogue and evidence separate from the novice teaching assessment. */
+
 import { useEffect, useRef, useState } from "react";
+import TutorPocket from "./TutorPocket";
 import type { StudyPack } from "@/shared/contract";
 import { noEvidence, openingQuestion, type TutorEvidence, type TutorMessage, type TutorReply } from "@/shared/tutor";
 
+/** Track the current topic across typed and hands-free turns until the student switches roles. */
 export default function LectureTutor({
   pack,
   character,
   onStart,
+  pocket,
+  onPocket,
 }: {
   pack: StudyPack;
   character: string;
+  pocket: boolean;
+  onPocket: (enabled: boolean) => void;
   onStart: (completed: boolean) => void;
 }) {
   const [index, setIndex] = useState(0);
@@ -36,14 +44,15 @@ export default function LectureTutor({
     setBusy(true);
     onStart(completed);
   }
-  async function answer(event: React.FormEvent) {
-    event.preventDefault();
-    if (!draft.trim() || active.current || leaving.current) return;
+  async function answer(raw: string) {
+    const text = raw.trim().slice(0, 2400);
+    if (!text || active.current || leaving.current) return;
     const controller = new AbortController();
     active.current = controller;
-    const dialogue: TutorMessage[] = [...messages, { role: "student", text: draft.trim() }];
+    const dialogue: TutorMessage[] = [...messages, { role: "student", text }];
     setBusy(true);
     setError("");
+    setDraft(text);
     try {
       const result = await fetch("/api/tutor", {
         method: "POST",
@@ -80,6 +89,20 @@ export default function LectureTutor({
       if (!controller.signal.aborted) setBusy(false);
     }
   }
+  if (pocket)
+    return (
+      <TutorPocket
+        key={`${index}-${messages.length}-${busy}`}
+        pack={pack}
+        index={index}
+        prompt={messages[messages.length - 1].text}
+        busy={busy}
+        error={error}
+        onAnswer={answer}
+        onReady={() => switchRoles(false)}
+        onExit={() => onPocket(false)}
+      />
+    );
   return (
     <main className="page max-w-2xl space-y-5">
       <header>
@@ -87,6 +110,9 @@ export default function LectureTutor({
           {pack.title} · Topic {index + 1} of {pack.concepts.length}
         </p>
         <h1 className="text-3xl font-bold">Learn with the tutor</h1>
+        <button className="btn btn-secondary my-2" onClick={() => onPocket(true)}>
+          Pocket mode
+        </button>
         <p className="mt-1 font-semibold">{topic.name}</p>
       </header>
       <div role="log" aria-label="Tutor conversation" className="max-h-[48dvh] space-y-3 overflow-auto">
@@ -98,7 +124,13 @@ export default function LectureTutor({
         ))}
         <div ref={end} />
       </div>
-      <form onSubmit={answer} className="space-y-2">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void answer(draft);
+        }}
+        className="space-y-2"
+      >
         <label className="field">
           Your answer
           <textarea

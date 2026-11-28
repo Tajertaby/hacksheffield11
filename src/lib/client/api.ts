@@ -1,3 +1,4 @@
+/** Client requests for lecture practice, uploads, and speech. */
 import type { GapReport, Session, StudyPack, TurnRequest, TurnResponse } from "@/shared/contract";
 import type { Progress } from "@/lib/db/progress";
 import { demoPack } from "@/shared/fixtures/demo-pack";
@@ -5,6 +6,7 @@ import { getVoice, type VoiceKey } from "@/shared/voices";
 import { mockCreateSession, mockGetReport, mockGetStudyPack, mockTurn } from "./mock";
 import { getVoicePref } from "./voice-pref";
 
+/** Enable the simulated API during local development. */
 export const MOCK = process.env.NEXT_PUBLIC_MOCK_API === "true";
 
 async function json<T>(res: Response): Promise<T> {
@@ -13,6 +15,7 @@ async function json<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Retrieve the selected lecture before practice. */
 export async function getStudyPack(lectureId: string): Promise<StudyPack | null> {
   if (MOCK) return mockGetStudyPack(lectureId);
   const res = await fetch(`/api/lectures/${encodeURIComponent(lectureId)}`);
@@ -44,7 +47,16 @@ export function uploadLecture(
         onProgress?.(p);
         if (p >= 1) {
           clearInterval(t);
-          setTimeout(() => resolve(demoPack), 2500);
+          setTimeout(
+            () =>
+              resolve({
+                ...demoPack,
+                lectureId: crypto.randomUUID(),
+                title: String(form.get("title") || "Practice lecture"),
+                createdAt: new Date().toISOString(),
+              }),
+            2500,
+          );
         }
       }, 200);
     });
@@ -81,6 +93,7 @@ export function uploadLecture(
   });
 }
 
+/** Start a teaching session for the selected pack. */
 export async function createSession(userId: string, lectureId: string): Promise<Session> {
   if (MOCK) return mockCreateSession(userId, lectureId);
   return json(
@@ -92,6 +105,7 @@ export async function createSession(userId: string, lectureId: string): Promise<
   );
 }
 
+/** Submit an explanation and report grading progress to the learner. */
 export async function sendTurn(req: TurnRequest, onStatus?: (stage: string) => void): Promise<TurnResponse> {
   if (MOCK) return mockTurn(req);
   const res = await fetch("/api/turn", {
@@ -124,6 +138,7 @@ export async function sendTurn(req: TurnRequest, onStatus?: (stage: string) => v
   }
 }
 
+/** Retrieve the assessment for a finished session. */
 export async function getReport(sessionId: string): Promise<GapReport> {
   if (MOCK) return mockGetReport(sessionId);
   return json(await fetch(`/api/report?sessionId=${encodeURIComponent(sessionId)}`));
@@ -176,6 +191,7 @@ async function fetchTts(text: string, voice: VoiceKey): Promise<string | null> {
 
 // The language Clueless speaks in (BCP 47), set by the teach page from the lecture's language.
 let speechLanguage = "en-GB";
+/** Match spoken practice to the lecture language. */
 export function setSpeechLanguage(tag: string) {
   speechLanguage = tag;
 }
