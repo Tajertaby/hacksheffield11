@@ -6,7 +6,7 @@ export const metadata = { title: "Offline · Clueless" };
 export default function OfflinePage() {
   return (
     <main className="page max-w-2xl">
-      <h1 className="text-3xl font-bold tracking-tight">You&apos;re off the grid 📴</h1>
+      <h1 className="text-3xl font-extrabold tracking-tight">You&apos;re off the grid 📴</h1>
       <p className="mt-2 mb-6 text-zinc-600 dark:text-zinc-400">
         That page isn&apos;t saved on this device. You can still teach Clueless any lecture below. It&apos;ll grade you
         on your device and give you a gap report.

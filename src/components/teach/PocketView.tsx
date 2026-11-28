@@ -59,8 +59,8 @@ export default function PocketView({
     <div className="fixed inset-0 z-50 flex flex-col bg-black text-white">
       <header className="flex items-center justify-between p-4">
         <div>
-          <p className="text-xs tracking-wide text-zinc-400 uppercase">
-            Pocket mode · {Math.min(doneCount + 1, pack.concepts.length)}/{pack.concepts.length}
+          <p className="text-sm text-zinc-400">
+            Pocket mode, idea {Math.min(doneCount + 1, pack.concepts.length)} of {pack.concepts.length}
           </p>
           <p className="text-lg font-semibold">{concept?.name}</p>
         </div>

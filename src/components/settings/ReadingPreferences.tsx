@@ -53,7 +53,7 @@ export default function ReadingPreferences() {
           <label key={k} className="flex items-center gap-2">
             <input
               type="checkbox"
-              className="h-4 w-4 accent-indigo-600"
+              className="h-4 w-4 accent-ink"
               checked={selected.includes(k)}
               onChange={() => toggle(k)}
             />

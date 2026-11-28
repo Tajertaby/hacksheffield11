@@ -19,20 +19,21 @@ export default function SavedLectures({ refreshKey }: { refreshKey?: unknown }) 
 
   return (
     <section aria-labelledby="saved-heading">
-      <h2 id="saved-heading" className="mb-3 text-sm font-semibold tracking-wide text-zinc-500 uppercase">
+      <h2 id="saved-heading" className="sr-only">
         Saved on this device
       </h2>
-      <ul className="flex flex-col gap-2">
+      <ul className="border-t-2 border-ink">
         {items.map((p) => (
-          <li key={p.lectureId}>
+          <li key={p.lectureId} className="border-b border-rule">
             <Link
               href={`/teach/${encodeURIComponent(p.lectureId)}`}
-              className="card flex items-center justify-between gap-3 px-4 py-3 transition hover:border-indigo-300 hover:shadow-md dark:hover:border-indigo-700"
+              className="group flex items-baseline justify-between gap-4 py-4"
             >
-              <span className="font-medium">{p.title}</span>
-              <span className="text-xs text-zinc-500">
-                {p.lectureId === DEMO_LECTURE_ID ? "demo · " : ""}
-                {p.concepts.length} concepts
+              <span className="font-bold text-ink group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4">
+                {p.title}
+              </span>
+              <span className="shrink-0 text-sm text-zinc-500">
+                {p.concepts.length} ideas{p.lectureId === DEMO_LECTURE_ID ? ", sample lecture" : ""}
               </span>
             </Link>
           </li>

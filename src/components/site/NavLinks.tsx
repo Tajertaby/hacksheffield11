@@ -10,8 +10,9 @@ const NAV = [
   { href: "/progress", label: "Progress", match: "/progress" },
 ];
 
-const base = "btn btn-ghost px-3 py-2";
-const activeStyle = "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100";
+const base = "px-1 py-2 font-semibold text-zinc-600 hover:text-ink";
+// The current page is underlined like a ruled line, not boxed.
+const activeStyle = "text-ink underline decoration-pen decoration-2 underline-offset-[6px]";
 
 /** Plain links: the static fallback before the current path is known. */
 export function StaticNavLinks() {

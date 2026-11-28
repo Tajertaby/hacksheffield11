@@ -340,12 +340,12 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-3xl flex-col">
-      <header className="border-b border-zinc-200 px-4 py-4 sm:px-6 dark:border-zinc-800">
+      <header className="border-b border-rule px-5 pt-4 pb-3 sm:px-8">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <div className="min-w-0">
-              <p className="eyebrow">Teaching Clueless</p>
-              <h1 className="truncate text-lg font-bold tracking-tight">{pack.title}</h1>
+              <h1 className="truncate text-lg font-extrabold tracking-tight">{pack.title}</h1>
+              <p className="text-sm text-zinc-500">You&apos;re teaching Clueless</p>
             </div>
           </div>
           <div className="flex items-center gap-2 text-sm">
@@ -370,19 +370,19 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
             </button>
           </div>
         </div>
-        <ol className="mt-3 flex gap-2" aria-label="Concepts">
+        <ol className="mt-4 flex gap-3" aria-label="Ideas in this lecture">
           {pack.concepts.map((c, i) => {
             const state = done.has(c.id) ? "done" : i === currentIdx ? "current" : "todo";
             return (
               <li
                 key={c.id}
                 aria-current={state === "current" ? "step" : undefined}
-                className={`flex-1 truncate rounded-full px-3 py-1 text-center text-xs ${
+                className={`flex-1 truncate border-b-[3px] pb-1.5 text-sm ${
                   state === "done"
-                    ? "bg-emerald-100 text-emerald-800"
+                    ? "border-tick font-semibold text-tick"
                     : state === "current"
-                      ? "bg-indigo-600 text-white"
-                      : "bg-zinc-100 text-zinc-500 dark:bg-zinc-900"
+                      ? "border-ink font-bold text-ink"
+                      : "border-rule text-zinc-500"
                 }`}
               >
                 {state === "done" ? "✓ " : ""}
@@ -445,10 +445,8 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               <li key={i} className={`flex flex-col ${m.role === "student" ? "items-end" : "items-start"}`}>
                 <span className="mb-1 text-xs text-zinc-500">{m.role === "student" ? "You" : voiceName}</span>
                 <p
-                  className={`max-w-[85%] rounded-2xl px-4 py-2 ${
-                    m.role === "student"
-                      ? "rounded-tr-sm bg-indigo-600 text-white"
-                      : "rounded-tl-sm bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
+                  className={`max-w-[85%] rounded-md px-4 py-2.5 ${
+                    m.role === "student" ? "bg-ink text-white" : "border border-rule bg-white text-ink"
                   }`}
                 >
                   {m.text}
@@ -511,7 +509,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                     aria-pressed={stt.listening}
                     aria-label={stt.listening ? "Stop and send" : "Start talking"}
                     className={`flex h-20 w-20 items-center justify-center rounded-full text-3xl transition disabled:opacity-40 ${
-                      stt.listening ? "animate-pulse bg-red-600 text-white" : "bg-indigo-600 text-white"
+                      stt.listening ? "animate-pulse bg-red-600 text-white" : "bg-ink text-white"
                     }`}
                   >
                     {stt.listening ? "■" : "🎙️"}

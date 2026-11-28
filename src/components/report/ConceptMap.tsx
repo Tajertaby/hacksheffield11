@@ -14,7 +14,7 @@ function ConceptNodeView({ data }: NodeProps<ConceptNode>) {
       <Handle type="target" position={Position.Left} className="!opacity-0" />
       <p className="text-sm leading-tight font-semibold">{c.name}</p>
       <p className="mt-1 text-xs">
-        {s.icon} {Math.round(c.mastery * 100)}% · {s.label}
+        {s.icon} {Math.round(c.mastery * 100)}% {s.label}
       </p>
       <Handle type="source" position={Position.Right} className="!opacity-0" />
     </div>
