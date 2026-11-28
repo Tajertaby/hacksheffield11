@@ -34,11 +34,7 @@ export interface ChatMessage {
   text: string;
 }
 
-export type TurnMove =
-  | "naive_question"
-  | "planted_mistake"
-  | "understood"
-  | "session_complete";
+export type TurnMove = "naive_question" | "planted_mistake" | "understood" | "session_complete";
 
 export type FactStatus = "covered" | "missing" | "wrong";
 
@@ -67,12 +63,7 @@ export interface TurnResponse {
   grade: TurnGrade;
 }
 
-export type TeachEventType =
-  | "explained"
-  | "missed_fact"
-  | "caught_mistake"
-  | "fell_for_mistake"
-  | "understood";
+export type TeachEventType = "explained" | "missed_fact" | "caught_mistake" | "fell_for_mistake" | "understood";
 
 export interface TeachEvent {
   time: string; // ISO timestamp

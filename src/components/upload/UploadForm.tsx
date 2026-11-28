@@ -145,10 +145,14 @@ export default function UploadForm() {
   if (phase === "done" && pack) {
     return (
       <div className="flex flex-col gap-5">
-        <div className="rounded-xl bg-emerald-50 p-4 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" role="status">
+        <div
+          className="rounded-xl bg-emerald-50 p-4 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
+          role="status"
+        >
           <p className="font-semibold">Study pack ready: {pack.title}</p>
           <p className="text-sm">
-            {pack.concepts.length} concepts from {formatTime(pack.durationSec)} of lecture. Saved on this device for offline use.
+            {pack.concepts.length} concepts from {formatTime(pack.durationSec)} of lecture. Saved on this device for
+            offline use.
           </p>
         </div>
         <ol className="flex flex-col gap-2">
@@ -238,7 +242,10 @@ export default function UploadForm() {
           )}
           {phase === "processing" && (
             <div className="flex items-center gap-3 text-sm">
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-blue-600" aria-hidden />
+              <span
+                className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-blue-600"
+                aria-hidden
+              />
               <span>{PROCESSING_STEPS[step]} This can take a minute or two.</span>
             </div>
           )}

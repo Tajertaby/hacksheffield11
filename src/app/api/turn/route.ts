@@ -15,7 +15,10 @@ export async function POST(request: Request) {
 
   try {
     const started = Date.now();
-    const res = await runTurn({ ...body, history: body.history ?? [], pendingMistake: body.pendingMistake ?? null }, getDb());
+    const res = await runTurn(
+      { ...body, history: body.history ?? [], pendingMistake: body.pendingMistake ?? null },
+      getDb(),
+    );
     console.log(`[turn] ${res.move} in ${Date.now() - started}ms`);
     return NextResponse.json(res);
   } catch (err) {

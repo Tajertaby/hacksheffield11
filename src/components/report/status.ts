@@ -1,7 +1,10 @@
 import type { MasteryStatus } from "@/shared/contract";
 
 // Every status has a text label and an icon too, so colour is never the only signal.
-export const STATUS_STYLE: Record<MasteryStatus, { label: string; icon: string; node: string; pill: string; bar: string }> = {
+export const STATUS_STYLE: Record<
+  MasteryStatus,
+  { label: string; icon: string; node: string; pill: string; bar: string }
+> = {
   red: {
     label: "Needs work",
     icon: "✗",

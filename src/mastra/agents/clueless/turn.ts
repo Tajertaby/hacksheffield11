@@ -3,7 +3,15 @@
 // step could pick this turn; TS then picks the move and its reply.
 import { z } from "zod";
 import type { Db, TurnMove, TurnRequest, TurnResponse } from "@/shared/contract";
-import { conceptProgress, decide, eventsForTurn, heuristicGrade, plantLine, scoreOf, type DecideInput } from "@/shared/engine";
+import {
+  conceptProgress,
+  decide,
+  eventsForTurn,
+  heuristicGrade,
+  plantLine,
+  scoreOf,
+  type DecideInput,
+} from "@/shared/engine";
 import { fastGoogleOptions, hasGeminiKey } from "@/shared/gemini";
 import { cluelessAgent } from "./agent";
 
@@ -23,9 +31,15 @@ export class TurnError extends Error {
 
 /** Keep spoken replies to Clueless's rule: at most 2 short sentences. */
 export function clampReply(text: string): string {
-  const clean = text.replace(/[*_#`]/g, "").replace(/\s+/g, " ").trim();
+  const clean = text
+    .replace(/[*_#`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
   const sentences = clean.match(/[^.!?]+[.!?]+["')\]]?|[^.!?]+$/g) ?? [clean];
-  return sentences.slice(0, 2).map((s) => s.trim()).join(" ");
+  return sentences
+    .slice(0, 2)
+    .map((s) => s.trim())
+    .join(" ");
 }
 
 function replySchema(moves: Set<TurnMove>) {
@@ -77,7 +91,9 @@ export async function runTurn(req: TurnRequest, db: Db): Promise<TurnResponse> {
       `CURRENT TOPIC: ${concept.name}`,
       `KEY FACTS (grade these, return them verbatim and in order):`,
       ...concept.keyFacts.map((f, i) => `${i + 1}. ${f}`),
-      req.pendingMistake ? `PENDING PLANTED MISTAKE (you said this last turn): "${req.pendingMistake}"` : `PENDING PLANTED MISTAKE: none`,
+      req.pendingMistake
+        ? `PENDING PLANTED MISTAKE (you said this last turn): "${req.pendingMistake}"`
+        : `PENDING PLANTED MISTAKE: none`,
       possible.has("planted_mistake") && misconception ? `MISCONCEPTION TO PLANT if asked: "${misconception}"` : "",
       next ? `NEXT TOPIC: ${next.name}` : "",
       ``,
@@ -120,7 +136,8 @@ export async function runTurn(req: TurnRequest, db: Db): Promise<TurnResponse> {
   const plantedMistake = move === "planted_mistake" ? misconception : null;
 
   const fallbackReply: Record<TurnMove, string> = {
-    naive_question: concept.naiveQuestions[(turn - 1) % Math.max(1, concept.naiveQuestions.length)] ?? "Wait, how does that work?",
+    naive_question:
+      concept.naiveQuestions[(turn - 1) % Math.max(1, concept.naiveQuestions.length)] ?? "Wait, how does that work?",
     planted_mistake: plantLine(misconception ?? ""),
     understood: `Ahh, that makes sense now. So what's the deal with ${next?.name.toLowerCase()}?`,
     session_complete: `Okay, I think I actually get ${pack.title.toLowerCase()} now. Thanks!`,

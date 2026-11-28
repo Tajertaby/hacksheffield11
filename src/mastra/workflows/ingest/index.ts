@@ -82,9 +82,14 @@ start/end are seconds from the start of the recording; segments must be in order
           ],
         },
       ],
-      { structuredOutput: { schema: z.object({ segments: z.array(segmentSchema) }) }, modelSettings: { temperature: 0 } },
+      {
+        structuredOutput: { schema: z.object({ segments: z.array(segmentSchema) }) },
+        modelSettings: { temperature: 0 },
+      },
     );
-    const transcript = (res.object as { segments: z.infer<typeof segmentSchema>[] }).segments.filter((s) => s.text.trim());
+    const transcript = (res.object as { segments: z.infer<typeof segmentSchema>[] }).segments.filter((s) =>
+      s.text.trim(),
+    );
     if (!transcript.length) throw new Error("Transcription came back empty");
     return { title, slides, transcript };
   },
@@ -101,10 +106,7 @@ const extractConcepts = createStep({
   execute: async ({ inputData }) => {
     const { title, transcript, slides } = inputData;
     const timestamped = transcript.map((s) => `[${Math.round(s.start)}-${Math.round(s.end)}s] ${s.text}`).join("\n");
-    const content: Array<
-      | { type: "text"; text: string }
-      | { type: "file"; data: string; mediaType: string }
-    > = [];
+    const content: Array<{ type: "text"; text: string } | { type: "file"; data: string; mediaType: string }> = [];
     if (slides?.mediaType === "application/pdf") {
       content.push({ type: "file", data: slides.base64, mediaType: slides.mediaType });
     }

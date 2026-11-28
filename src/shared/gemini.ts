@@ -19,10 +19,7 @@ export const hasGeminiKey = () => Boolean(process.env.GEMINI_API_KEY ?? process.
 /** Thinking level for latency-sensitive calls (not every model accepts "minimal"). */
 // Lite models accept "minimal"; full flash models (e.g. 3.8) reject it and need "low".
 const THINKING_LEVEL = (process.env.GEMINI_THINKING_LEVEL || (GEMINI_MODEL_ID.includes("lite") ? "minimal" : "low")) as
-  | "minimal"
-  | "low"
-  | "medium"
-  | "high";
+  "minimal" | "low" | "medium" | "high";
 
 /** Provider options that switch off (or minimise) "thinking" for latency-sensitive calls. */
 export const fastGoogleOptions = {

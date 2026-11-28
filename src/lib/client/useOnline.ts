@@ -12,5 +12,9 @@ const subscribe = (cb: () => void) => {
 
 /** Browser connectivity. Note: true only means a network interface is up, not that the server is reachable. */
 export function useOnline(): boolean {
-  return useSyncExternalStore(subscribe, () => navigator.onLine, () => true);
+  return useSyncExternalStore(
+    subscribe,
+    () => navigator.onLine,
+    () => true,
+  );
 }

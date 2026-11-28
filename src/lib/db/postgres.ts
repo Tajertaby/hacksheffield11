@@ -27,7 +27,9 @@ export class PostgresDb implements Db {
   }
 
   async getStudyPack(lectureId: string) {
-    const r = await this.pool.query<{ pack: StudyPack }>(`SELECT pack FROM study_packs WHERE lecture_id = $1`, [lectureId]);
+    const r = await this.pool.query<{ pack: StudyPack }>(`SELECT pack FROM study_packs WHERE lecture_id = $1`, [
+      lectureId,
+    ]);
     return r.rows[0]?.pack ?? null;
   }
 
@@ -46,7 +48,12 @@ export class PostgresDb implements Db {
     );
     const row = r.rows[0];
     return row
-      ? { sessionId: row.session_id, userId: row.user_id, lectureId: row.lecture_id, createdAt: row.created_at.toISOString() }
+      ? {
+          sessionId: row.session_id,
+          userId: row.user_id,
+          lectureId: row.lecture_id,
+          createdAt: row.created_at.toISOString(),
+        }
       : null;
   }
 

@@ -51,7 +51,8 @@ function templateReply(move: TurnMove, pack: StudyPack, idx: number, turn: numbe
   const concept = pack.concepts[idx];
   const next = pack.concepts[idx + 1];
   if (move === "planted_mistake" && plant) return plantLine(plant);
-  if (move === "understood" && next) return `Ahh, that makes sense now. So what's the deal with ${next.name.toLowerCase()}?`;
+  if (move === "understood" && next)
+    return `Ahh, that makes sense now. So what's the deal with ${next.name.toLowerCase()}?`;
   if (move === "session_complete") return `Okay, I think I actually get ${pack.title.toLowerCase()} now. Thanks!`;
   const qs = concept.naiveQuestions.length ? concept.naiveQuestions : ["Wait, can you say that another way?"];
   return qs[(turn - 1) % qs.length];
@@ -59,7 +60,10 @@ function templateReply(move: TurnMove, pack: StudyPack, idx: number, turn: numbe
 
 export function localTurn(pack: StudyPack, req: TurnRequest): TurnResponse {
   const state = load(req.sessionId) ?? { lectureId: pack.lectureId, events: [] };
-  const idx = Math.max(0, pack.concepts.findIndex((c) => c.id === req.conceptId));
+  const idx = Math.max(
+    0,
+    pack.concepts.findIndex((c) => c.id === req.conceptId),
+  );
   const concept = pack.concepts[idx];
   const next = pack.concepts[idx + 1] ?? null;
 

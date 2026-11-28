@@ -13,7 +13,7 @@ function ConceptNodeView({ data }: NodeProps<ConceptNode>) {
   return (
     <div className={`w-44 cursor-pointer rounded-xl border-2 px-3 py-2 text-center shadow-sm ${s.node}`}>
       <Handle type="target" position={Position.Left} className="!opacity-0" />
-      <p className="text-sm font-semibold leading-tight">{c.name}</p>
+      <p className="text-sm leading-tight font-semibold">{c.name}</p>
       <p className="mt-1 text-xs">
         {s.icon} {Math.round(c.mastery * 100)}% · {s.label}
       </p>
@@ -47,7 +47,11 @@ export default function ConceptMap({
   }));
 
   return (
-    <div className="h-64 w-full rounded-xl border border-zinc-200 dark:border-zinc-800" role="img" aria-label="Concept map. The same information is listed below.">
+    <div
+      className="h-64 w-full rounded-xl border border-zinc-200 dark:border-zinc-800"
+      role="img"
+      aria-label="Concept map. The same information is listed below."
+    >
       <ReactFlow
         nodes={nodes}
         edges={edges}

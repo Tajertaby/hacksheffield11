@@ -22,7 +22,10 @@ describe("runTurn (heuristic fallback, in-memory db)", () => {
     const s = await db.createSession("u1", demoPack.lectureId);
     const base = { sessionId: s.sessionId, userId: "u1", lectureId: demoPack.lectureId, conceptId: "hashing" };
 
-    const t1 = await runTurn({ ...base, studentText: "A hash function turns a key into an integer.", history: [], pendingMistake: null }, db);
+    const t1 = await runTurn(
+      { ...base, studentText: "A hash function turns a key into an integer.", history: [], pendingMistake: null },
+      db,
+    );
     expect(t1.move).toBe("planted_mistake");
     expect(t1.plantedMistake).toBe(demoPack.concepts[0].misconceptions[0]);
 
@@ -48,7 +51,18 @@ describe("runTurn (heuristic fallback, in-memory db)", () => {
 
   it("rejects unknown lectures", async () => {
     await expect(
-      runTurn({ sessionId: "x", userId: "u", lectureId: "nope", conceptId: "c", studentText: "hi", history: [], pendingMistake: null }, new MemoryDb()),
+      runTurn(
+        {
+          sessionId: "x",
+          userId: "u",
+          lectureId: "nope",
+          conceptId: "c",
+          studentText: "hi",
+          history: [],
+          pendingMistake: null,
+        },
+        new MemoryDb(),
+      ),
     ).rejects.toThrow(/Unknown lecture/);
   });
 });
