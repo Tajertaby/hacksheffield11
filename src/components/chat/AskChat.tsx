@@ -42,7 +42,7 @@ const headers = () => ({ "x-clueless-user": getUserId() });
 
 async function errorText(response: Response) {
   const data = await response.json().catch(() => null);
-  return (data as { error?: string } | null)?.error ?? "Something went wrong. Try again.";
+  return (data as { error?: { message: string } } | null)?.error?.message ?? "Something went wrong. Try again.";
 }
 
 export default function AskChat() {

@@ -1,3 +1,4 @@
+import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { accountFor, accountPool, type Account } from "@/lib/auth/account";
 import { getDb, getGuestDb } from "@/lib/db";
@@ -8,14 +9,14 @@ const reason = (err: unknown) => (err instanceof Error ? err.message : String(er
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as { userId?: unknown; lectureId?: unknown } | null;
   if (!body?.userId || !body.lectureId) {
-    return NextResponse.json({ error: "userId and lectureId are required" }, { status: 400 });
+    return apiError("userId and lectureId are required", 400);
   }
   if (!isValidId(body.userId) || !isValidId(body.lectureId)) {
-    return NextResponse.json({ error: "Invalid userId or lectureId" }, { status: 400 });
+    return apiError("Invalid userId or lectureId", 400);
   }
   const db = getDb();
   if (!(await db.getStudyPack(body.lectureId))) {
-    return NextResponse.json({ error: "Lecture not found" }, { status: 404 });
+    return apiError("Lecture not found", 404);
   }
 
   // Accounts are optional: if account storage is down, the student keeps teaching signed out
@@ -47,9 +48,7 @@ export async function POST(request: Request) {
       console.error("[sessions] couldn't save an account session, continuing signed out:", reason(err));
     }
   } else if (body.userId.startsWith("acct-")) {
-    return accountsUp
-      ? NextResponse.json({ error: "Sign in required" }, { status: 401 })
-      : NextResponse.json({ error: "Account storage is unavailable" }, { status: 503 });
+    return accountsUp ? apiError("Sign in required", 401) : apiError("Account storage is unavailable", 503);
   }
 
   const anonymousId = body.userId.startsWith("acct-") ? crypto.randomUUID() : body.userId;

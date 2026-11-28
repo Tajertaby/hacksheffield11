@@ -1,5 +1,9 @@
 export type ConceptId = string;
 
+export interface ApiError {
+  error: { code: string; message: string };
+}
+
 export interface TranscriptSegment {
   start: number; // seconds
   end: number; // seconds
@@ -31,11 +35,14 @@ export interface ChatMessage {
   text: string;
 }
 
-export type TurnMove = "naive_question" | "planted_mistake" | "understood" | "session_complete";
+export type CoreTurnMove = "naive_question" | "planted_mistake" | "understood" | "session_complete";
+
+export type TurnMove = CoreTurnMove | "edge_case" | "analogy_hint" | "paused_for_ta";
 
 export type FactStatus = "covered" | "missing" | "wrong";
 
 export interface TurnGrade {
+  confidence?: number | null;
   factStatuses: { fact: string; status: FactStatus }[];
   score: number; // 0..1
   caughtMistake: boolean | null; // null when no mistake was pending
@@ -52,6 +59,9 @@ export interface TurnRequest {
 }
 
 export interface TurnResponse {
+  reviewId?: string;
+  turnId?: string;
+  citations?: { start: number; end: number }[];
   reply: string;
   move: TurnMove;
   conceptId: ConceptId;
@@ -128,4 +138,17 @@ export function formatTime(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
   return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+export interface UserProfile {
+  name: string;
+  interests: string[];
+  style: "short" | "step-by-step" | "examples";
+}
+export interface AgentTrace {
+  step: string;
+  elapsedMs: number;
+}
+export interface TeachingStatus {
+  stage: "grading" | "thinking" | "speaking";
 }

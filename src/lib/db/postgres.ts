@@ -1,3 +1,5 @@
+import { masteryStatus } from "@/shared/contract";
+import { whileMigrating } from "./optional-schema";
 import { Pool } from "pg";
 import type { Db, GapReport, Session, StudyPack, TeachEvent } from "@/shared/contract";
 import { buildGapReport } from "@/shared/engine";
@@ -110,7 +112,22 @@ export class PostgresDb implements Db, ProgressReader {
        FROM teach_events WHERE user_id = $1 ORDER BY time LIMIT 50000`,
       [userId],
     );
+    const coaching = userId.startsWith("acct-")
+      ? (
+          await this.pool
+            .query(
+              `SELECT
+      (SELECT profile FROM learner_preferences WHERE account_id=$1) AS preferences,
+      (SELECT jsonb_agg(t.data) FROM teaching_traces t JOIN sessions USING(session_id) WHERE user_id=$1) AS traces,
+      (SELECT jsonb_agg(to_jsonb(h)) FROM hint_trials h JOIN sessions USING(session_id) WHERE user_id=$1) AS hints,
+      (SELECT jsonb_agg(to_jsonb(r)) FROM teaching_reviews r JOIN sessions USING(session_id) WHERE user_id=$1) AS reviews`,
+              [userId],
+            )
+            .catch(whileMigrating({ rows: [] }))
+        ).rows[0]
+      : undefined;
     return {
+      ...(coaching ? { coaching } : {}),
       sessions: sessions.rows.map((s) => ({
         sessionId: s.session_id,
         lectureId: s.lecture_id,
@@ -218,6 +235,23 @@ export class PostgresDb implements Db, ProgressReader {
     const s = await this.getSession(sessionId);
     if (!s) return null;
     const pack = await this.getStudyPack(s.lectureId);
-    return pack ? buildGapReport(pack, sessionId, await this.getSessionEvents(sessionId)) : null;
+    if (!pack) return null;
+    const report = buildGapReport(pack, sessionId, await this.getSessionEvents(sessionId));
+    if (sessionId.startsWith("acct-")) {
+      const reviewed = await this.pool
+        .query("SELECT concept_id,score FROM teaching_reviews WHERE session_id=$1 AND resolved_at IS NOT NULL", [
+          sessionId,
+        ])
+        .catch(whileMigrating({ rows: [] }));
+      for (const row of reviewed.rows) {
+        const concept = report.concepts.find((c) => c.conceptId === row.concept_id);
+        if (concept) {
+          concept.mastery = row.score;
+          concept.status = masteryStatus(row.score);
+          if (row.score === 1) concept.gaps = [];
+        }
+      }
+    }
+    return report;
   }
 }

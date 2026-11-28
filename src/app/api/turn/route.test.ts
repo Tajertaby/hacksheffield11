@@ -37,7 +37,7 @@ describe("POST /api/turn", () => {
     expect((await post("{nope")).status).toBe(400);
     const res = await post({ ...valid, userId: "", studentText: undefined });
     expect(res.status).toBe(400);
-    expect((await res.json()).error).toBe("Missing userId, studentText");
+    expect((await res.json()).error.message).toBe("Missing userId, studentText");
   });
 
   it("rejects malformed turn shapes before grading", async () => {

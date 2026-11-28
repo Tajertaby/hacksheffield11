@@ -1,3 +1,5 @@
+import { hasTaAccess } from "@/lib/teaching/reviews";
+import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import {
   accountFor,
@@ -40,10 +42,14 @@ export async function GET(request: Request) {
       [account.id],
     );
     const { username, fullName, email, phone, hasPassword } = account;
-    return json({ account: { username, fullName, email, phone, hasPassword }, history: history.rows });
+    return json({
+      account: { username, fullName, email, phone, hasPassword },
+      history: history.rows,
+      ...(hasTaAccess(account.id) ? { teachingAssistant: true } : {}),
+    });
   } catch (err) {
     logFailure("GET /api/account", err);
-    return json({ error: "Accounts are temporarily unavailable." }, 503);
+    return apiError("Accounts are temporarily unavailable.", 503);
   }
 }
 
@@ -63,22 +69,22 @@ const LIMITS = {
 async function changePasswordAction(request: Request, body: Record<string, unknown>) {
   const { currentPassword, newPassword } = body;
   if (typeof currentPassword !== "string" || !currentPassword || currentPassword.length > 128) {
-    return json({ error: "Enter your current password." }, 400);
+    return apiError("Enter your current password.", 400);
   }
   if (typeof newPassword !== "string" || newPassword.length < 12 || newPassword.length > 128) {
-    return json({ error: "Use a new password of 12 to 128 characters." }, 400);
+    return apiError("Use a new password of 12 to 128 characters.", 400);
   }
   if (newPassword === currentPassword) {
-    return json({ error: "Your new password must be different from your current one." }, 400);
+    return apiError("Your new password must be different from your current one.", 400);
   }
   const account = await accountFor(request);
-  if (!account) return json({ error: "Sign in to change your password." }, 401);
+  if (!account) return apiError("Sign in to change your password.", 401);
   const user = "user:" + account.username;
   if (!(await takeAttempt(user, LIMITS.username))) {
-    return json({ error: "Too many attempts. Try again in ten minutes." }, 429);
+    return apiError("Too many attempts. Try again in ten minutes.", 429);
   }
   if ((await changePassword(request, account.id, currentPassword, newPassword)) === "wrong_password") {
-    return json({ error: "Your current password is incorrect." }, 401);
+    return apiError("Your current password is incorrect.", 401);
   }
   await refund(user);
   return json({ ok: true });
@@ -89,7 +95,7 @@ export async function POST(request: Request) {
     request.headers.get("x-clueless-account") !== "1" ||
     !request.headers.get("content-type")?.startsWith("application/json")
   )
-    return json({ error: "Invalid account request." }, 400);
+    return apiError("Invalid account request.", 400);
   const body = await request.json().catch(() => null);
   const action = body?.action;
   try {
@@ -98,44 +104,44 @@ export async function POST(request: Request) {
     if (action === "logout") await endLogin(request);
     else if (action === "rename") {
       const account = await accountFor(request);
-      if (!account) return json({ error: "Sign in to change your username." }, 401);
+      if (!account) return apiError("Sign in to change your username.", 401);
       const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
       if (!USERNAME.test(username)) {
-        return json({ error: "Use a 3–32 character username (letters, numbers, _ or -)." }, 400);
+        return apiError("Use a 3–32 character username (letters, numbers, _ or -).", 400);
       }
       if (username === account.username) return json({ ok: true, username });
       if (!(await takeAttempt("rename:" + account.id, LIMITS.renames))) {
-        return json({ error: "Too many username changes. Try again in ten minutes." }, 429);
+        return apiError("Too many username changes. Try again in ten minutes.", 429);
       }
       if ((await renameAccount(account.id, username)) === "taken") {
-        return json({ error: `The username “${username}” is taken. Try another.` }, 409);
+        return apiError(`The username “${username}” is taken. Try another.`, 409);
       }
       // Renaming keeps you signed in: the login cookie is tied to the account, not the name.
       return json({ ok: true, username });
     } else {
-      if (action !== "register" && action !== "login") return json({ error: "Unknown account action." }, 400);
+      if (action !== "register" && action !== "login") return apiError("Unknown account action.", 400);
       const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
       const password = body.password;
       if (typeof password !== "string" || !password || password.length > 128) {
-        return json({ error: "Enter a password of up to 128 characters." }, 400);
+        return apiError("Enter a password of up to 128 characters.", 400);
       }
       let profile: NewProfile | undefined;
       if (action === "register") {
         const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
         const fullName = typeof body.fullName === "string" ? body.fullName.trim().replace(/\s+/g, " ") : "";
-        if (!FULL_NAME.test(fullName)) return json({ error: "Enter your full name (up to 80 characters)." }, 400);
-        if (!EMAIL.test(email) || email.length > 254) return json({ error: "Enter a valid email address." }, 400);
+        if (!FULL_NAME.test(fullName)) return apiError("Enter your full name (up to 80 characters).", 400);
+        if (!EMAIL.test(email) || email.length > 254) return apiError("Enter a valid email address.", 400);
         const phone = typeof body.phone === "string" ? body.phone.replace(/[\s().-]/g, "") : "";
-        if (!PHONE.test(phone)) return json({ error: "Enter a valid phone number with its country code." }, 400);
+        if (!PHONE.test(phone)) return apiError("Enter a valid phone number with its country code.", 400);
         if (!USERNAME.test(username)) {
-          return json({ error: "Use a 3–32 character username (letters, numbers, _ or -)." }, 400);
+          return apiError("Use a 3–32 character username (letters, numbers, _ or -).", 400);
         }
-        if (password.length < 12) return json({ error: "Use a password of at least 12 characters." }, 400);
+        if (password.length < 12) return apiError("Use a password of at least 12 characters.", 400);
         profile = { username, email, fullName, phone };
       } else if (!USERNAME.test(username) && !(EMAIL.test(username) && username.length <= 254)) {
-        return json({ error: "Enter your username or email." }, 400);
+        return apiError("Enter your username or email.", 400);
       }
-      const tooMany = json({ error: "Too many attempts. Try again in ten minutes." }, 429);
+      const tooMany = apiError("Too many attempts. Try again in ten minutes.", 429);
       const client = "client:" + clientKey(request);
       const user = "user:" + username;
       const signups = "register:" + clientKey(request);
@@ -154,8 +160,8 @@ export async function POST(request: Request) {
         // Failures keep their attempts. A taken username doesn't use up a sign-up slot.
         if (action === "register") await refund(signups);
         return action === "register"
-          ? json({ error: "That username or email is already in use." }, 409)
-          : json({ error: "Incorrect username, email or password." }, 401);
+          ? apiError("That username or email is already in use.", 409)
+          : apiError("Incorrect username, email or password.", 401);
       }
       await refund(client);
       if (action === "login") await refund(user);
@@ -176,6 +182,6 @@ export async function POST(request: Request) {
     return response;
   } catch (err) {
     logFailure(`POST /api/account (${typeof action === "string" ? action : "unknown"})`, err);
-    return json({ error: "Accounts are temporarily unavailable. Check the database connection and migrations." }, 503);
+    return apiError("Accounts are temporarily unavailable. Check the database connection and migrations.", 503);
   }
 }

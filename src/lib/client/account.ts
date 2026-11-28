@@ -11,6 +11,7 @@ export interface Profile {
   hasPassword?: boolean;
 }
 export interface AccountView {
+  teachingAssistant?: boolean;
   account: Profile | null;
   history?: { id: string; title: string; date: string }[];
   /** Signed out only: whether "Continue with Auth0" is available. */
