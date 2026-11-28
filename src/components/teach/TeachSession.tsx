@@ -381,19 +381,19 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       className={`mx-auto flex h-[calc(100dvh-3.5rem)] w-full ${slidesOpen ? "max-w-none gap-2" : "max-w-3xl justify-center"}`}
     >
       <div className={`flex min-w-0 flex-col ${slidesOpen ? "w-1/2 max-w-3xl shrink-0" : "w-full"}`}>
-        <header className="border-b border-rule px-5 pt-4 pb-3 sm:px-8">
+        <header className="border-b border-rule px-5 pt-4 pb-3 sm:px-8 [@media(max-height:500px)]:pt-2 [@media(max-height:500px)]:pb-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <div className="min-w-0">
                 <h1 className="truncate text-lg font-extrabold tracking-tight">{pack.title}</h1>
-                <p className="text-sm text-zinc-500">You&apos;re teaching Clueless</p>
+                <p className="text-sm text-zinc-500 [@media(max-height:500px)]:hidden">You&apos;re teaching Clueless</p>
               </div>
             </div>
             <div className="flex items-center gap-2 text-sm">
               {MOCK && <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">mock</span>}
               {offline && <span className="rounded bg-zinc-200 px-2 py-0.5 text-zinc-700">offline</span>}
               {!deviceOnly && stt.supported && phase !== "ready" && (
-                <button onClick={() => setPocketMode(true)} className="btn btn-secondary px-3 py-1.5">
+                <button onClick={() => setPocketMode(true)} className="btn btn-secondary min-h-10 px-3 py-1.5">
                   📱 Pocket mode
                 </button>
               )}
@@ -405,7 +405,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                     else router.push(`/teach/${encodeURIComponent(lectureId)}/slides`);
                   }}
                   aria-expanded={slidesOpen}
-                  className="btn btn-secondary px-3 py-1.5"
+                  className="btn btn-secondary min-h-10 px-3 py-1.5"
                 >
                   📖 View slides
                 </button>
@@ -418,13 +418,13 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 }}
                 disabled={deviceOnly}
                 aria-pressed={voiceOn && !deviceOnly}
-                className="btn btn-secondary px-3 py-1.5"
+                className="btn btn-secondary min-h-10 px-3 py-1.5"
               >
                 {voiceOn && !deviceOnly ? "🔊 Voice on" : "🔇 Voice off"}
               </button>
             </div>
           </div>
-          <ol className="mt-4 flex gap-3" aria-label="Ideas in this lecture">
+          <ol className="mt-4 flex gap-3 [@media(max-height:500px)]:mt-2" aria-label="Ideas in this lecture">
             {pack.concepts.map((c, i) => {
               const state = done.has(c.id) ? "done" : i === currentIdx ? "current" : "todo";
               return (
@@ -457,9 +457,10 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 Clueless missed this lecture. Explain each idea out loud. Listen carefully: sometimes they&apos;ll say
                 something wrong with total confidence. Can you catch it?
               </p>
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex min-h-11 items-center gap-3 text-sm">
                 <input
                   type="checkbox"
+                  className="h-5 w-5 shrink-0 accent-ink"
                   checked={deviceOnly}
                   onChange={(e) => {
                     stopSpeaking();

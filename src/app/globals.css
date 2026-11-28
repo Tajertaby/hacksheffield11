@@ -75,7 +75,7 @@ body {
     @apply rounded-md border border-zinc-400 bg-white px-3 py-2.5 text-base font-normal text-ink outline-none placeholder:text-zinc-400 focus:border-ink focus:ring-2 focus:ring-ink/20;
   }
   .page {
-    @apply mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 sm:py-14;
+    @apply mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 sm:py-14 2xl:max-w-6xl;
   }
   /* Lined exercise paper with a red margin rule. */
   .ruled {
@@ -102,7 +102,7 @@ body {
 /* The one orchestrated moment: the red pen striking through Clueless's claim. */
 @keyframes pen-draw {
   to {
-    stroke-dashoffset: 0;
+    background-size: 100% 2px;
   }
 }
 @keyframes pen-write {
@@ -115,10 +115,11 @@ body {
     transform: rotate(-3deg);
   }
 }
-.pen-stroke {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: pen-draw 0.5s 0.9s cubic-bezier(0.6, 0, 0.3, 1) forwards;
+/* Drawn as an inline background so it continues line by line when the phrase wraps. */
+.pen-strike {
+  text-decoration: none;
+  background: linear-gradient(var(--color-pen), var(--color-pen)) no-repeat 0 58% / 0% 2px;
+  animation: pen-draw 0.6s 0.9s cubic-bezier(0.6, 0, 0.3, 1) forwards;
 }
 .pen-note {
   opacity: 0;
@@ -126,13 +127,20 @@ body {
   animation: pen-write 0.45s 1.4s ease-out forwards;
 }
 @media (prefers-reduced-motion: reduce) {
-  .pen-stroke {
+  .pen-strike {
     animation: none;
-    stroke-dashoffset: 0;
+    background-size: 100% 2px;
   }
   .pen-note {
     animation: none;
     opacity: 1;
+  }
+}
+
+/* Big monitors: a touch larger overall so the page doesn't sit small in the middle. */
+@media (min-width: 1536px) {
+  html {
+    font-size: 106.25%;
   }
 }
 

@@ -10,7 +10,7 @@ const NAV = [
   { href: "/progress", label: "Progress", match: "/progress" },
 ];
 
-const base = "px-1 py-2 font-semibold text-zinc-600 hover:text-ink";
+const base = "inline-flex min-h-11 items-center px-1 font-semibold text-zinc-600 hover:text-ink";
 // The current page is underlined like a ruled line, not boxed.
 const activeStyle = "text-ink underline decoration-pen decoration-2 underline-offset-[6px]";
 

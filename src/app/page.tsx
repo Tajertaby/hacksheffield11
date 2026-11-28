@@ -21,38 +21,18 @@ const SESSION = [
 function MarkedScript() {
   return (
     <figure className="ruled relative -mx-5 border-y border-rule pt-5 pr-5 pb-10 shadow-[0_12px_30px_-18px_rgb(27_42_74/0.35)] sm:mx-0 sm:rotate-[0.6deg] sm:border sm:pr-8">
-      <figcaption className="mb-6 pl-[5.25rem] text-sm text-zinc-500">{demoPack.title}, question 1</figcaption>
+      <figcaption className="mb-9 pl-[5.25rem] text-sm text-zinc-500">{demoPack.title}, question 1</figcaption>
       <div className="flex flex-col gap-8 text-[1.05rem] leading-8">
         <p className="relative pl-[5.25rem]">
           <span className="absolute top-0 left-0 w-[4rem] text-right text-sm font-semibold text-zinc-500">
             Clueless
           </span>
           So a hash map{" "}
-          <span className="whitespace-nowrap">
-            <span className="relative inline-block whitespace-nowrap">
-              <del className="[text-decoration:none]">keeps its keys in sorted order</del>
-              <svg
-                aria-hidden
-                viewBox="0 0 100 10"
-                preserveAspectRatio="none"
-                className="pointer-events-none absolute top-1/2 left-[-3%] h-3 w-[106%] -translate-y-1/2 overflow-visible"
-              >
-                <path
-                  className="pen-stroke"
-                  pathLength={1}
-                  d="M1 5.5 C 25 4.5, 50 5.8, 75 4.8 S 95 5.2, 99 4.4"
-                  fill="none"
-                  stroke="var(--color-pen)"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                />
-              </svg>
-              <ins className="pen-note absolute -top-8 right-0 font-hand text-xl leading-none font-bold whitespace-nowrap text-pen no-underline">
-                not sorted!
-              </ins>
-            </span>
-            ,
-          </span>{" "}
+          {/* A background stroke (not an SVG) so the strike follows the text when it wraps on small phones. */}
+          <del className="pen-strike">keeps its keys in sorted order</del>,{" "}
+          <ins className="pen-note absolute -top-7 right-0 font-hand text-xl leading-none font-bold whitespace-nowrap text-pen no-underline">
+            not sorted!
+          </ins>
           and that&apos;s why lookups are fast?
         </p>
         <p className="relative pl-[5.25rem]">
@@ -120,7 +100,7 @@ export default function Home() {
           </p>
           <Link
             href="/progress"
-            className="mt-4 inline-block font-semibold text-ink underline decoration-rule decoration-2 underline-offset-4 hover:decoration-ink"
+            className="mt-2 inline-flex min-h-11 items-center font-semibold text-ink underline decoration-rule decoration-2 underline-offset-4 hover:decoration-ink"
           >
             See two weeks of one learner&apos;s progress
           </Link>
