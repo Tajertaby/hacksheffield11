@@ -7,8 +7,8 @@ export default function Home() {
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 p-8">
       <h1 className="text-4xl font-bold">Clueless</h1>
       <p className="text-lg text-zinc-600 dark:text-zinc-400">
-        Your classmate missed the lecture. Explain it out loud, catch their mistakes, and find out
-        what you actually understood.
+        Your classmate missed the lecture. Explain it out loud, catch their mistakes, and find out what you actually
+        understood.
       </p>
       <div className="flex gap-3">
         <Link

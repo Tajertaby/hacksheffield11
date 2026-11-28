@@ -21,9 +21,15 @@ async function toInline(file: File) {
 function guessType(name: string) {
   const ext = name.split(".").pop()?.toLowerCase();
   return (
-    { mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "audio/mp4", wav: "audio/wav", webm: "audio/webm", ogg: "audio/ogg", pdf: "application/pdf" }[
-      ext ?? ""
-    ] ?? "application/octet-stream"
+    {
+      mp3: "audio/mpeg",
+      m4a: "audio/mp4",
+      mp4: "audio/mp4",
+      wav: "audio/wav",
+      webm: "audio/webm",
+      ogg: "audio/ogg",
+      pdf: "application/pdf",
+    }[ext ?? ""] ?? "application/octet-stream"
   );
 }
 

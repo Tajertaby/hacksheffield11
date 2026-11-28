@@ -177,7 +177,15 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     setLog((l) => [...l, { role: "student", text }]);
     setPhase("thinking");
 
-    const req: TurnRequest = { sessionId, userId, lectureId: pack.lectureId, conceptId, studentText: text, history, pendingMistake };
+    const req: TurnRequest = {
+      sessionId,
+      userId,
+      lectureId: pack.lectureId,
+      conceptId,
+      studentText: text,
+      history,
+      pendingMistake,
+    };
     let res: TurnResponse;
     let wasOffline = false;
     if (isLocalSession(sessionId) && !MOCK) {
@@ -305,7 +313,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       <header className="border-b border-zinc-200 p-4 dark:border-zinc-800">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <p className="text-xs uppercase tracking-wide text-zinc-500">Teaching Clueless</p>
+            <p className="text-xs tracking-wide text-zinc-500 uppercase">Teaching Clueless</p>
             <h1 className="text-lg font-semibold">{pack.title}</h1>
           </div>
           <div className="flex items-center gap-2 text-sm">
@@ -361,11 +369,14 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               🤔
             </div>
             <p className="max-w-sm text-zinc-600 dark:text-zinc-400">
-              Clueless missed this lecture. Explain each idea out loud. Listen carefully: sometimes they&apos;ll
-              say something wrong with total confidence. Can you catch it?
+              Clueless missed this lecture. Explain each idea out loud. Listen carefully: sometimes they&apos;ll say
+              something wrong with total confidence. Can you catch it?
             </p>
             <div className="flex flex-col gap-3 sm:flex-row">
-              <button onClick={start} className="rounded-lg bg-black px-6 py-3 font-medium text-white dark:bg-white dark:text-black">
+              <button
+                onClick={start}
+                className="rounded-lg bg-black px-6 py-3 font-medium text-white dark:bg-white dark:text-black"
+              >
                 Start teaching
               </button>
               {stt.supported && (
@@ -406,7 +417,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                     🎯 You caught Clueless&apos;s mistake!
                   </span>
                 )}
-                {m.tag === "offline" && <span className="mt-1 text-xs text-zinc-500">Offline: graded on your device</span>}
+                {m.tag === "offline" && (
+                  <span className="mt-1 text-xs text-zinc-500">Offline: graded on your device</span>
+                )}
               </li>
             ))}
             {stt.listening && stt.transcript && (
@@ -458,7 +471,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   aria-pressed={stt.listening}
                   aria-label={stt.listening ? "Stop and send" : "Start talking"}
                   className={`flex h-20 w-20 items-center justify-center rounded-full text-3xl transition disabled:opacity-40 ${
-                    stt.listening ? "animate-pulse bg-red-600 text-white" : "bg-black text-white dark:bg-white dark:text-black"
+                    stt.listening
+                      ? "animate-pulse bg-red-600 text-white"
+                      : "bg-black text-white dark:bg-white dark:text-black"
                   }`}
                 >
                   {stt.listening ? "■" : "🎙️"}

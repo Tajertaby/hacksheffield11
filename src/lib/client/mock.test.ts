@@ -5,9 +5,19 @@ import { mockCreateSession, mockGetReport, mockTurn } from "./mock";
 describe("mock API", () => {
   it("plants a mistake on concept 1, then grades and reports", () => {
     const s = mockCreateSession("u1", demoPack.lectureId);
-    const base = { sessionId: s.sessionId, userId: "u1", lectureId: demoPack.lectureId, conceptId: "hashing", history: [] };
+    const base = {
+      sessionId: s.sessionId,
+      userId: "u1",
+      lectureId: demoPack.lectureId,
+      conceptId: "hashing",
+      history: [],
+    };
 
-    const first = mockTurn({ ...base, studentText: "A hash function turns a key into an integer.", pendingMistake: null });
+    const first = mockTurn({
+      ...base,
+      studentText: "A hash function turns a key into an integer.",
+      pendingMistake: null,
+    });
     expect(first.move).toBe("planted_mistake");
     expect(first.plantedMistake).toBeTruthy();
 

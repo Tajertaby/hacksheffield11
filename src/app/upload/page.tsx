@@ -10,7 +10,7 @@ export default function UploadPage() {
         ← Home
       </Link>
       <h1 className="mt-4 text-2xl font-bold">Upload a lecture</h1>
-      <p className="mb-6 mt-1 text-zinc-600 dark:text-zinc-400">
+      <p className="mt-1 mb-6 text-zinc-600 dark:text-zinc-400">
         Add the recording and slides. We&apos;ll turn them into a study pack so Clueless knows what to ask.
       </p>
       <UploadForm />

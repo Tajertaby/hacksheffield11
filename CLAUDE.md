@@ -7,6 +7,7 @@ red/yellow/green + "rewatch 12:40–14:05" links). Off The Grid = voice-first "p
 pack cached offline.
 
 ## Stack
+
 Next.js 15 (App Router) + TypeScript + Tailwind · Mastra (`@mastra/core`) in API routes ·
 Gemini via `@ai-sdk/google` · ElevenLabs TTS · Web Speech API STT · Tiger Data (Postgres +
 TimescaleDB) via `pg`. APIs change fast: check current docs before writing Mastra/AI SDK/ElevenLabs calls.
@@ -16,11 +17,12 @@ Env (`.env.local`, never commit): `GEMINI_API_KEY GEMINI_MODEL ELEVENLABS_API_KE
 Commands: `npm run dev` · `npm test` (vitest) · `npx tsx scripts/migrate.ts` · `npx tsx scripts/seed.ts`
 
 ## Ownership (stay in your paths; ask the owner for changes elsewhere)
-| Who | Area | Paths |
-|---|---|---|
-| P1 Frontend | Scaffold, upload/teach/report pages, pocket mode, offline mode, accessibility, React Flow map, mock API | `src/app/**` (non-API), `src/components/**`, `src/lib/client/**` |
-| P2 Ingest | Mastra workflow: audio → timestamped transcript; slides + transcript → concepts, misconceptions, naive questions | `src/mastra/workflows/ingest/**`, `src/app/api/lectures/route.ts` |
-| P3 Agent | Clueless agent: per-turn grade → decide → speak; registers Mastra | `src/mastra/agents/clueless/**`, `src/mastra/index.ts`, `src/app/api/turn/**` |
+
+| Who             | Area                                                                                                                                | Paths                                                                                                          |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| P1 Frontend     | Scaffold, upload/teach/report pages, pocket mode, offline mode, accessibility, React Flow map, mock API                             | `src/app/**` (non-API), `src/components/**`, `src/lib/client/**`                                               |
+| P2 Ingest       | Mastra workflow: audio → timestamped transcript; slides + transcript → concepts, misconceptions, naive questions                    | `src/mastra/workflows/ingest/**`, `src/app/api/lectures/route.ts`                                              |
+| P3 Agent        | Clueless agent: per-turn grade → decide → speak; registers Mastra                                                                   | `src/mastra/agents/clueless/**`, `src/mastra/index.ts`, `src/app/api/turn/**`                                  |
 | P4 Data + Voice | Tiger Data schema (`teach_events` hypertable + daily mastery aggregate), `Db` impl with in-memory fallback, TTS, reports, seed data | `db/**`, `src/lib/db/**`, `scripts/**`, `src/app/api/{sessions,report,tts}/**`, `src/app/api/lectures/[id]/**` |
 
 **Shared** (change only with team agreement): `src/shared/contract.ts` (types below),
@@ -28,6 +30,7 @@ Commands: `npm run dev` · `npm test` (vitest) · `npx tsx scripts/migrate.ts` �
 Maps Work" pack, 3 concepts, used for mocks and tests).
 
 ## Contract (source of truth: `src/shared/contract.ts`)
+
 ```ts
 Concept    { id, name, summary, keyFacts[], misconceptions[], naiveQuestions[], tStart, tEnd }
 StudyPack  { lectureId, title, durationSec, transcript: {start,end,text}[], concepts[], createdAt }
@@ -46,11 +49,13 @@ Db (P4, src/lib/db): saveStudyPack · getStudyPack · createSession · logTeachE
 ```
 
 ## API routes
+
 `POST /api/lectures` (multipart title/slides/audio → StudyPack, P2) · `GET /api/lectures/[id]` (P4) ·
 `POST /api/sessions` (P4) · `POST /api/turn` (P3) · `POST /api/tts` {text} → audio/mpeg (P4) ·
 `GET /api/report?sessionId=` (P4)
 
 ## Rules
+
 - Clueless replies are spoken: **max 2 short sentences, never explains the answer**. Planted
   mistakes are said with total confidence.
 - The **decide** step is plain TypeScript, not the LLM, so the demo is predictable. LLM only grades and writes the reply.
@@ -61,5 +66,6 @@ Db (P4, src/lib/db): saveStudyPack · getStudyPack · createSession · logTeachE
 - Turn latency target < 2.5s. Use the fast Gemini model and keep prompts tight.
 
 ## Milestones
+
 H2 scaffold + shared files · H12 **full loop works end-to-end** · H18 polish ·
 H21 code freeze, rehearse, record backup video.

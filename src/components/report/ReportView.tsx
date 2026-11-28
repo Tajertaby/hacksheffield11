@@ -84,13 +84,13 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
   return (
     <main className="mx-auto w-full max-w-2xl p-4 pb-16">
       <header className="mb-6">
-        <p className="text-xs uppercase tracking-wide text-zinc-500">Gap report</p>
+        <p className="text-xs tracking-wide text-zinc-500 uppercase">Gap report</p>
         <h1 className="text-2xl font-bold">{pack?.title ?? "Your session"}</h1>
         {source === "cache" && <p className="mt-1 text-sm text-zinc-500">Offline: showing your saved report.</p>}
         {source === "local" && (
           <p className="mt-2 rounded-lg bg-zinc-100 p-3 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
-            📴 You taught this one offline, so it was graded on your device with a simpler keyword check. Teach it
-            again online for full grading.
+            📴 You taught this one offline, so it was graded on your device with a simpler keyword check. Teach it again
+            online for full grading.
           </p>
         )}
       </header>

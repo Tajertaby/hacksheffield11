@@ -56,7 +56,7 @@ export default function PocketView({
     <div className="fixed inset-0 z-50 flex flex-col bg-black text-white">
       <header className="flex items-center justify-between p-4">
         <div>
-          <p className="text-xs uppercase tracking-wide text-zinc-400">
+          <p className="text-xs tracking-wide text-zinc-400 uppercase">
             Pocket mode · {Math.min(doneCount + 1, pack.concepts.length)}/{pack.concepts.length}
           </p>
           <p className="text-lg font-semibold">{concept?.name}</p>
@@ -77,7 +77,10 @@ export default function PocketView({
 
       {state === "complete" ? (
         onShowReport ? (
-          <button onClick={onShowReport} className="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
+          <button
+            onClick={onShowReport}
+            className="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center"
+          >
             <CompleteBody ring={look.ring} icon={look.icon} />
           </button>
         ) : (
@@ -95,7 +98,10 @@ export default function PocketView({
           aria-label={`${look.label}. ${look.hint}`}
           className="flex flex-1 flex-col items-center justify-center gap-6 p-6 outline-none"
         >
-          <span className={`flex h-48 w-48 items-center justify-center rounded-full text-7xl transition ${look.ring}`} aria-hidden>
+          <span
+            className={`flex h-48 w-48 items-center justify-center rounded-full text-7xl transition ${look.ring}`}
+            aria-hidden
+          >
             {look.icon}
           </span>
           <span className="text-3xl font-bold" role="status" aria-live="assertive">

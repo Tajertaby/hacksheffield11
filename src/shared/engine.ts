@@ -75,7 +75,12 @@ export function plantLine(misconception: string): string {
   return `Oh I get it! So basically, ${m.charAt(0).toLowerCase()}${m.slice(1)}.`;
 }
 
-export function heuristicGrade(concept: Concept, studentTexts: string[], pendingMistake: string | null, latest: string) {
+export function heuristicGrade(
+  concept: Concept,
+  studentTexts: string[],
+  pendingMistake: string | null,
+  latest: string,
+) {
   const all = studentTexts.join(" ");
   const factStatuses = concept.keyFacts.map((fact) => ({
     fact,
@@ -159,8 +164,10 @@ export function eventsForTurn(t: {
     score: t.grade.score,
   };
   const out: TeachEvent[] = [{ ...base, eventType: "explained" }];
-  if (t.pendingMistake && t.grade.caughtMistake === true) out.push({ ...base, eventType: "caught_mistake", detail: t.pendingMistake });
-  if (t.pendingMistake && t.grade.caughtMistake !== true) out.push({ ...base, eventType: "fell_for_mistake", detail: t.pendingMistake });
+  if (t.pendingMistake && t.grade.caughtMistake === true)
+    out.push({ ...base, eventType: "caught_mistake", detail: t.pendingMistake });
+  if (t.pendingMistake && t.grade.caughtMistake !== true)
+    out.push({ ...base, eventType: "fell_for_mistake", detail: t.pendingMistake });
   if (t.move === "understood" || t.move === "session_complete") {
     for (const f of t.grade.factStatuses) {
       if (f.status !== "covered") out.push({ ...base, eventType: "missed_fact", detail: f.fact });

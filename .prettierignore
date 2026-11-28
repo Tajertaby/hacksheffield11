@@ -1,0 +1,4 @@
+# Prettier also skips everything in .gitignore.
+package-lock.json
+# Rewritten by `next dev`; formatting it would just churn.
+AGENTS.md

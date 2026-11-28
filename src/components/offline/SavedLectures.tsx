@@ -20,7 +20,7 @@ export default function SavedLectures({ refreshKey }: { refreshKey?: unknown }) 
 
   return (
     <section aria-labelledby="saved-heading">
-      <h2 id="saved-heading" className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">
+      <h2 id="saved-heading" className="mb-2 text-sm font-semibold tracking-wide text-zinc-500 uppercase">
         Saved on this device
       </h2>
       <ul className="flex flex-col gap-2">

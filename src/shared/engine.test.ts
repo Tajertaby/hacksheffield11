@@ -8,7 +8,13 @@ describe("looksLikeCorrection", () => {
     }
   });
   it("ignores hedges", () => {
-    for (const t of ["I'm not sure, what else do you want to know?", "I don't really remember that part.", "Not sure, something about conditions?", "I don't know", "no idea tbh"]) {
+    for (const t of [
+      "I'm not sure, what else do you want to know?",
+      "I don't really remember that part.",
+      "Not sure, something about conditions?",
+      "I don't know",
+      "no idea tbh",
+    ]) {
       expect(looksLikeCorrection(t)).toBe(false);
     }
   });
@@ -19,7 +25,9 @@ describe("looksLikeCorrection", () => {
 
 describe("plantLine", () => {
   it("doesn't double the full stop", () => {
-    expect(plantLine("Binary search checks every element.")).toBe("Oh I get it! So basically, binary search checks every element.");
+    expect(plantLine("Binary search checks every element.")).toBe(
+      "Oh I get it! So basically, binary search checks every element.",
+    );
     expect(plantLine("It is sorted")).toBe("Oh I get it! So basically, it is sorted.");
   });
 });
