@@ -35,6 +35,7 @@ export default function PocketView({
   onShowReport,
   onTap,
   onExit,
+  name = "Clueless",
 }: {
   pack: StudyPack;
   conceptIdx: number;
@@ -48,8 +49,10 @@ export default function PocketView({
   onShowReport?: () => void;
   onTap: () => void;
   onExit: () => void;
+  /** The chosen voice's name, e.g. "Jess". */
+  name?: string;
 }) {
-  const look = LOOK[state];
+  const look = { ...LOOK[state], label: LOOK[state].label.replace("Clueless", name) };
   const concept = pack.concepts[conceptIdx];
 
   return (

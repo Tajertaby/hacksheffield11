@@ -10,6 +10,9 @@ import { earcon, isRepeatCommand, primeAudio, useWakeLock } from "@/lib/client/p
 import { useSpeechRecognition } from "@/lib/client/useSpeechRecognition";
 import { demoPack } from "@/shared/fixtures/demo-pack";
 import PocketView, { type PocketState } from "./PocketView";
+import VoicePicker, { VoiceSelect } from "./VoicePicker";
+import { useVoicePref } from "@/lib/client/voice-pref";
+import { getVoice } from "@/shared/voices";
 import ReportView from "@/components/report/ReportView";
 
 /** In pocket mode, this much silence after speaking sends the explanation. */
@@ -44,6 +47,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [inlineReport, setInlineReport] = useState(false);
 
   const stt = useSpeechRecognition();
+  const voiceKey = useVoicePref();
   const logEndRef = useRef<HTMLDivElement>(null);
   // Refs so async turn handlers see the latest pocket setting / submit function.
   const pocketRef = useRef(false);
@@ -265,6 +269,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   }
 
   const currentIdx = pack.concepts.findIndex((c) => c.id === conceptId);
+  const voiceName = getVoice(voiceKey).name;
   const canTalk = phase === "your_turn";
   const reportInPlace = sessionId !== null && isLocalSession(sessionId) && !MOCK;
 
@@ -294,6 +299,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
         onShowReport={reportInPlace ? () => setInlineReport(true) : undefined}
         onTap={pocketTap}
         onExit={() => setPocketMode(false)}
+        name={voiceName}
       />
     );
   }
@@ -327,9 +333,10 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 📱 Pocket mode
               </button>
             )}
+            {phase !== "ready" && voiceOn && <VoiceSelect />}
             <button
               onClick={() => {
-                if (voiceOn) window.speechSynthesis?.cancel();
+                if (voiceOn) stopSpeaking();
                 setVoiceOn((v) => !v);
               }}
               aria-pressed={voiceOn}
@@ -364,7 +371,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
 
       <main className="flex-1 overflow-y-auto p-4" aria-live="polite">
         {phase === "ready" ? (
-          <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
+          <div className="flex min-h-full flex-col items-center justify-center gap-4 py-4 text-center">
             <div className="text-6xl" aria-hidden>
               🤔
             </div>
@@ -372,6 +379,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               Clueless missed this lecture. Explain each idea out loud. Listen carefully: sometimes they&apos;ll say
               something wrong with total confidence. Can you catch it?
             </p>
+            <VoicePicker />
             <div className="flex flex-col gap-3 sm:flex-row">
               <button
                 onClick={start}
@@ -402,7 +410,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           <ul className="flex flex-col gap-3">
             {log.map((m, i) => (
               <li key={i} className={`flex flex-col ${m.role === "student" ? "items-end" : "items-start"}`}>
-                <span className="mb-1 text-xs text-zinc-500">{m.role === "student" ? "You" : "Clueless"}</span>
+                <span className="mb-1 text-xs text-zinc-500">{m.role === "student" ? "You" : voiceName}</span>
                 <p
                   className={`max-w-[85%] rounded-2xl px-4 py-2 ${
                     m.role === "student"

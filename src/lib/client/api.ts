@@ -2,7 +2,9 @@
 // NEXT_PUBLIC_MOCK_API=true swaps the whole backend for the in-browser mock.
 import type { GapReport, Session, StudyPack, TurnRequest, TurnResponse } from "@/shared/contract";
 import { demoPack } from "@/shared/fixtures/demo-pack";
+import { getVoice, type VoiceKey } from "@/shared/voices";
 import { mockCreateSession, mockGetReport, mockGetStudyPack, mockTurn } from "./mock";
+import { getVoicePref } from "./voice-pref";
 
 export const MOCK = process.env.NEXT_PUBLIC_MOCK_API === "true";
 
@@ -98,17 +100,53 @@ export function stopSpeaking() {
   if (typeof window !== "undefined") window.speechSynthesis?.cancel();
 }
 
-/** Speak text via /api/tts (ElevenLabs), falling back to the browser's speechSynthesis. */
-export async function speak(text: string): Promise<void> {
+// Recently spoken audio, so previews and "say that again" don't pay for TTS twice.
+const audioCache = new Map<string, string>(); // `${voice}|${text}` -> object URL
+const AUDIO_CACHE_MAX = 30;
+
+async function fetchTts(text: string, voice: VoiceKey): Promise<string | null> {
+  const key = `${voice}|${text}`;
+  const hit = audioCache.get(key);
+  if (hit) return hit;
+  const res = await fetch("/api/tts", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text, voice }),
+  });
+  if (!res.ok) return null;
+  const url = URL.createObjectURL(await res.blob());
+  audioCache.set(key, url);
+  if (audioCache.size > AUDIO_CACHE_MAX) {
+    const oldest = audioCache.keys().next().value!;
+    URL.revokeObjectURL(audioCache.get(oldest)!);
+    audioCache.delete(oldest);
+  }
+  return url;
+}
+
+/** Browser fallback, shaped per voice so the three still sound different. */
+function speakWithBrowser(text: string, voice: VoiceKey): Promise<void> {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return Promise.resolve();
+  const { fallback } = getVoice(voice);
+  return new Promise<void>((resolve) => {
+    const u = new SpeechSynthesisUtterance(text);
+    const english = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith("en"));
+    const match = english.find((v) => fallback.prefer.test(`${v.name} ${v.lang}`));
+    if (match ?? english[0]) u.voice = (match ?? english[0])!;
+    u.pitch = fallback.pitch;
+    u.rate = fallback.rate;
+    u.onend = u.onerror = () => resolve();
+    window.speechSynthesis.speak(u);
+  });
+}
+
+/** Speak as Clueless in the chosen voice: ElevenLabs via /api/tts, else the browser's speechSynthesis. */
+export async function speak(text: string, voice: VoiceKey = getVoicePref()): Promise<void> {
+  stopSpeaking(); // never talk over ourselves (e.g. two previews)
   if (!MOCK) {
     try {
-      const res = await fetch("/api/tts", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
-      if (res.ok) {
-        const url = URL.createObjectURL(await res.blob());
+      const url = await fetchTts(text, voice);
+      if (url) {
         const audio = new Audio(url);
         await new Promise<void>((resolve) => {
           currentAudio = { audio, done: resolve };
@@ -116,17 +154,11 @@ export async function speak(text: string): Promise<void> {
           audio.play().catch(() => resolve());
         });
         currentAudio = null;
-        URL.revokeObjectURL(url);
         return;
       }
     } catch {
       // fall through to speechSynthesis
     }
   }
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  await new Promise<void>((resolve) => {
-    const u = new SpeechSynthesisUtterance(text);
-    u.onend = u.onerror = () => resolve();
-    window.speechSynthesis.speak(u);
-  });
+  await speakWithBrowser(text, voice);
 }
