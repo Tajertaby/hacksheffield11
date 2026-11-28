@@ -52,7 +52,13 @@ export function uploadLecture(form: FormData, onProgress?: (fraction: number) =>
           reject(new Error("The server sent back something we couldn't read."));
         }
       } else {
-        reject(new Error(xhr.responseText || `Upload failed (${xhr.status})`));
+        let message = `Upload failed (${xhr.status})`;
+        try {
+          message = (JSON.parse(xhr.responseText) as { error?: string }).error || message;
+        } catch {
+          /* not JSON: keep the generic message */
+        }
+        reject(new Error(message));
       }
     };
     xhr.onerror = () => reject(new Error("Network error. Are you online?"));
