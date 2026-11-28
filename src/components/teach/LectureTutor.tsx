@@ -2,8 +2,8 @@
 
 /** Keep tutor dialogue and evidence separate from the novice teaching assessment. */
 
-import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import TutorPocket from "./TutorPocket";
 import type { StudyPack } from "@/shared/contract";
 import { noEvidence, openingQuestion, type TutorEvidence, type TutorMessage, type TutorReply } from "@/shared/tutor";
@@ -33,10 +33,11 @@ export default function LectureTutor({
   const [error, setError] = useState("");
   const active = useRef<AbortController | null>(null);
   const leaving = useRef(false);
-  const end = useRef<HTMLDivElement>(null);
+  const conversation = useRef<HTMLDivElement>(null);
   useEffect(() => () => active.current?.abort(), []);
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "nearest" });
+    const log = conversation.current;
+    if (log) log.scrollTop = log.scrollHeight;
   }, [messages]);
   function switchRoles(completed: boolean) {
     if (leaving.current) return;
@@ -105,55 +106,117 @@ export default function LectureTutor({
       />
     );
   return (
-    <main className="page max-w-2xl space-y-5">
-      <header>
-        <p className="text-sm text-zinc-600">
-          {pack.title} · Topic {index + 1} of {pack.concepts.length}
-        </p>
-        <h1 className="text-3xl font-bold">Learn with the tutor</h1>
-        <button className="btn btn-secondary my-2" onClick={() => onPocket(true)}>
+    <main className="page text-ink">
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-5 sm:mb-7">
+        <div className="min-w-0">
+          <p className="mb-1 text-sm font-semibold break-words text-zinc-600">{pack.title}</p>
+          <h1 className="text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">Learn with the tutor</h1>
+        </div>
+        <button className="btn btn-secondary min-h-11" onClick={() => onPocket(true)}>
           Pocket mode
         </button>
-        <p className="mt-1 font-semibold">{topic.name}</p>
       </header>
-      <div role="log" aria-label="Tutor conversation" className="max-h-[48dvh] space-y-3 overflow-auto">
-        {messages.map((m, i) => (
-          <div key={i} className={m.role === "tutor" ? "card p-4" : "ml-6 rounded-lg bg-violet-100 p-4"}>
-            <strong>{m.role === "tutor" ? "Tutor" : "You"}</strong>
-            <p className="whitespace-pre-line">{m.text}</p>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,0.42fr)]">
+        <section
+          aria-labelledby="tutor-topic"
+          className="min-w-0 overflow-hidden rounded-2xl border border-rule bg-white shadow-sm"
+        >
+          <header className="flex items-center gap-4 border-b border-rule bg-violet-50 px-5 py-5 sm:px-7">
+            <Image src="/book.png" alt="" width={56} height={56} className="size-12 shrink-0 sm:size-14" />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-zinc-600">
+                Topic {index + 1} of {pack.concepts.length}
+              </p>
+              <h2 id="tutor-topic" className="mt-0.5 text-xl leading-tight font-bold break-words sm:text-2xl">
+                {topic.name}
+              </h2>
+            </div>
+          </header>
+          <div
+            ref={conversation}
+            role="log"
+            aria-label="Tutor conversation"
+            tabIndex={0}
+            className="flex max-h-[45dvh] min-h-40 flex-col gap-4 overflow-y-auto px-5 py-6 sm:min-h-52 sm:px-7"
+          >
+            {messages.map((message, i) => (
+              <div key={i} className={message.role === "tutor" ? "max-w-[95%] self-start" : "max-w-[90%] self-end"}>
+                <p className={`mb-1 text-sm font-bold text-zinc-600 ${message.role === "student" ? "text-right" : ""}`}>
+                  {message.role === "tutor" ? "Tutor" : "You"}
+                </p>
+                <p
+                  className={`rounded-xl px-4 py-3 leading-relaxed [overflow-wrap:anywhere] whitespace-pre-line ${message.role === "tutor" ? "rounded-tl-sm bg-paper" : "rounded-tr-sm bg-violet-100"}`}
+                >
+                  {message.text}
+                </p>
+              </div>
+            ))}
           </div>
-        ))}
-        <div ref={end} />
-      </div>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void answer(draft);
-        }}
-        className="space-y-2"
-      >
-        <label className="field">
-          Your answer
-          <textarea
-            className="input"
-            rows={2}
-            maxLength={2400}
-            value={draft}
-            disabled={busy}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-        </label>
-        <button className="btn btn-primary" disabled={busy || !draft.trim()}>
-          Send answer
-        </button>
-      </form>
-      <p role="status">{busy ? "One moment…" : error}</p>
-      <div className="border-t border-rule pt-4">
-        <button className="btn btn-secondary" onClick={() => switchRoles(false)}>
-          <Image src="/teacher-purple.png" alt="" width={20} height={20} className="h-5 w-5 shrink-0 object-contain" />
-          I’m ready to teach
-        </button>
-        <p className="mt-1 text-sm text-zinc-600">Switch to teaching {character}.</p>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void answer(draft);
+            }}
+            className="space-y-3 border-t border-rule p-5 sm:px-7"
+          >
+            <label className="field">
+              Your answer
+              <textarea
+                className="input w-full resize-y"
+                rows={2}
+                maxLength={2400}
+                value={draft}
+                disabled={busy}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+            </label>
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <p role="status" className="me-auto text-sm text-zinc-600">
+                {busy ? "One moment…" : error}
+              </p>
+              <button className="btn btn-primary min-h-11" disabled={busy || !draft.trim()}>
+                Send answer
+              </button>
+            </div>
+          </form>
+        </section>
+        <aside className="min-w-0 space-y-5">
+          <section className="rounded-xl border border-rule bg-white p-5" aria-labelledby="tutor-outline">
+            <h2 id="tutor-outline" className="text-lg font-bold">
+              Lesson outline
+            </h2>
+            <ol className="mt-3 space-y-1">
+              {pack.concepts.map((concept, i) => (
+                <li
+                  key={concept.id}
+                  aria-current={i === index ? "step" : undefined}
+                  className={`flex items-baseline gap-3 rounded-md px-2.5 py-2 text-sm ${i === index ? "bg-violet-100 font-bold" : "text-zinc-600"}`}
+                >
+                  <span aria-hidden className="min-w-4 shrink-0 text-center font-semibold tabular-nums">
+                    {i < index ? "✓" : i + 1}
+                  </span>
+                  <span className="min-w-0 break-words">
+                    {i < index && <span className="sr-only">Completed: </span>}
+                    {concept.name}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </section>
+          <div className="rounded-xl border border-rule bg-paper p-5">
+            <p className="mb-3 font-bold">Teach {character}</p>
+            <button className="btn btn-secondary min-h-11" onClick={() => switchRoles(false)}>
+              <Image
+                src="/teacher-purple.png"
+                alt=""
+                width={20}
+                height={20}
+                className="h-5 w-5 shrink-0 object-contain"
+              />
+              I’m ready to teach
+            </button>
+          </div>
+        </aside>
       </div>
     </main>
   );
