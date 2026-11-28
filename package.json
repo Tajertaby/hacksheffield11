@@ -11,7 +11,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "prettier --check . && eslint && vitest run",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval": "node --import tsx scripts/eval.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.128",

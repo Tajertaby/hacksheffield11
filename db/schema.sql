@@ -59,3 +59,22 @@ SELECT add_continuous_aggregate_policy('daily_mastery',
 
 -- Show today's (not yet materialized) data too.
 ALTER MATERIALIZED VIEW daily_mastery SET (timescaledb.materialized_only = false);
+
+CREATE TABLE IF NOT EXISTS learner_accounts (
+  id text PRIMARY KEY,
+  username text NOT NULL UNIQUE,
+  password_hash text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS learner_logins (
+  token_hash text PRIMARY KEY,
+  account_id text NOT NULL REFERENCES learner_accounts(id) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS learner_login_limits (
+  bucket text PRIMARY KEY,
+  attempts integer NOT NULL,
+  resets_at timestamptz NOT NULL
+);

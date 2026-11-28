@@ -139,6 +139,23 @@ describe("runTurn with the LLM", () => {
     expect(safetySettings.every((s: { threshold: string }) => s.threshold === "BLOCK_MEDIUM_AND_ABOVE")).toBe(true);
   });
 
+  it("replaces a generated reply that recites an unmentioned key fact", async () => {
+    const { db, req } = await setup();
+    generate.mockResolvedValue(llm({ replies: { plantedMistake: hashing.keyFacts[2] } }));
+    expect((await runTurn(req({}), db)).reply).toBe(plantLine(hashing.misconceptions[0]));
+  });
+
+  it("regenerates a leaky question once and keeps the original grade", async () => {
+    const { db, req } = await setup();
+    generate
+      .mockResolvedValueOnce(llm({ replies: { naiveQuestion: collisions.keyFacts[1] } }))
+      .mockResolvedValueOnce({ object: { question: "Can you give me an example?" } });
+    const result = await runTurn(req({ conceptId: collisions.id }), db);
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(result.reply).toBe("Can you give me an example?");
+    expect(result.grade.score).toBe(0);
+  });
+
   it("never calls the LLM without an API key", async () => {
     delete process.env.GEMINI_API_KEY;
     const { db, req } = await setup();

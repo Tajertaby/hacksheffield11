@@ -65,6 +65,8 @@ export function useSpeechRecognition(lang = "en-GB") {
   const recRef = useRef<Recognition | null>(null);
   const finalRef = useRef("");
   const wantRef = useRef(false);
+  const interimRef = useRef("");
+  const finishRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     return () => {
@@ -72,17 +74,19 @@ export function useSpeechRecognition(lang = "en-GB") {
       const rec = recRef.current;
       recRef.current = null;
       rec?.abort();
+      finishRef.current?.();
     };
   }, []);
 
   const start = useCallback(() => {
     const Ctor = getCtor();
-    if (!Ctor || wantRef.current) return;
+    if (!Ctor || wantRef.current || finishRef.current) return;
     if (!window.isSecureContext) {
       setError("Open this lecture over HTTPS or localhost to use the microphone.");
       return;
     }
     finalRef.current = "";
+    interimRef.current = "";
     setFinalText("");
     setInterimText("");
     setError(null);
@@ -99,6 +103,7 @@ export function useSpeechRecognition(lang = "en-GB") {
         if (r.isFinal) finalRef.current += r[0].transcript + " ";
         else interim += r[0].transcript;
       }
+      interimRef.current = interim;
       setFinalText(finalRef.current);
       setInterimText(interim);
     };
@@ -123,7 +128,10 @@ export function useSpeechRecognition(lang = "en-GB") {
     rec.onend = () => {
       if (recRef.current !== rec) return;
       if (wantRef.current) startRecognition();
-      else setListening(false);
+      else {
+        finishRef.current?.();
+        setListening(false);
+      }
     };
     recRef.current = rec;
     wantRef.current = true;
@@ -131,14 +139,32 @@ export function useSpeechRecognition(lang = "en-GB") {
   }, [lang]);
 
   /** Stop listening and return everything heard (final + any pending interim text). */
-  const stop = useCallback((): string => {
+  const stop = useCallback(async (): Promise<string> => {
+    if (!wantRef.current || finishRef.current) return "";
     wantRef.current = false;
-    recRef.current?.stop();
+    const rec = recRef.current;
+    if (rec) {
+      // Final results can arrive between stop() and the end event.
+      await new Promise<void>((resolve) => {
+        const finish = () => {
+          clearTimeout(timer);
+          finishRef.current = null;
+          resolve();
+        };
+        const timer = setTimeout(finish, 800);
+        finishRef.current = finish;
+        try {
+          rec.stop();
+        } catch {
+          finish();
+        }
+      });
+    }
+    const text = (finalRef.current + " " + interimRef.current).replace(/\s+/g, " ").trim();
     setListening(false);
-    const text = (finalRef.current + " " + interimText).replace(/\s+/g, " ").trim();
     setInterimText("");
     return text;
-  }, [interimText]);
+  }, []);
 
   return { supported, networkFailed, listening, transcript: (finalText + interimText).trim(), error, start, stop };
 }

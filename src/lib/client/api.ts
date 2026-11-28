@@ -86,15 +86,14 @@ export async function getReport(sessionId: string): Promise<GapReport> {
   return json(await fetch(`/api/report?sessionId=${encodeURIComponent(sessionId)}`));
 }
 
-let currentAudio: { audio: HTMLAudioElement; done: () => void } | null = null;
+let speechGeneration = 0;
+let finishPlayback: (() => void) | null = null;
 
 /** Cut Clueless off mid-sentence (the pending speak() promise resolves). */
 export function stopSpeaking() {
-  if (currentAudio) {
-    currentAudio.audio.pause();
-    currentAudio.done();
-    currentAudio = null;
-  }
+  speechGeneration++;
+  finishPlayback?.();
+  finishPlayback = null;
   if (typeof window !== "undefined") window.speechSynthesis?.cancel();
 }
 
@@ -133,6 +132,7 @@ function speakWithBrowser(text: string, voice: VoiceKey): Promise<void> {
     if (match ?? english[0]) u.voice = (match ?? english[0])!;
     u.pitch = fallback.pitch;
     u.rate = fallback.rate;
+    finishPlayback = resolve;
     u.onend = u.onerror = () => resolve();
     window.speechSynthesis.speak(u);
   });
@@ -141,22 +141,30 @@ function speakWithBrowser(text: string, voice: VoiceKey): Promise<void> {
 /** Speak as Clueless in the chosen voice: ElevenLabs via /api/tts, else the browser's speechSynthesis. */
 export async function speak(text: string, voice: VoiceKey = getVoicePref()): Promise<void> {
   stopSpeaking(); // never talk over ourselves (e.g. two previews)
+  const generation = speechGeneration;
   if (!MOCK) {
     try {
       const url = await fetchTts(text, voice);
+      if (generation !== speechGeneration) return;
       if (url) {
         const audio = new Audio(url);
-        await new Promise<void>((resolve) => {
-          currentAudio = { audio, done: resolve };
-          audio.onended = audio.onerror = () => resolve();
-          audio.play().catch(() => resolve());
+        await new Promise<void>((resolve, reject) => {
+          finishPlayback = () => {
+            audio.pause();
+            resolve();
+          };
+          audio.onended = () => resolve();
+          audio.onerror = () => reject(new Error("Audio playback failed"));
+          audio.play().catch(reject);
         });
-        currentAudio = null;
+        if (generation === speechGeneration) finishPlayback = null;
         return;
       }
     } catch {
       // fall through to speechSynthesis
     }
   }
+  if (generation !== speechGeneration) return;
   await speakWithBrowser(text, voice);
+  if (generation === speechGeneration) finishPlayback = null;
 }

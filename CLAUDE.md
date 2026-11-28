@@ -11,6 +11,9 @@ red/yellow/green + "rewatch 12:40–14:05" links).
 
 ## What we're judged on (build to these)
 
+Full brief (theme, every prize, challenge Levels 1–3, original idea notes): `docs/hackathon-brief.md`.
+Read it before planning a new feature.
+
 - **Theme "Off The Grid"**: _Disconnect_ (pocket mode: screen dark, voice only), _Local-First_
   (study pack cached on device, works offline), _Privacy_ (student owns their data).
 - **Challenge directions**: _Learning_ (oral-exam-style tutor that pushes back, cites the lecture

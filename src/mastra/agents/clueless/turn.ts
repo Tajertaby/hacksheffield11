@@ -1,3 +1,4 @@
+import { leaksMissingFact } from "@/guardrails/teaching";
 // Latency: ONE structured LLM call returns the grade plus a reply for every move the decide
 // step could pick this turn; TS then picks the move and its reply. The output is kept compact
 // (statuses by index, only the replies that can be used), and a slow call is hedged with a
@@ -178,6 +179,28 @@ export async function runTurn(rawReq: TurnRequest, db: Db): Promise<TurnResponse
     session_complete: replies.complete,
   }[move];
 
+  let reply = clampReply(llmReply?.trim() || fallbackReply[move]);
+  if (leaksMissingFact(reply, grade)) {
+    reply = clampReply(fallbackReply[move]);
+    if (llmReply && move === "naive_question") {
+      try {
+        const replacement = await cluelessAgent.generate(
+          `Ask one short follow-up about the student's own words without supplying any facts. Student said: ${JSON.stringify(req.studentText)}`,
+          {
+            structuredOutput: { schema: z.object({ question: z.string() }) },
+            providerOptions: { google: { ...fastGoogleOptions.google, safetySettings: SAFETY_SETTINGS } },
+            abortSignal: AbortSignal.timeout(2000),
+          },
+        );
+        const question = clampReply(replacement.object?.question ?? "");
+        if (question.endsWith("?") && !leaksMissingFact(question, grade)) reply = question;
+      } catch {
+        /* use the lecture's fallback question */
+      }
+    }
+    if (leaksMissingFact(reply, grade)) reply = "Can you explain that part in your own words?";
+  }
+
   for (const e of eventsForTurn({
     sessionId: req.sessionId,
     userId: req.userId,
@@ -192,7 +215,7 @@ export async function runTurn(rawReq: TurnRequest, db: Db): Promise<TurnResponse
 
   console.log(`[turn] ${move} (${llmInfo})`);
   return {
-    reply: clampReply(llmReply?.trim() ? llmReply : fallbackReply[move]),
+    reply,
     move,
     conceptId: concept.id,
     nextConceptId: move === "understood" && next ? next.id : null,

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatMessage, StudyPack, TurnRequest, TurnResponse } from "@/shared/contract";
 import { createSession, getStudyPack, sendTurn, speak, stopSpeaking, MOCK } from "@/lib/client/api";
 import { cachePack, getCachedPack, getUserId } from "@/lib/client/identity";
-import { isLocalSession, localCreateSession, localTurn } from "@/lib/client/local-engine";
+import { isLocalSession, localCreateSession, localTurn, rememberTurn } from "@/lib/client/local-engine";
 import { earcon, isRepeatCommand, primeAudio, useWakeLock } from "@/lib/client/pocket";
 import { useOnline } from "@/lib/client/useOnline";
 import { useSpeechRecognition } from "@/lib/client/useSpeechRecognition";
@@ -41,6 +41,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [voiceOn, setVoiceOn] = useState(true);
   const [offline, setOffline] = useState(false);
   const [draft, setDraft] = useState("");
+  const [deviceOnly, setDeviceOnly] = useState(false);
   const [typing, setTyping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pocket, setPocket] = useState(false);
@@ -49,7 +50,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [inlineReport, setInlineReport] = useState(false);
 
   const online = useOnline();
-  const cloudRecording = online && !MOCK;
+  const cloudRecording = online && !MOCK && !deviceOnly;
   const stt = useSpeechRecognition();
   const voiceKey = useVoicePref();
   const logEndRef = useRef<HTMLDivElement>(null);
@@ -62,8 +63,8 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const { listening, transcript, stop: sttStop } = stt;
   useEffect(() => {
     if (!pocket || !listening || !transcript) return;
-    const t = setTimeout(() => {
-      const heard = sttStop();
+    const t = setTimeout(async () => {
+      const heard = await sttStop();
       if (heard) void submitRef.current(heard);
     }, SILENCE_MS);
     return () => clearTimeout(t);
@@ -98,11 +99,11 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
 
   const say = useCallback(
     async (text: string) => {
-      if (!voiceOn && !pocketRef.current) return; // pocket mode is always voiced
+      if (deviceOnly || (!voiceOn && !pocketRef.current)) return; // pocket mode is always voiced
       setPhase("speaking");
       await speak(text);
     },
-    [voiceOn],
+    [voiceOn, deviceOnly],
   );
 
   /** Hand the turn to the student; in pocket mode that also opens the mic. */
@@ -128,10 +129,10 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     }
   }
 
-  function pocketTap() {
+  async function pocketTap() {
     if (phase === "speaking") return stopSpeaking();
     if (stt.listening) {
-      const heard = stt.stop();
+      const heard = await stt.stop();
       if (heard) void submit(heard);
       return;
     }
@@ -152,7 +153,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     // Offline: run the whole session on this device (graded locally, report built locally).
     let sid: string;
     try {
-      if (!navigator.onLine) throw new Error("offline");
+      if (deviceOnly || !navigator.onLine) throw new Error("offline");
       sid = (await createSession(userId, pack.lectureId)).sessionId;
     } catch {
       sid = localCreateSession(userId, pack.lectureId).sessionId;
@@ -195,16 +196,19 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     };
     let res: TurnResponse;
     let wasOffline = false;
-    if (isLocalSession(sessionId) && !MOCK) {
+    if (isLocalSession(sessionId) && (!MOCK || deviceOnly)) {
       res = localTurn(pack, req);
       wasOffline = true;
     } else {
       try {
         res = await sendTurn(req);
+        if (!MOCK && !res.refused) rememberTurn(pack.lectureId, { ...req, sessionId: `local-${sessionId}` }, res);
         setOffline(false);
       } catch {
         // Lost connection mid-session: grade this turn on the device so the session keeps going.
-        res = localTurn(pack, req);
+        const localId = `local-${sessionId}`;
+        setSessionId(localId);
+        res = localTurn(pack, { ...req, sessionId: localId });
         wasOffline = true;
         setOffline(true);
       }
@@ -248,9 +252,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   }
   submitRef.current = submit;
 
-  function toggleMic() {
+  async function toggleMic() {
     if (stt.listening) {
-      const heard = stt.stop();
+      const heard = await stt.stop();
       if (heard) void submit(heard);
     } else if (phase === "your_turn") {
       stopSpeaking();
@@ -275,7 +279,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const currentIdx = pack.concepts.findIndex((c) => c.id === conceptId);
   const voiceName = getVoice(voiceKey).name;
   const canTalk = phase === "your_turn";
-  const reportInPlace = sessionId !== null && isLocalSession(sessionId) && !MOCK;
+  const reportInPlace = sessionId !== null && isLocalSession(sessionId) && (!MOCK || deviceOnly);
 
   const recordedAnswer = cloudRecording && canTalk && (
     <RecordedAnswer
@@ -345,7 +349,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           <div className="flex items-center gap-2 text-sm">
             {MOCK && <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">mock</span>}
             {offline && <span className="rounded bg-zinc-200 px-2 py-0.5 text-zinc-700">offline</span>}
-            {stt.supported && phase !== "ready" && (
+            {!deviceOnly && stt.supported && phase !== "ready" && (
               <button
                 onClick={() => setPocketMode(true)}
                 className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700"
@@ -353,16 +357,17 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 📱 Pocket mode
               </button>
             )}
-            {phase !== "ready" && voiceOn && <VoiceSelect />}
+            {!deviceOnly && phase !== "ready" && voiceOn && <VoiceSelect />}
             <button
               onClick={() => {
                 if (voiceOn) stopSpeaking();
                 setVoiceOn((v) => !v);
               }}
-              aria-pressed={voiceOn}
+              disabled={deviceOnly}
+              aria-pressed={voiceOn && !deviceOnly}
               className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700"
             >
-              {voiceOn ? "🔊 Voice on" : "🔇 Voice off"}
+              {voiceOn && !deviceOnly ? "🔊 Voice on" : "🔇 Voice off"}
             </button>
           </div>
         </div>
@@ -399,7 +404,19 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               Clueless missed this lecture. Explain each idea out loud. Listen carefully: sometimes they&apos;ll say
               something wrong with total confidence. Can you catch it?
             </p>
-            <VoicePicker />
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={deviceOnly}
+                onChange={(e) => {
+                  stopSpeaking();
+                  setDeviceOnly(e.target.checked);
+                  setTyping(e.target.checked);
+                }}
+              />{" "}
+              On-device practice (typed answers and local grading)
+            </label>
+            {!deviceOnly && <VoicePicker />}
             <div className="flex flex-col gap-3 sm:flex-row">
               <button
                 onClick={start}
@@ -407,7 +424,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               >
                 Start teaching
               </button>
-              {stt.supported && (
+              {!deviceOnly && stt.supported && (
                 <button
                   onClick={() => {
                     setPocketMode(true);
@@ -419,7 +436,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 </button>
               )}
             </div>
-            {stt.supported && (
+            {!deviceOnly && stt.supported && (
               <p className="max-w-sm text-xs text-zinc-500">
                 Pocket mode is hands-free: Clueless talks, then listens. Pause to send, or say &ldquo;say that
                 again&rdquo;.
@@ -550,7 +567,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   >
                     Send
                   </button>
-                  {(cloudRecording || stt.supported) && (
+                  {!deviceOnly && (cloudRecording || stt.supported) && (
                     <button type="button" onClick={() => setTyping(false)} className="text-xs text-zinc-500 underline">
                       Use mic
                     </button>

@@ -6,6 +6,7 @@ import { formatTime, type GapReport, type StudyPack } from "@/shared/contract";
 import { demoPack } from "@/shared/fixtures/demo-pack";
 import { getReport, getStudyPack, MOCK } from "@/lib/client/api";
 import { isLocalSession, localReport, localSessionLectureId } from "@/lib/client/local-engine";
+import { readRecording } from "@/lib/client/recording-cache";
 import { getCachedPack } from "@/lib/client/identity";
 import ConceptMap from "./ConceptMap";
 import { STATUS_STYLE } from "./status";
@@ -17,6 +18,7 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
   const [pack, setPack] = useState<StudyPack | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
   const [source, setSource] = useState<"server" | "cache" | "local">("server");
+  const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
@@ -37,12 +39,20 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
       } else {
         try {
           r = await getReport(sessionId);
-          localStorage.setItem(reportKey(sessionId), JSON.stringify(r));
+          try {
+            if (!sessionId.startsWith("acct-")) localStorage.setItem(reportKey(sessionId), JSON.stringify(r));
+          } catch {
+            /* live report is still available */
+          }
         } catch {
-          const cached = localStorage.getItem(reportKey(sessionId));
-          if (cached) {
-            r = JSON.parse(cached) as GapReport;
-            setSource("cache");
+          try {
+            const cached = !sessionId.startsWith("acct-") && localStorage.getItem(reportKey(sessionId));
+            if (cached) {
+              r = JSON.parse(cached) as GapReport;
+              setSource("cache");
+            }
+          } catch {
+            /* no readable cached report */
           }
         }
       }
@@ -58,6 +68,26 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
       cancelled = true;
     };
   }, [sessionId]);
+
+  const lectureId = report?.lectureId;
+  useEffect(() => {
+    if (!lectureId) return;
+    let active = true;
+    let url: string | null = null;
+    void readRecording(lectureId)
+      .then((blob) => {
+        if (!active) return;
+        url = blob ? URL.createObjectURL(blob) : null;
+        setRecordingUrl(url);
+      })
+      .catch(() => {
+        if (active) setRecordingUrl(null);
+      });
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [lectureId]);
 
   function select(conceptId: string) {
     setOpen(conceptId);
@@ -171,11 +201,32 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
                   aria-controls={`rewatch-${c.conceptId}`}
                   className="mt-3 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium dark:border-zinc-700"
                 >
-                  ▶ Rewatch {formatTime(c.rewatch.tStart)}–{formatTime(c.rewatch.tEnd)}
+                  {recordingUrl ? "▶ Replay" : "Read transcript"} {formatTime(c.rewatch.tStart)}–
+                  {formatTime(c.rewatch.tEnd)}
                 </button>
               )}
               {isOpen && c.rewatch.tEnd > 0 && (
                 <div id={`rewatch-${c.conceptId}`} className="mt-3 rounded-lg bg-zinc-50 p-3 text-sm dark:bg-zinc-900">
+                  {recordingUrl && (
+                    <audio
+                      key={c.conceptId}
+                      controls
+                      preload="metadata"
+                      className="mb-2 w-full"
+                      src={recordingUrl}
+                      aria-label={`Replay ${c.name}`}
+                      onLoadedMetadata={(e) => {
+                        e.currentTarget.currentTime = c.rewatch.tStart;
+                      }}
+                      onTimeUpdate={(e) => {
+                        const audio = e.currentTarget;
+                        if (!audio.paused && audio.currentTime >= c.rewatch.tEnd) {
+                          audio.pause();
+                          audio.currentTime = c.rewatch.tStart;
+                        }
+                      }}
+                    />
+                  )}
                   {segments.length ? (
                     <ul className="flex flex-col gap-2">
                       {segments.map((t) => (

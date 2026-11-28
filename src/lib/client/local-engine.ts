@@ -13,8 +13,10 @@ const hasLS = () => typeof localStorage !== "undefined";
 const key = (sessionId: string) => `clueless:local:${sessionId}`;
 
 function load(sessionId: string): LocalState | null {
+  const cached = mem.get(key(sessionId));
+  if (cached) return JSON.parse(cached) as LocalState;
   try {
-    const raw = hasLS() ? localStorage.getItem(key(sessionId)) : (mem.get(key(sessionId)) ?? null);
+    const raw = hasLS() ? localStorage.getItem(key(sessionId)) : null;
     return raw ? (JSON.parse(raw) as LocalState) : null;
   } catch {
     return null;
@@ -24,10 +26,12 @@ function load(sessionId: string): LocalState | null {
 function save(sessionId: string, s: LocalState) {
   const raw = JSON.stringify(s);
   try {
-    if (hasLS()) localStorage.setItem(key(sessionId), raw);
-    else mem.set(key(sessionId), raw);
+    if (hasLS()) {
+      localStorage.setItem(key(sessionId), raw);
+      mem.delete(key(sessionId));
+    } else mem.set(key(sessionId), raw);
   } catch {
-    /* storage full: the session still works in memory for this turn */
+    mem.set(key(sessionId), raw);
   }
 }
 
@@ -85,20 +89,7 @@ export function localTurn(pack: StudyPack, rawReq: TurnRequest): TurnResponse {
   });
   const plantedMistake = move === "planted_mistake" ? concept.misconceptions[0] : null;
 
-  state.events.push(
-    ...eventsForTurn({
-      sessionId: req.sessionId,
-      userId: req.userId,
-      lectureId: pack.lectureId,
-      conceptId: concept.id,
-      grade,
-      move,
-      pendingMistake: req.pendingMistake,
-    }),
-  );
-  save(req.sessionId, state);
-
-  return {
+  const result: TurnResponse = {
     reply: templateReply(move, pack, idx, turn, plantedMistake),
     move,
     conceptId: concept.id,
@@ -106,6 +97,24 @@ export function localTurn(pack: StudyPack, rawReq: TurnRequest): TurnResponse {
     plantedMistake,
     grade,
   };
+  rememberTurn(pack.lectureId, req, result);
+  return result;
+}
+
+export function rememberTurn(lectureId: string, req: TurnRequest, response: TurnResponse) {
+  const state = load(req.sessionId) ?? { lectureId, events: [] };
+  state.events.push(
+    ...eventsForTurn({
+      sessionId: req.sessionId,
+      userId: req.userId,
+      lectureId,
+      conceptId: response.conceptId,
+      grade: response.grade,
+      move: response.move,
+      pendingMistake: req.pendingMistake,
+    }),
+  );
+  save(req.sessionId, state);
 }
 
 export function localReport(pack: StudyPack, sessionId: string): GapReport {

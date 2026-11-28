@@ -75,6 +75,13 @@ describe("POST /api/lectures", () => {
     expect(ingestLecture.mock.calls[0][0].audio.mediaType).toBe("audio/webm");
   });
 
+  it("rejects valid JSON that is not a timestamped transcript", async () => {
+    for (const transcript of ['"hello"', '[{"start":4,"end":1,"text":"hi"}]', '[{"text":2}]']) {
+      expect((await upload({ transcript })).status).toBe(400);
+    }
+    expect(ingestLecture).not.toHaveBeenCalled();
+  });
+
   it("accepts a transcript instead of audio", async () => {
     const transcript = [{ start: 0, end: 10, text: "hi" }];
     await upload({ transcript: JSON.stringify(transcript) });
