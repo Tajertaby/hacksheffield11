@@ -12,6 +12,7 @@ const NAV = [
   { href: "/upload", label: "Upload", match: "/upload" },
   { href: "/progress", label: "Progress", match: "/progress" },
   { href: "/leaderboards", label: "Leaderboards", match: "/leaderboards" },
+  { href: "/play", label: "Games", match: "/play" },
   { href: "/ask", label: "Ask AI", match: "/ask" },
 ];
 

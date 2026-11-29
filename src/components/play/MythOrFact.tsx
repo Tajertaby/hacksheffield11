@@ -170,7 +170,7 @@ export default function MythOrFact({ lectureId }: { lectureId: string }) {
           <p className="mt-1 text-zinc-600">{pack.title}</p>
         </div>
         <ul className="card space-y-2 p-5 text-sm">
-          <li>🃏 Ten statements from this lecture. Some are true, some are the myths Clueless likes to say.</li>
+          <li>🎮 Ten statements from this lecture. Some are true, some are the myths Clueless likes to say.</li>
           <li>👉 Fact: tap ✓, swipe right or press →. Myth: tap ✗, swipe left or press ←.</li>
           <li>⚡ Answer fast for bonus points. Three right in a row doubles them, five triples them.</li>
         </ul>

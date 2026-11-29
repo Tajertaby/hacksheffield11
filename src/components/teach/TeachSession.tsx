@@ -712,6 +712,13 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                     <span>View slides</span>
                   </button>
                 )}
+                <Link
+                  href={`/play/${encodeURIComponent(lectureId)}`}
+                  className="btn btn-secondary h-10 min-h-10 px-3 py-1.5 whitespace-nowrap"
+                >
+                  <span aria-hidden>🎮</span>
+                  <span>Games</span>
+                </Link>
                 <VoiceSelect />
                 <button
                   onClick={() => {
@@ -814,7 +821,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               </Link>
             )}
             <Link href={`/play/${encodeURIComponent(lectureId)}`} className="btn btn-secondary ms-3 px-6">
-              🃏 Myth or Fact
+              🎮 Myth or Fact
             </Link>
           </footer>
         ) : (
