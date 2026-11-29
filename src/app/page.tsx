@@ -5,6 +5,7 @@ import { getImageProps } from "next/image";
 import Link from "next/link";
 
 import SavedLectures from "@/components/offline/SavedLectures";
+import { MAX_SLIDES_MB, MAX_UPLOAD_MB } from "@/lib/upload-limits";
 
 const SESSION = [
   {
@@ -36,7 +37,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "What can I upload?",
-    a: "Lecture slides as a PDF, a recording (MP3, M4A, WAV or MP4), or both, up to 19 MB in total. Export PowerPoint or Keynote slides as a PDF first.",
+    a: `Lecture slides as a PDF, a recording (MP3, M4A, WAV or MP4), or both, up to ${MAX_UPLOAD_MB} MB in total (slides up to ${MAX_SLIDES_MB} MB). Export PowerPoint or Keynote slides as a PDF first.`,
   },
   {
     q: "My microphone isn't working. What can I do?",
