@@ -2,12 +2,16 @@
 
 // Keep the optional tutor check separate from graded teaching turns. The answer can be typed or
 // spoken: live captions where the browser has speech recognition, a recorded clip otherwise.
+// Asking to see it ("show me", "can you draw it") or pressing Show me visually plays an animated,
+// narrated explanation of the idea instead.
 
 import { useEffect, useRef, useState } from "react";
 import { speak, stopSpeaking } from "@/lib/client/api";
 import { useSpeechRecognition } from "@/lib/client/useSpeechRecognition";
 import type { StudyPack } from "@/shared/contract";
 import { noEvidence, type TutorReply } from "@/shared/tutor";
+import VisualExplainer from "@/components/visual/VisualExplainer";
+import { isVisualRequest } from "@/lib/visual/plan";
 import RecordedAnswer from "./RecordedAnswer";
 import TutorPocket from "./TutorPocket";
 
@@ -20,6 +24,7 @@ export default function LectureTutor({
   readAloud,
   pocket,
   cloudAvailable,
+  startVisual = false,
   onPocket,
   onReturn,
 }: {
@@ -30,6 +35,8 @@ export default function LectureTutor({
   readAloud: boolean;
   pocket: boolean;
   cloudAvailable: boolean;
+  /** Open straight into the visual explanation (the student asked to see it while teaching). */
+  startVisual?: boolean;
   onPocket: (enabled: boolean) => void;
   onReturn: (feedback: string) => void;
 }) {
@@ -38,6 +45,7 @@ export default function LectureTutor({
   const prompt = `${topic.summary}\n\n${question}`;
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [visual, setVisual] = useState(startVisual);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
   const stt = useSpeechRecognition();
@@ -73,6 +81,12 @@ export default function LectureTutor({
   async function answer(raw: string) {
     const text = raw.trim();
     if (!text || active.current) return;
+    // "Can you show me?" is a request, not an answer to grade.
+    if (isVisualRequest(text)) {
+      setDraft("");
+      setVisual(true);
+      return;
+    }
     const controller = new AbortController();
     active.current = controller;
     setBusy(true);
@@ -120,6 +134,27 @@ export default function LectureTutor({
       <p className="text-sm font-semibold">Tutor</p>
       <h1 className="mb-4 text-2xl font-bold">{topic.name}</h1>
       <p className="mb-5">{topic.summary}</p>
+      {visual ? (
+        <div className="mb-5">
+          <VisualExplainer pack={pack} conceptId={topic.id} local={!cloudAvailable} onClose={() => setVisual(false)} />
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="btn btn-secondary mb-5 min-h-11 px-4 py-2 text-sm"
+          onClick={() => {
+            if (stt.listening) void stt.stop();
+            setVisual(true);
+          }}
+        >
+          <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="3" y="4" width="18" height="14" rx="2" />
+            <path d="m10 8 5 3-5 3z" fill="currentColor" stroke="none" />
+            <path d="M8 21h8" strokeLinecap="round" />
+          </svg>
+          Show me visually
+        </button>
+      )}
       {spoken && cloudAvailable && !busy && <RecordedAnswer onText={(text) => void answer(text)} />}
       <form
         className="flex flex-col gap-3"

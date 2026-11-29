@@ -754,3 +754,52 @@ html.contrast .study-example {
     animation: none;
   }
 }
+
+/* Visual explanations: boxes rise in one by one, arrows draw themselves, the narrated box glows.
+   Reduced motion shows each scene complete and still. */
+@keyframes viz-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+    scale: 0.94;
+  }
+}
+@keyframes viz-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes viz-glow {
+  50% {
+    box-shadow:
+      0 0 0 4px rgb(217 155 38 / 0.35),
+      0 10px 22px -12px rgb(30 63 43 / 0.5);
+  }
+}
+.viz-in {
+  animation: viz-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+.viz-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: viz-draw 0.7s ease-out forwards;
+}
+.viz-glow {
+  border-color: var(--color-sun);
+  animation:
+    viz-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) both,
+    viz-glow 1.8s 1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .viz-in,
+  .viz-glow {
+    animation: none;
+  }
+  .viz-draw {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
