@@ -1,8 +1,8 @@
 # Clueless demo
 
-**0:00–0:20 · Hook.** “Have you ever reread a slide, recognised every word, then drawn a blank when someone asked you to explain it? Clueless is the classmate who missed the lecture. You teach it, and it gives you a reason to listen carefully.”
+**0:00–0:20 · Give the judges something to correct.** Open _How Hash Maps Work_ with Charlie selected. For predictable timing, select on-device practice. Charlie opens with “I missed this lecture. Can you teach me?” Type “A hash map uses the key to find a bucket.” Charlie confidently claims that sorted keys make lookups fast. Pause and let a judge react.
 
-**0:20–1:10 · Give the judge the mic.** Open the saved _How Hash Maps Work_ lecture. Invite a judge to explain what a hash function does. Let Clueless make its first confident mistake. Ask the judge whether they agree. Give them time to correct it aloud. If venue audio fails, let them type the same correction.
+**0:20–1:10 · Let the judge teach.** Invite them to correct Charlie in their own words. If they want a refresher, tap “Help me understand this idea,” answer the tutor’s one question, then return to Charlie and make the correction.
 
 **1:10–1:45 · Show the consequence.** Finish the remaining concepts, then open the gap report. Point to the mistake counter and one concept's score. Expand the timestamp to read the relevant part of the lecture. For a slide-only pack, show the concept summary instead.
 
@@ -14,9 +14,11 @@
 
 ## Narration
 
-Have you ever recognised every word on a slide, then drawn a blank when somebody asked you to explain it? Clueless is the classmate who missed your lecture. It builds a study pack from your slides, a recording, or both. You teach the classmate what it missed.
+Charlie missed the lecture. Let’s teach him one idea. “A hash map uses the key to find a bucket.”
 
-Would you explain how a hash map finds a value? Listen to what our classmate says back. Does that sound right? Try correcting it in your own words.
+[Let Charlie finish his claim about sorted keys. Pause for the judge.]
+
+Does that sound right? How would you correct his notes?
 
 Here’s the result of that conversation. The counter shows whether we caught the mistake. Each concept has a score and a list of gaps. This timestamp takes us straight to the relevant part of the recording. If an explanation still feels abstract, we can open it in our preferred style.
 

@@ -52,8 +52,8 @@ export const VOICES: CluelessVoice[] = [
   },
 ];
 
-/** Jess, the default persona. */
-export const DEFAULT_VOICE: VoiceKey = "jess";
+/** Charlie, the default persona. */
+export const DEFAULT_VOICE: VoiceKey = "charlie";
 
 /** A persona by key, falling back to the default for unknown keys. */
 export function getVoice(key: string | null | undefined): CluelessVoice {
