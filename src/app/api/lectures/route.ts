@@ -8,14 +8,12 @@ import { cleanText, LIMITS, screenText } from "@/guardrails/screen";
 import { getDb } from "@/lib/db";
 import { hasGeminiKey } from "@/shared/gemini";
 import { ingestLecture, type IngestInput } from "@/mastra/workflows/ingest";
+import { uploadTooBig } from "@/lib/upload-limits";
 
 /**
  * Ingest can take a couple of minutes for a long recording; the platform default would cut it off.
  */
 export const maxDuration = 300;
-
-// Gemini inline-data requests are capped at ~20 MB. Larger files would need the Files API.
-const MAX_INLINE_BYTES = 19 * 1024 * 1024;
 
 // Browsers send application/octet-stream when they don't know the type, so guess from the name.
 const mediaTypeOf = (file: File) =>
@@ -96,10 +94,9 @@ export async function POST(request: Request) {
   if (audio instanceof File && audio.size > 0 && !/^(audio|video)\//.test(mediaTypeOf(audio))) {
     return apiError("Upload the recording as an audio or video file.", 415);
   }
-  const totalBytes = (audio instanceof File ? audio.size : 0) + (slides instanceof File ? slides.size : 0);
-  if (totalBytes > MAX_INLINE_BYTES) {
-    return apiError("Upload up to 19 MB in total.", 413);
-  }
+  // Files go to Gemini inline; see upload-limits.ts for how the limits were chosen.
+  const tooBig = uploadTooBig(audio instanceof File ? audio.size : 0, slides instanceof File ? slides.size : 0);
+  if (tooBig) return apiError(tooBig, 413);
   if (slides instanceof File && slides.size > 0) {
     const file = await toInline(slides);
     if (file.mediaType !== "application/pdf") {

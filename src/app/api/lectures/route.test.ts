@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db";
 import type { StudyPack } from "@/shared/contract";
 import { demoPack } from "@/shared/fixtures/demo-pack";
 import { POST } from "./route";
+import { MAX_UPLOAD_MB } from "@/lib/upload-limits";
 
 const ingestLecture = vi.hoisted(() => vi.fn());
 vi.mock("@/mastra/workflows/ingest", () => ({ ingestLecture }));
@@ -43,8 +44,8 @@ describe("POST /api/lectures", () => {
     expect(ingestLecture).not.toHaveBeenCalled();
   });
 
-  it("413s on recordings over Gemini's inline limit", async () => {
-    expect((await upload({ audio: audio(20 * 1024 * 1024) })).status).toBe(413);
+  it("413s on recordings over the upload limit", async () => {
+    expect((await upload({ audio: audio(MAX_UPLOAD_MB * 1024 * 1024 + 1) })).status).toBe(413);
   });
 
   it("ingests, saves the pack, and guesses the audio type from the extension", async () => {

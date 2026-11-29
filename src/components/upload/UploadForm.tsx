@@ -11,10 +11,10 @@ import { MOCK } from "@/lib/client/api";
 import { cancelUpload, clearUpload, startUpload, useUpload } from "@/lib/client/upload-store";
 import { useOnline } from "@/lib/client/useOnline";
 import SavedLectures from "@/components/offline/SavedLectures";
+import { MAX_SLIDES_MB, MAX_UPLOAD_MB, uploadTooBig } from "@/lib/upload-limits";
 
 const AUDIO_ACCEPT = "audio/*,video/mp4,.mp3,.m4a,.wav,.webm,.ogg";
 const SLIDES_ACCEPT = ".pdf,application/pdf";
-const MAX_MB = 19;
 
 // Messages cycled while the server works, so a long ingest doesn't look frozen.
 const PROCESSING_STEPS = [
@@ -157,8 +157,8 @@ export default function UploadForm() {
     setFormError(null);
     const source = audio ?? slides;
     if (!source) return setFormError("Add lecture slides or a recording.");
-    if ((audio?.size ?? 0) + (slides?.size ?? 0) > MAX_MB * 1024 * 1024)
-      return setFormError(`Upload up to ${MAX_MB} MB in total.`);
+    const tooBig = uploadTooBig(audio?.size ?? 0, slides?.size ?? 0);
+    if (tooBig) return setFormError(tooBig);
     setStep(0);
     statusRef.current?.focus();
     void startUpload({
@@ -244,7 +244,9 @@ export default function UploadForm() {
         </div>
         <fieldset className="min-w-0">
           <legend className="mb-1 text-lg font-bold">Lecture material</legend>
-          <p className="mb-4 text-sm text-zinc-600">Add at least one file. The combined limit is {MAX_MB} MB.</p>
+          <p className="mb-4 text-sm text-zinc-600">
+            Add at least one file. Up to {MAX_UPLOAD_MB} MB in total (slides up to {MAX_SLIDES_MB} MB).
+          </p>
           <div className="grid items-start gap-3 sm:grid-cols-2">
             <FilePicker
               id="slides"
