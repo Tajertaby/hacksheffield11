@@ -10,6 +10,7 @@ import ServiceWorkerRegister from "@/components/offline/ServiceWorkerRegister";
 import SiteFooter from "@/components/site/SiteFooter";
 import Scenery from "@/components/site/Scenery";
 import SiteHeader from "@/components/site/SiteHeader";
+import TreeGrowthToast from "@/components/site/TreeGrowthToast";
 
 // Atkinson Hyperlegible was designed for low-vision readers, so it carries the body text. Fraunces
 // is the warm serif for titles and for what Clueless says; Kalam is only for handwritten marks.
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <SiteFooter />
         </Suspense>
         <ServiceWorkerRegister />
+        <TreeGrowthToast />
       </body>
     </html>
   );

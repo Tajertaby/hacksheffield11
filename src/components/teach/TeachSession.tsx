@@ -25,6 +25,7 @@ import { cachePack, getCachedPack, getUserId } from "@/lib/client/identity";
 import { readSlides } from "@/lib/client/slides-cache";
 import { isLocalSession, localCreateSession, localTurn, rememberTurn } from "@/lib/client/local-engine";
 import { earcon, isRepeatCommand, primeAudio, useWakeLock } from "@/lib/client/pocket";
+import { checkTreeGrowth } from "@/lib/client/tree";
 import { useOnline } from "@/lib/client/useOnline";
 import { useSpeechRecognition } from "@/lib/client/useSpeechRecognition";
 
@@ -412,6 +413,8 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       setDone((d) => new Set(d).add(conceptId));
       setPhase("complete");
       if (pocketRef.current) earcon("done");
+      // The session's scores are saved by now, so the tree may have grown. Spoken only if Clueless is.
+      checkTreeGrowth({ speak: voiceOn || pocketRef.current });
     } else {
       yourTurn();
     }
