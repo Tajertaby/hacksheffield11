@@ -12,6 +12,7 @@ import SiteFooter from "@/components/site/SiteFooter";
 import Scenery from "@/components/site/Scenery";
 import SiteHeader from "@/components/site/SiteHeader";
 import TreeGrowthToast from "@/components/site/TreeGrowthToast";
+import { READING_BOOT_SCRIPT } from "@/lib/client/reading";
 
 // Atkinson Hyperlegible was designed for low-vision readers, so it carries the body text. Fraunces
 // is the warm serif for titles and for what Clueless says; Kalam is only for handwritten marks.
@@ -48,7 +49,16 @@ export const viewport: Viewport = { themeColor: "#000000" };
 /** Wraps every page. The skip link lets keyboard users jump straight to the content. */
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${atkinson.variable} ${kalam.variable} ${fraunces.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${atkinson.variable} ${kalam.variable} ${fraunces.variable} h-full antialiased`}
+      // The reading-settings script below adjusts <html> before React loads, so its attributes differ.
+      suppressHydrationWarning
+    >
+      <head>
+        {/* Apply saved Accessibility settings before the first paint, so text never jumps size. */}
+        <script dangerouslySetInnerHTML={{ __html: READING_BOOT_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col">
         <Scenery />
         <a
