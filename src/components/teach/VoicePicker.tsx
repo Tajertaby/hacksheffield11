@@ -79,10 +79,10 @@ export function VoiceSelect() {
   }, []);
 
   return (
-    <details ref={menu} className="relative">
+    <details ref={menu} className="relative w-full xl:w-auto">
       <summary
         aria-label={`Clueless voice: ${voice.name}`}
-        className="btn btn-secondary min-h-10 cursor-pointer list-none gap-2 px-2 py-1.5 text-sm [&::-webkit-details-marker]:hidden"
+        className="btn btn-secondary h-10 min-h-10 w-full cursor-pointer list-none gap-2 px-3 py-1.5 text-sm whitespace-nowrap xl:w-auto [&::-webkit-details-marker]:hidden"
       >
         <span className="flex h-6 w-6 shrink-0 items-center justify-center" aria-hidden>
           {voice.icon ? (
@@ -92,14 +92,14 @@ export function VoiceSelect() {
           )}
         </span>
         <span className="max-w-20 truncate">{voice.name}</span>
-        <span aria-hidden className="text-xs">
+        <span aria-hidden className="text-lg leading-none">
           ▾
         </span>
       </summary>
       <div
         role="group"
         aria-label="Choose Clueless voice"
-        className="card absolute top-full left-1/2 z-50 mt-2 flex w-max -translate-x-1/2 flex-col gap-1 p-2"
+        className="card absolute top-full left-1/2 z-50 mt-2 flex max-h-[min(70dvh,24rem)] w-max -translate-x-1/2 flex-col gap-1 overflow-y-auto overscroll-contain p-2"
       >
         {VOICES.map((v) => (
           <button

@@ -622,7 +622,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       )}
       <div className={`flex min-w-0 flex-col ${slidesOpen ? "w-1/2 max-w-3xl shrink-0" : "w-full max-w-3xl"}`}>
         <header className="border-b border-rule px-5 pt-4 pb-3 sm:px-8 [@media(max-height:500px)]:pt-2 [@media(max-height:500px)]:pb-2">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
             <div className="flex items-center gap-3">
               {!slidesOpen && (
                 <button
@@ -661,55 +661,62 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2 text-sm">
-              {MOCK && <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">mock</span>}
-              {showNotes && (
+            <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-end">
+              <div className="flex items-center gap-2 text-sm">
+                {MOCK && <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">mock</span>}
+                {offline && <span className="rounded bg-zinc-200 px-2 py-0.5 text-zinc-700">offline</span>}
+              </div>
+              <div className="flex w-full flex-col gap-2 xl:w-auto xl:flex-row xl:items-center">
+                {showNotes && (
+                  <button
+                    type="button"
+                    onClick={() => setNotesOpen(true)}
+                    className="btn btn-secondary h-10 min-h-10 w-full px-3 py-1.5 whitespace-nowrap md:hidden xl:w-auto"
+                  >
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      <Image src="/notebook-purple.png" alt="" width={20} height={20} className="h-5 w-5 shrink-0" />
+                      <span>Notes{notes.length ? ` (${notes.length})` : ""}</span>
+                    </span>
+                  </button>
+                )}
+                {!deviceOnly && (stt.supported || cloudRecording) && phase !== "ready" && (
+                  <button
+                    onClick={() => setPocketMode(true)}
+                    className="btn btn-secondary h-10 min-h-10 w-full px-3 py-1.5 whitespace-nowrap xl:w-auto"
+                  >
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      <Image src="/notebook-purple.png" alt="" width={20} height={20} className="h-5 w-5 shrink-0" />
+                      <span>Pocket mode</span>
+                    </span>
+                  </button>
+                )}
+                {slidesUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.matchMedia("(min-width: 1200px)").matches) setSlidesOpen((open) => !open);
+                      else router.push(`/teach/${encodeURIComponent(lectureId)}/slides`);
+                    }}
+                    aria-expanded={slidesOpen}
+                    className="btn btn-secondary h-10 min-h-10 w-full px-3 py-1.5 whitespace-nowrap xl:w-auto"
+                  >
+                    <Image src="/book.png" alt="" width={512} height={512} className="h-5 w-5 object-contain" />
+                    <span>View slides</span>
+                  </button>
+                )}
+                {phase !== "ready" && <VoiceSelect />}
                 <button
-                  type="button"
-                  onClick={() => setNotesOpen(true)}
-                  className="btn btn-secondary min-h-10 px-3 py-1.5 md:hidden"
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    <Image src="/notebook-purple.png" alt="" width={20} height={20} className="h-5 w-5 shrink-0" />
-                    <span>Notes{notes.length ? ` (${notes.length})` : ""}</span>
-                  </span>
-                </button>
-              )}
-              {offline && <span className="rounded bg-zinc-200 px-2 py-0.5 text-zinc-700">offline</span>}
-              {!deviceOnly && (stt.supported || cloudRecording) && phase !== "ready" && (
-                <button onClick={() => setPocketMode(true)} className="btn btn-secondary min-h-10 px-3 py-1.5">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Image src="/notebook-purple.png" alt="" width={20} height={20} className="h-5 w-5 shrink-0" />
-                    <span>Pocket mode</span>
-                  </span>
-                </button>
-              )}
-              {slidesUrl && (
-                <button
-                  type="button"
                   onClick={() => {
-                    if (window.matchMedia("(min-width: 1200px)").matches) setSlidesOpen((open) => !open);
-                    else router.push(`/teach/${encodeURIComponent(lectureId)}/slides`);
+                    if (voiceOn) stopSpeaking();
+                    setVoiceOn((v) => !v);
                   }}
-                  aria-expanded={slidesOpen}
-                  className="btn btn-secondary min-h-10 px-3 py-1.5"
+                  aria-pressed={voiceOn}
+                  className="btn btn-secondary h-10 min-h-10 w-full px-3 py-1.5 whitespace-nowrap xl:w-auto"
                 >
-                  <Image src="/book.png" alt="" width={512} height={512} className="h-5 w-5 object-contain" />
-                  <span>View slides</span>
+                  <SpeakerIcon voiceOn={voiceOn} />
+                  <span>{voiceOn ? "Voice on" : "Voice off"}</span>
                 </button>
-              )}
-              {phase !== "ready" && <VoiceSelect />}
-              <button
-                onClick={() => {
-                  if (voiceOn) stopSpeaking();
-                  setVoiceOn((v) => !v);
-                }}
-                aria-pressed={voiceOn}
-                className="btn btn-secondary min-h-10 px-3 py-1.5"
-              >
-                <SpeakerIcon voiceOn={voiceOn} />
-                <span>{voiceOn ? "Voice on" : "Voice off"}</span>
-              </button>
+              </div>
             </div>
           </div>
         </header>
@@ -776,7 +783,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 />{" "}
                 On-device practice (typed answers and local grading)
               </label>
-              <div className="flex flex-col gap-3 sm:flex-row">
+              <div className="flex flex-col gap-3 lg:flex-row">
                 <button onClick={() => void start()} className="btn btn-secondary px-6">
                   <Image
                     src="/teacher-purple.png"

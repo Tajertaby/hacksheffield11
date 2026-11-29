@@ -73,7 +73,7 @@ export default function ReadingPreferences() {
           Accessibility
         </span>
       </summary>
-      <fieldset className="card absolute top-full left-1/2 z-50 mt-2 flex w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-1 p-4 text-base">
+      <fieldset className="card absolute top-full left-1/2 z-50 mt-2 flex max-h-[min(70dvh,24rem)] w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-1 overflow-y-auto overscroll-contain p-4 text-base">
         <legend className="sr-only">Accessibility settings</legend>
         <p className="font-semibold">Accessibility settings</p>
         {keys.map((k) => (
