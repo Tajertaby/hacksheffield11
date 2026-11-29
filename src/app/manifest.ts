@@ -1,5 +1,8 @@
+// The web app manifest, so Clueless can be added to a phone's home screen and opened full-screen.
+
 import type { MetadataRoute } from "next";
 
+/** Name, colours and icons for installing the app. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Clueless: teach it to learn it",

@@ -1,3 +1,4 @@
+// Read-only admin API: usage, feedback and contact messages, for admins only.
 import { NextResponse } from "next/server";
 import { accountFor } from "@/lib/auth/account";
 import { adminOverview, isAdmin } from "@/lib/admin/stats";

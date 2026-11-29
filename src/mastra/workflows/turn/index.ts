@@ -1,3 +1,11 @@
+// The turn as a Mastra workflow: screen, search the lecture, grade and write candidate replies in
+// parallel, then respond. Each model call can fail on its own and fall back, so a slow model never
+// stops the session.
+
+import { whileMigrating } from "@/lib/db/optional-schema";
+import { coach } from "@/lib/teaching/coaching";
+import type { CoreTurnMove } from "@/shared/contract";
+import { getGuestDb } from "@/lib/db";
 // One teaching turn as a Mastra workflow:
 //   screen → librarian → (grader ∥ persona) → respond
 // The grader and the Clueless persona run in parallel, so the turn costs one LLM round trip of
@@ -72,9 +80,11 @@ async function callLlm<T>(run: (signal: AbortSignal) => Promise<T>): Promise<{ v
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const firstLine = (err: unknown) => errorText(err).split("\n")[0].slice(0, 160);
 
+/** What the workflow returns: the response plus the trace. */
 export type TurnOutcome =
   { kind: "response"; response: TurnResponse; trace?: TurnTrace } | { kind: "error"; message: string; status: number };
 
+/** Timing and outcome of each step, for the trace view. */
 export interface TurnTrace {
   grader: string;
   persona: string;
@@ -92,6 +102,7 @@ interface TurnContext {
   /** Moves the decide step can reach this turn for some score: only these replies are written. */
   possible: TurnMove[];
   misconception: string | null;
+  previousScores: number[];
   studentTexts: string[];
 }
 
@@ -109,7 +120,13 @@ interface PersonaResult {
   source: string;
 }
 
-const dbOf = (ctx: RequestContext) => ctx.get("db") as Db;
+function observe(ctx: RequestContext, step: string) {
+  const fn = ctx.get("observe") as ((s: string) => void) | undefined;
+  fn?.(step);
+}
+// The app passes the session's db; runs started from Mastra Studio fall back to the guest db, so
+// nothing they log is saved.
+const dbOf = (ctx: RequestContext) => (ctx.get("db") as Db | undefined) ?? getGuestDb();
 
 const conversation = (c: TurnContext) => [
   ...c.req.history.slice(-8).map((m) => `${m.role === "student" ? "Classmate" : "You"}: ${m.text}`),
@@ -122,6 +139,7 @@ const screen = createStep({
   inputSchema: z.object({ req: z.custom<TurnRequest>(), pack: z.custom<StudyPack>(), conceptIndex: z.number() }),
   outputSchema: z.custom<TurnContext>(),
   execute: async ({ inputData, requestContext, bail }) => {
+    observe(requestContext, "Input guard");
     const { pack, conceptIndex } = inputData;
     const concept = pack.concepts[conceptIndex];
     const next = pack.concepts[conceptIndex + 1] ?? null;
@@ -153,6 +171,9 @@ const screen = createStep({
       decideBase,
       possible: [...new Set([0, 0.5, 1].map((score) => decide({ ...decideBase, score })))],
       misconception: concept.misconceptions[0] ?? null,
+      previousScores: events
+        .filter((e) => e.conceptId === concept.id && e.eventType === "explained")
+        .map((e) => e.score),
       studentTexts: [...req.history.filter((m) => m.role === "student").map((m) => m.text), req.studentText],
     } satisfies TurnContext;
   },
@@ -163,7 +184,8 @@ const librarian = createStep({
   description: "Find what the lecture actually said about the student's words (search_lecture, no LLM).",
   inputSchema: z.custom<TurnContext>(),
   outputSchema: z.custom<TurnContext & { evidence: LectureHit[] }>(),
-  execute: async ({ inputData: c }) => {
+  execute: async ({ inputData: c, requestContext }) => {
+    observe(requestContext, "Librarian");
     const concept = c.pack.concepts[c.conceptIndex];
     let evidence = searchLecture(c.pack, c.req.studentText, { conceptId: concept.id, limit: 3 });
     // "yeah" or "I don't know" matches nothing: show the grader the topic's core passages instead.
@@ -185,7 +207,8 @@ const grade = createStep({
   description: "Grader agent: fact-by-fact grade with a confidence and the lecture passages it relied on.",
   inputSchema: librarian.outputSchema,
   outputSchema: z.custom<GradeResult>(),
-  execute: async ({ inputData: c }): Promise<GradeResult> => {
+  execute: async ({ inputData: c, requestContext }): Promise<GradeResult> => {
+    observe(requestContext, "Grader");
     const concept = c.pack.concepts[c.conceptIndex];
     const pending = c.req.pendingMistake;
     const prompt = [
@@ -274,7 +297,8 @@ const persona = createStep({
   description: "Clueless agent: an in-character reply for every move the turn could end up making.",
   inputSchema: librarian.outputSchema,
   outputSchema: z.custom<PersonaResult>(),
-  execute: async ({ inputData: c }): Promise<PersonaResult> => {
+  execute: async ({ inputData: c, requestContext }): Promise<PersonaResult> => {
+    observe(requestContext, "Clueless");
     const concept = c.pack.concepts[c.conceptIndex];
     const next = c.pack.concepts[c.conceptIndex + 1] ?? null;
     const prompt = [
@@ -326,6 +350,7 @@ const respond = createStep({
   inputSchema: z.object({ grade: grade.outputSchema, persona: persona.outputSchema }),
   outputSchema: z.custom<TurnOutcome>(),
   execute: async ({ inputData, getStepResultAsync, requestContext }): Promise<TurnOutcome> => {
+    observe(requestContext, "Supervisor");
     const c = await getStepResultAsync(librarian);
     const g = inputData.grade as GradeResult;
     const { replies, source: personaSource } = inputData.persona as PersonaResult;
@@ -336,7 +361,7 @@ const respond = createStep({
     const move = decide({ ...c.decideBase, score: g.grade.score });
     const plantedMistake = move === "planted_mistake" ? c.misconception : null;
 
-    const fallbackReply: Record<TurnMove, string> = {
+    const fallbackReply: Record<CoreTurnMove, string> = {
       naive_question:
         concept.naiveQuestions[(c.turn - 1) % Math.max(1, concept.naiveQuestions.length)] ??
         "Wait, how does that work?",
@@ -352,6 +377,7 @@ const respond = createStep({
     }[move];
 
     let reply = clampReply(llmReply?.trim() || fallbackReply[move]);
+    observe(requestContext, "Output guard");
     if (leaksMissingFact(reply, g.grade)) {
       reply = clampReply(fallbackReply[move]);
       if (llmReply && move === "naive_question") {
@@ -374,31 +400,49 @@ const respond = createStep({
     }
 
     const db = dbOf(requestContext);
-    for (const e of eventsForTurn({
-      sessionId: req.sessionId,
-      userId: req.userId,
-      lectureId: pack.lectureId,
-      conceptId: concept.id,
-      grade: g.grade,
-      move,
-      pendingMistake: req.pendingMistake,
-    })) {
-      await db.logTeachEvent(e);
+    const adjustments = req.sessionId.startsWith("acct-")
+      ? await coach(req, concept, g.grade, g.confidence, c.previousScores, move).catch(whileMigrating(null))
+      : null;
+    const chosen = adjustments?.move ?? move;
+    if (adjustments) {
+      reply = clampReply(
+        adjustments.move === "planted_mistake"
+          ? adjustments.reply + " " + plantLine(c.misconception ?? "").replace(/^Oh I get it! /, "")
+          : adjustments.reply,
+      );
+      if (leaksMissingFact(reply, g.grade)) reply = "Could you try another example in your own words?";
     }
+    if (adjustments?.reviewedScore !== undefined) g.grade.score = adjustments.reviewedScore;
+    if (
+      chosen !== "paused_for_ta" &&
+      !(adjustments?.reviewedScore !== undefined && req.studentText === "Check TA guidance")
+    )
+      for (const e of eventsForTurn({
+        sessionId: req.sessionId,
+        userId: req.userId,
+        lectureId: pack.lectureId,
+        conceptId: concept.id,
+        grade: g.grade,
+        move: chosen,
+        pendingMistake: req.pendingMistake,
+      })) {
+        await db.logTeachEvent(e);
+      }
 
     const cites = g.citations.map((t) => formatTime(t.start)).join(", ");
     const confidence = g.confidence === null ? "" : `, confidence ${g.confidence.toFixed(2)}`;
     console.log(
-      `[turn] ${move} (grader: ${g.source}${confidence}${cites ? `, cites ${cites}` : ""}; persona: ${personaSource})`,
+      `[turn] ${chosen} (grader: ${g.source}${confidence}${cites ? `, cites ${cites}` : ""}; persona: ${personaSource})`,
     );
     return {
       kind: "response",
       response: {
         reply,
-        move,
+        move: chosen,
+        reviewId: adjustments?.reviewId,
         conceptId: concept.id,
-        nextConceptId: move === "understood" && next ? next.id : null,
-        plantedMistake,
+        nextConceptId: chosen === "understood" && next ? next.id : null,
+        plantedMistake: chosen === "planted_mistake" ? plantedMistake : null,
         grade: g.grade,
       },
       trace: { grader: g.source, persona: personaSource, confidence: g.confidence, citations: g.citations },
@@ -406,6 +450,7 @@ const respond = createStep({
   },
 });
 
+/** The Mastra workflow definition. */
 export const turnWorkflow = createWorkflow({
   id: "turn",
   description: "One teaching turn: guardrails, lecture lookup, grader and Clueless in parallel, then the move.",

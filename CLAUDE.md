@@ -41,7 +41,8 @@ and, for optional Auth0 sign-in, `AUTH0_DOMAIN AUTH0_CLIENT_ID AUTH0_CLIENT_SECR
 
 Commands: `npm run dev` · `npm test` (vitest) · `npm run check` (prettier + eslint + tests, run
 before every PR) · `npm run format` · `npx tsx scripts/migrate.ts` · `npx tsx scripts/seed.ts` ·
-`npx tsx scripts/bench-turn.ts` (turn latency).
+`npx tsx scripts/bench-turn.ts` (turn latency) · `npm run docs` (documentation PDF, built from code comments) ·
+`npm run mastra:dev` (Mastra Studio).
 No hosting platform is required: do not deploy, or run any hosting CLI login, unless the team asks.
 
 ## Built
@@ -102,6 +103,12 @@ to the TypeScript behaviour): knowledge tracing on `/progress`, chapters on the 
 - The demo must never die: mock mode, in-memory db, TTS failure → `speechSynthesis`, offline →
   local engine. Never run ingest live in the demo.
 - Turn latency target < 2.5s. Check with `scripts/bench-turn.ts` after agent changes.
+- Document code before committing. Every file you add or change starts with a comment saying what
+  it's for, and every export has a comment right above it. Keep them short and natural, and explain
+  why rather than restating the code. `npm run check` runs `npm run docs:check -- --changed`,
+  which lists anything you changed that's still undocumented. CI rebuilds the
+  documentation PDF from these comments on every push to main and attaches it to the repo's "docs"
+  release (`clueless-documentation.pdf`), replacing the old one.
 
 ## Planned (not built yet — agree as a team before changing the contract)
 

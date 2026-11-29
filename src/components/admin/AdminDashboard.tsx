@@ -1,5 +1,7 @@
 "use client";
 
+// Admin dashboard: loads /api/admin and shows usage numbers, feedback and contact messages.
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { AdminOverview } from "@/lib/admin/stats";

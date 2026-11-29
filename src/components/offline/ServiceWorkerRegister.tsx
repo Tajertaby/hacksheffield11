@@ -1,4 +1,7 @@
 "use client";
+
+// Registers the service worker that caches pages and study packs for offline use.
+
 import { useEffect } from "react";
 
 /** Registers /sw.js in production builds only (a service worker would fight dev-mode hot reload). */

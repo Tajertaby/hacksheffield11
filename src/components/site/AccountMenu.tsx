@@ -1,5 +1,7 @@
 "use client";
 
+// The header's account control: the username when signed in, otherwise a sign-in link.
+
 import Link from "next/link";
 import { initials, useAccount } from "@/lib/client/account";
 

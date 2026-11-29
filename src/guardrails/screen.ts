@@ -1,7 +1,12 @@
+// Screens what a student says before it reaches the model: self-harm, unsafe requests, attempts to
+// change Clueless's rules, asking for the answer, and going off topic. Caught input gets an in-
+// character reply and is never sent to the model.
+
 import { tokenize } from "@/mastra/tools/lecture-search";
 import type { ChatMessage, Concept, ScreenReason, StudyPack, TurnRequest, TurnResponse } from "@/shared/contract";
 import { heuristicGrade } from "@/shared/engine";
 
+/** Maximum lengths for student text and history, so one request can't run up cost or latency. */
 export const LIMITS = {
   studentText: 2000, // ~2 minutes of speech
   historyItems: 20,
@@ -102,6 +107,7 @@ export function screenText(text: string, pack?: StudyPack): ScreenReason | null 
   return null;
 }
 
+/** The in-character reply for a screened message, keeping the student on the current topic. */
 export function screenReply(reason: ScreenReason, topic: string): string {
   const t = topic.toLowerCase();
   switch (reason) {

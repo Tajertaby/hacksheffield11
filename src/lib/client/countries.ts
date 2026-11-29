@@ -1,3 +1,5 @@
+// Country calling codes for the phone field at sign-up.
+
 /** Country calling codes for the sign-up phone picker: "ISO|Name|code". */
 const RAW = `AF|Afghanistan|93
 AL|Albania|355
@@ -204,17 +206,20 @@ YE|Yemen|967
 ZM|Zambia|260
 ZW|Zimbabwe|263`;
 
+/** One country in the picker. */
 export interface Country {
   iso: string;
   name: string;
   dial: string;
 }
 
+/** Every country with its calling code, parsed once from a compact list. */
 export const COUNTRIES: Country[] = RAW.split("\n").map((line) => {
   const [iso, name, dial] = line.split("|");
   return { iso, name, dial };
 });
 
+/** The UK, since Clueless started at a UK hackathon. */
 export const DEFAULT_COUNTRY = "GB";
 
 /** Regional-indicator flag emoji from a two-letter ISO code. */

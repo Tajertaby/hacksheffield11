@@ -1,13 +1,17 @@
 "use client";
 
+// Main navigation links. Kept separate because reading the current path needs a Suspense boundary.
+
+/** Shared navigation for desktop and compact headers. */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { DEMO_LECTURE_ID } from "@/shared/fixtures/demo-pack";
 
 const NAV = [
-  { href: `/teach/${DEMO_LECTURE_ID}`, label: "Demo lecture", match: "/teach" },
+  { href: "/", label: "Home", match: "/" },
+  { href: "/current-lesson", label: "Current lesson", match: "/current-lesson" },
   { href: "/upload", label: "Upload", match: "/upload" },
   { href: "/progress", label: "Progress", match: "/progress" },
+  { href: "/leaderboards", label: "Leaderboards", match: "/leaderboards" },
   { href: "/ask", label: "Ask AI", match: "/ask" },
 ];
 
@@ -25,10 +29,14 @@ export function StaticNavLinks() {
   ));
 }
 
+/** Identify personal lecture pages and their slides as part of Current lesson. */
+/** Underlines the link for the current section. */
 export default function NavLinks() {
   const pathname = usePathname();
   return NAV.map((item) => {
-    const active = pathname.startsWith(item.match);
+    const teaching = pathname.startsWith("/teach/");
+    const active =
+      pathname === item.match || pathname.startsWith(item.match + "/") || (item.href === "/current-lesson" && teaching);
     return (
       <Link
         key={item.href}

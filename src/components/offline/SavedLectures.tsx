@@ -1,11 +1,17 @@
 "use client";
+
+// Lectures saved on this device, with a button to remove one from your history.
+
+/** List the lecture packs available on this device. */
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { StudyPack } from "@/shared/contract";
-import { DEMO_LECTURE_ID, demoPack } from "@/shared/fixtures/demo-pack";
+import { DEMO_LECTURE_ID } from "@/shared/fixtures/demo-pack";
 import { listCachedPacks } from "@/lib/client/identity";
 import { removeLectureFromHistory } from "@/lib/client/history";
 
+/** Offer personal lectures for practice, including when the device is offline. */
+/** The demo lecture is always listed; removing it only clears your practice on it. */
 export default function SavedLectures({ refreshKey }: { refreshKey?: unknown }) {
   const [saved, setSaved] = useState<StudyPack[] | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -18,19 +24,14 @@ export default function SavedLectures({ refreshKey }: { refreshKey?: unknown }) 
   }, [refreshKey]);
 
   async function remove(p: StudyPack) {
-    const demo = p.lectureId === DEMO_LECTURE_ID;
-    const ok = window.confirm(
-      demo
-        ? `Clear your practice on "${p.title}"? It will be removed from your progress. The sample lecture stays available.`
-        : `Remove "${p.title}" from your history? It will also be removed from your progress.`,
-    );
+    const ok = window.confirm(`Remove "${p.title}" from your history? It will also be removed from your progress.`);
     if (!ok) return;
     setRemoving(p.lectureId);
     setMessage("");
     try {
       await removeLectureFromHistory(p.lectureId);
       setSaved(listCachedPacks());
-      setMessage(demo ? `Cleared your practice on "${p.title}".` : `Removed "${p.title}".`);
+      setMessage(`Removed "${p.title}".`);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Couldn't remove it.");
     } finally {
@@ -39,14 +40,17 @@ export default function SavedLectures({ refreshKey }: { refreshKey?: unknown }) 
   }
 
   const list = saved ?? [];
-  const items = list.some((p) => p.lectureId === DEMO_LECTURE_ID) ? list : [...list, demoPack];
+  const items = list.filter((p) => p.lectureId !== DEMO_LECTURE_ID);
 
   return (
     <section aria-labelledby="saved-heading">
       <h2 id="saved-heading" className="sr-only">
         Saved on this device
       </h2>
-      <ul className="border-t-2 border-ink">
+      {saved && !items.length && (
+        <p className="border-t-2 border-ink py-4 text-zinc-600">No lectures saved on this device yet.</p>
+      )}
+      <ul className={items.length ? "border-t-2 border-ink" : ""}>
         {items.map((p) => (
           <li key={p.lectureId} className="flex items-center gap-2 border-b border-rule">
             {/* On narrow phones the details sit under the title instead of squeezing it. */}
@@ -57,20 +61,14 @@ export default function SavedLectures({ refreshKey }: { refreshKey?: unknown }) 
               <span className="font-bold text-ink group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4">
                 {p.title}
               </span>
-              <span className="text-sm text-zinc-500 sm:shrink-0">
-                {p.concepts.length} ideas{p.lectureId === DEMO_LECTURE_ID ? ", sample lecture" : ""}
-              </span>
+              <span className="text-sm text-zinc-500 sm:shrink-0">{p.concepts.length} ideas</span>
             </Link>
             <button
               type="button"
               onClick={() => void remove(p)}
               disabled={removing === p.lectureId}
-              aria-label={
-                p.lectureId === DEMO_LECTURE_ID
-                  ? `Clear your practice on ${p.title}`
-                  : `Remove ${p.title} from your history`
-              }
-              title={p.lectureId === DEMO_LECTURE_ID ? "Clear practice" : "Remove from history"}
+              aria-label={`Remove ${p.title} from your history`}
+              title="Remove from history"
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-pen disabled:opacity-40"
             >
               <svg

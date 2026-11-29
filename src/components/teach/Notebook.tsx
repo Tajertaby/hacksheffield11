@@ -1,3 +1,7 @@
+// Clueless's handwritten notes of what it has learned. Its planted mistake appears with a question
+// mark and is struck through when the student corrects it.
+
+/** One line in the notebook: a fact Clueless picked up, or its planted mistake. */
 export interface Note {
   id: string;
   text: string;
@@ -15,7 +19,7 @@ export default function Notebook({ notes, name }: { notes: Note[]; name: string 
   return (
     <section
       aria-labelledby="notebook-heading"
-      className="ruled card flex min-h-0 flex-col overflow-hidden"
+      className="ruled card flex min-h-0 flex-1 flex-col overflow-hidden"
       translate="no"
     >
       <h2 id="notebook-heading" className="ps-[5.25rem] pt-3 pb-1 text-sm font-semibold text-zinc-500">

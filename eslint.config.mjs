@@ -26,7 +26,7 @@ const eslintConfig = defineConfig([
   },
   // Last: turn off ESLint rules that fight Prettier's formatting.
   prettier,
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "ml-service/.venv/**"]),
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "ml-service/.venv/**", ".mastra/**"]),
 ]);
 
 export default eslintConfig;

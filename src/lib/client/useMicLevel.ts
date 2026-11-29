@@ -1,5 +1,8 @@
 "use client";
 
+// Microphone loudness for the mascot's ring and the waveform. iOS can't share the mic with speech
+// recognition, so there it reports no live level and the UI animates instead.
+
 import { useEffect, useState } from "react";
 
 const BARS = 18;

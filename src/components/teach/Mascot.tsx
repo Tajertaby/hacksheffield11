@@ -1,5 +1,9 @@
+// Clueless's face on the teach screen, drawn to match the persona icons. Its expression follows the
+// session so students can read Clueless at a glance.
+
 import type { VoiceKey } from "@/shared/voices";
 
+/** What Clueless is doing right now; each mood has its own expression. */
 export type Mood = "idle" | "listening" | "thinking" | "speaking" | "smug" | "enlightened" | "done";
 
 const LABEL: Record<Mood, string> = {

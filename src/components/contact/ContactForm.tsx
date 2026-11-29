@@ -1,5 +1,7 @@
 "use client";
 
+// The contact form, prefilled with the signed-in user's name and email.
+
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useAccount } from "@/lib/client/account";
@@ -12,6 +14,7 @@ const TOPICS = [
   { value: "other", label: "Something else" },
 ];
 
+/** Sends a report to /api/contact and shows a confirmation. */
 export default function ContactForm() {
   const from = useSearchParams().get("from") ?? "";
   const profile = useAccount();
@@ -30,7 +33,7 @@ export default function ContactForm() {
         body: JSON.stringify(data),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error ?? "We couldn't send your message.");
+      if (!response.ok) throw new Error(result.error?.message ?? "We couldn't send your message.");
       setSentTo(String(data.email));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't reach the server.");

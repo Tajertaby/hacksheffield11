@@ -1,8 +1,11 @@
 "use client";
 
+// The footer. Hidden on the teach and chat screens, which fill the viewport like an app.
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+/** Secondary links, including the contact form with the current page filled in. */
 export default function SiteFooter() {
   // The teach and chat screens fill the viewport like an app, so they have no footer.
   const path = usePathname();

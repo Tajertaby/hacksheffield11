@@ -5,7 +5,7 @@
 const VERSION = "v1";
 const PAGES = `clueless-pages-${VERSION}`;
 const STATIC = `clueless-static-${VERSION}`;
-const PRECACHE = ["/", "/upload", "/offline", "/teach/demo-hash-maps"];
+const PRECACHE = ["/", "/current-lesson", "/upload", "/offline"];
 const PRECACHE_FILES = ["/manifest.webmanifest", "/icon.svg"];
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -25,6 +25,10 @@ self.addEventListener("activate", (event) => {
     (async () => {
       const keep = new Set([PAGES, STATIC]);
       for (const k of await caches.keys()) if (!keep.has(k)) await caches.delete(k);
+      const pages = await caches.open(PAGES);
+      for (const req of await pages.keys()) {
+        if (/^\/teach\/demo-hash-maps(?:\/|$)/.test(new URL(req.url).pathname)) await pages.delete(req);
+      }
       await self.clients.claim();
     })(),
   );

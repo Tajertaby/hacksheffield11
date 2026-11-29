@@ -1,5 +1,11 @@
 "use client";
 
+// The teaching screen. It runs the whole loop: listen or read the explanation, send the turn, show
+// and speak Clueless's reply, and keep the notebook, meters and mascot in step. It works online,
+// offline (graded on the device) and in mock mode.
+
+/** Coordinate lecture practice, including the transition from tutor to novice. */
+
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -21,7 +27,7 @@ import { isLocalSession, localCreateSession, localTurn, rememberTurn } from "@/l
 import { earcon, isRepeatCommand, primeAudio, useWakeLock } from "@/lib/client/pocket";
 import { useOnline } from "@/lib/client/useOnline";
 import { useSpeechRecognition } from "@/lib/client/useSpeechRecognition";
-import { demoPack } from "@/shared/fixtures/demo-pack";
+
 import PocketView, { type PocketState } from "./PocketView";
 import SpeakerIcon from "./SpeakerIcon";
 import RecordedAnswer from "./RecordedAnswer";
@@ -34,12 +40,13 @@ import { detectLanguage, languageFor } from "@/lib/client/language";
 import { useVoicePref } from "@/lib/client/voice-pref";
 import { getVoice } from "@/shared/voices";
 import ReportView from "@/components/report/ReportView";
+import LectureTutor from "./LectureTutor";
 import CloseSlides from "@/components/teach/CloseSlides";
 
 /** In pocket mode, this much silence after speaking sends the explanation. */
 const SILENCE_MS = 2500;
-const TEACH_INTRO =
-  "Clueless has slept through the lecture.\nExplain the ideas out loud.\nCall them out when they’re confidently wrong.";
+const TEACH_INTRO = (voiceName: string) =>
+  `${voiceName} has skipped a lecture.\nExplain the ideas out loud.\nCall them out when they’re confidently wrong.`;
 
 /** Clueless's first line, picked at random so sessions don't all open the same way. */
 const OPENERS: ((lecture: string, topic: string) => string)[] = [
@@ -59,8 +66,14 @@ interface LogEntry {
   tag?: "planted" | "caught" | "offline";
 }
 
+/** Keep the chosen character and input settings when starting the graded teaching session. */
+/** One session for one lecture, from the intro screen to the report link. */
 export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [pack, setPack] = useState<StudyPack | null>(null);
+  const [turnStatus, setTurnStatus] = useState("Thinking");
+  const [awaitingReview, setAwaitingReview] = useState(false);
+  const [tutoring, setTutoring] = useState(false);
+  const starting = useRef(false);
   const [phase, setPhase] = useState<Phase>("loading");
   const [introText, setIntroText] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -91,10 +104,12 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [stamp, setStamp] = useState<{ key: number; text: string } | null>(null);
   const [lit, setLit] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   const online = useOnline();
   const router = useRouter();
-  const cloudRecording = online && !MOCK && !deviceOnly;
+  const [liveCaptions, setLiveCaptions] = useState(false);
+  const cloudAvailable = online && !MOCK && !deviceOnly;
   // Clueless speaks and listens in the lecture's language, detected from the study pack.
   const detectedLang = useMemo(
     () =>
@@ -108,6 +123,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     setSpeechLanguage(lang.speech);
   }, [lang.speech]);
   const stt = useSpeechRecognition(lang.speech);
+  const cloudRecording = cloudAvailable && (pocket || !liveCaptions || stt.networkFailed);
   const mic = useMicLevel(stt.listening);
   const voiceKey = useVoicePref();
   const logEndRef = useRef<HTMLDivElement>(null);
@@ -124,7 +140,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   // The student can answer while Clueless is still talking; answering cuts it off.
   const canTalk = phase === "your_turn" || (phase === "speaking" && !finalReply);
 
-  useWakeLock(pocket && phase !== "ready");
+  useWakeLock(pocket && (tutoring || phase !== "ready"));
 
   const { listening, transcript, stop: sttStop } = stt;
   useEffect(() => {
@@ -136,7 +152,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     return () => clearTimeout(t);
   }, [pocket, listening, transcript, sttStop]);
 
-  // Load the study pack: API → local cache → bundled demo pack.
+  // Load the study pack: API → local cache.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -146,7 +162,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       } catch {
         setOffline(true);
       }
-      p ??= getCachedPack(lectureId) ?? (lectureId === demoPack.lectureId ? demoPack : null);
+      p ??= getCachedPack(lectureId);
       if (cancelled) return;
       if (!p) return setPhase("not_found");
       cachePack(p);
@@ -161,20 +177,21 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
 
   useEffect(() => {
     if (phase !== "ready") return;
+    const teachIntro = TEACH_INTRO(getVoice(voiceKey).name);
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setIntroText(TEACH_INTRO);
+      setIntroText(teachIntro);
       return;
     }
 
     let index = 0;
     const timer = window.setInterval(() => {
-      index = Math.min(index + 1, TEACH_INTRO.length);
-      setIntroText(TEACH_INTRO.slice(0, index));
-      if (index === TEACH_INTRO.length) window.clearInterval(timer);
+      index = Math.min(index + 1, teachIntro.length);
+      setIntroText(teachIntro.slice(0, index));
+      if (index === teachIntro.length) window.clearInterval(timer);
     }, 18);
     return () => window.clearInterval(timer);
-  }, [phase]);
+  }, [phase, voiceKey]);
 
   useEffect(() => {
     if (!slidesOpen) return;
@@ -224,7 +241,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   /** Hand the turn to the student; in pocket mode that also opens the mic. */
   function yourTurn() {
     setPhase("your_turn");
-    if (pocketRef.current && stt.supported) {
+    if (pocketRef.current && stt.supported && !stt.networkFailed) {
       earcon("listen");
       stt.start();
     }
@@ -272,8 +289,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     setTimeout(() => setLit(false), ms);
   }
 
-  async function start() {
-    if (!pack) return;
+  async function start(tutorCompleted?: boolean) {
+    if (!pack || starting.current) return;
+    starting.current = true;
     setError(null);
     // Offline: run the whole session on this device (graded locally, report built locally).
     let sid: string;
@@ -287,6 +305,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     const first = pack.concepts[0];
     const opener = OPENERS[Math.floor(Math.random() * OPENERS.length)];
     const intro = opener(pack.title, first.name.toLowerCase());
+    if (tutorCompleted !== undefined) setTutoring(false);
     setSessionId(sid);
     setConceptId(first.id);
     setHistory([{ role: "clueless", text: intro }]);
@@ -313,6 +332,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     setDraft("");
     setError(null);
     setLog((l) => [...l, { role: "student", text }]);
+    setTurnStatus("Thinking");
     setPhase("thinking");
 
     const req: TurnRequest = {
@@ -331,8 +351,17 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       wasOffline = true;
     } else {
       try {
-        res = await sendTurn(req);
-        if (!MOCK && !res.refused) rememberTurn(pack.lectureId, { ...req, sessionId: `local-${sessionId}` }, res);
+        res = await sendTurn(req, (stage) =>
+          setTurnStatus(
+            stage === "grading"
+              ? "Checking your explanation"
+              : stage === "speaking"
+                ? "Preparing to speak"
+                : "Choosing a follow-up",
+          ),
+        );
+        if (!MOCK && !res.refused && res.move !== "paused_for_ta")
+          rememberTurn(pack.lectureId, { ...req, sessionId: `local-${sessionId}` }, res);
         setOffline(false);
       } catch {
         // Lost connection mid-session: grade this turn on the device so the session keeps going.
@@ -344,7 +373,8 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       }
     }
 
-    const caught = res.grade.caughtMistake === true;
+    setAwaitingReview(res.move === "paused_for_ta");
+    const caught = res.move !== "paused_for_ta" && res.grade.caughtMistake === true;
     if (caught) {
       setCaughtCount((n) => n + 1);
       showStamp("Caught it!");
@@ -393,7 +423,13 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       return next;
     });
     // A refused turn didn't count, so a planted mistake is still waiting to be caught.
-    setPendingMistake(res.refused ? pendingMistake : res.move === "planted_mistake" ? res.plantedMistake : null);
+    setPendingMistake(
+      res.refused || res.move === "paused_for_ta"
+        ? pendingMistake
+        : res.move === "planted_mistake"
+          ? res.plantedMistake
+          : null,
+    );
 
     if (res.move === "understood" && res.nextConceptId) {
       setDone((d) => new Set(d).add(conceptId));
@@ -442,19 +478,34 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   }
 
   const currentIdx = pack.concepts.findIndex((c) => c.id === conceptId);
-  const voiceName = getVoice(voiceKey).name;
+  const selectedVoice = getVoice(voiceKey);
+  const voiceName = selectedVoice.name;
   const reportInPlace = sessionId !== null && isLocalSession(sessionId) && (!MOCK || deviceOnly);
 
-  const recordedAnswer = cloudRecording && canTalk && (
+  const recordedAnswer = cloudRecording && (pocket ? phase === "your_turn" : canTalk) && (
     <RecordedAnswer
+      handsFree={pocket}
       onText={(text) => {
-        if (pocketRef.current) setPocketMode(false);
+        if (pocketRef.current) {
+          void submit(text);
+          return;
+        }
         setDraft(text);
         setTyping(true);
       }}
     />
   );
 
+  if (tutoring)
+    return (
+      <LectureTutor
+        pocket={pocket}
+        onPocket={setPocketMode}
+        pack={pack}
+        character={voiceName}
+        onStart={(completed) => void start(completed)}
+      />
+    );
   if (inlineReport && sessionId) return <ReportView sessionId={sessionId} />;
 
   if (pocket && phase !== "ready") {
@@ -476,13 +527,10 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
         state={pocketState}
         transcript={stt.transcript}
         lastReply={[...log].reverse().find((m) => m.role === "clueless")?.text ?? ""}
-        flash={
-          flash ??
-          (stt.networkFailed ? "Speech service unavailable. Exit pocket mode for more input options." : stt.error)
-        }
+        flash={flash ?? (stt.networkFailed && cloudRecording ? "Listening with recorded transcription." : stt.error)}
         sessionId={sessionId}
         onShowReport={reportInPlace ? () => setInlineReport(true) : undefined}
-        recordingFallback={stt.networkFailed && recordedAnswer}
+        recordingFallback={(stt.networkFailed || !stt.supported) && recordedAnswer}
         onTap={pocketTap}
         onExit={() => setPocketMode(false)}
         name={voiceName}
@@ -491,7 +539,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   }
   const status =
     phase === "thinking"
-      ? "Clueless is thinking…"
+      ? turnStatus + "…"
       : phase === "speaking"
         ? "Clueless is talking. Jump in whenever you like."
         : stt.listening
@@ -517,16 +565,93 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 ? "speaking"
                 : "idle";
   const showNotes = !slidesOpen && phase !== "ready";
+  const renderTopic = (c: StudyPack["concepts"][number], i: number) => {
+    const state = done.has(c.id) ? "done" : i === currentIdx ? "current" : "todo";
+    // Clueless's own understanding of each idea, from your explanations so far.
+    // While Clueless still believes its planted mistake about this idea, it can't have "nailed it".
+    const raw = state === "done" ? Math.max(scores[c.id] ?? 0, 0.75) : (scores[c.id] ?? 0);
+    const score = pendingMistake && state === "current" ? Math.min(raw, 0.6) : raw;
+    const meter =
+      score >= 0.75
+        ? { icon: "💡", image: null, label: "Clueless has nailed it" }
+        : score >= 0.4
+          ? { icon: "🤔", image: null, label: "Clueless is half-getting it" }
+          : { icon: null, image: "/confused-face-purple.png", label: "Clueless is totally lost" };
+    return (
+      <li key={c.id} aria-current={state === "current" ? "step" : undefined} className="min-w-0">
+        <div
+          className={`flex items-start gap-2 text-sm ${state === "current" ? "font-bold text-ink" : state === "done" ? "font-semibold text-tick" : "text-zinc-500"}`}
+          title={meter.label}
+        >
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center" aria-hidden>
+            {meter.image ? (
+              <Image src={meter.image} alt="" width={28} height={28} className="h-7 w-7 object-contain" />
+            ) : (
+              meter.icon
+            )}
+          </span>
+          <span className="min-w-0 flex-1 leading-snug break-words">{c.name}</span>
+          <span className="sr-only">: {meter.label}</span>
+        </div>
+        <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-zinc-200" aria-hidden>
+          <span
+            className={`block h-full rounded-full transition-[width] duration-700 ${state === "done" || score >= 0.75 ? "bg-tick" : state === "current" ? "bg-ink" : "bg-zinc-400"}`}
+            style={{ width: `${Math.round(score * 100)}%` }}
+          />
+        </span>
+      </li>
+    );
+  };
 
   return (
     <div
       data-persona={voiceKey}
-      className={`mx-auto flex h-[calc(100dvh-3.5rem)] w-full ${slidesOpen ? "max-w-none gap-2" : `justify-center ${showNotes ? "max-w-3xl lg:max-w-6xl lg:gap-6" : "max-w-3xl"}`}`}
+      className={`mx-auto flex h-[calc(100dvh-3.5rem)] w-full ${slidesOpen ? "max-w-none gap-2" : "max-w-3xl justify-center md:max-w-[96rem] md:gap-6"}`}
     >
+      {!slidesOpen && (
+        <aside
+          id="teach-topics-sidebar"
+          className={`hidden h-full min-h-0 shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain py-6 ${sidebarOpen ? "md:flex" : ""} ${showNotes ? "w-[clamp(14rem,22vw,20rem)]" : "w-56"}`}
+          aria-label="Topics and notes"
+        >
+          <h2 className="text-sm font-bold text-ink">Topics</h2>
+          <ol translate="no" className="space-y-4">
+            {pack.concepts.map(renderTopic)}
+          </ol>
+          {showNotes && (
+            <div className="mt-3 hidden md:block">
+              <Notebook notes={notes} name={voiceName} />
+            </div>
+          )}
+        </aside>
+      )}
       <div className={`flex min-w-0 flex-col ${slidesOpen ? "w-1/2 max-w-3xl shrink-0" : "w-full max-w-3xl"}`}>
         <header className="border-b border-rule px-5 pt-4 pb-3 sm:px-8 [@media(max-height:500px)]:pt-2 [@media(max-height:500px)]:pb-2">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
             <div className="flex items-center gap-3">
+              {!slidesOpen && (
+                <button
+                  type="button"
+                  aria-label={sidebarOpen ? "Hide Topics and Notes sidebar" : "Show Topics and Notes sidebar"}
+                  aria-controls="teach-topics-sidebar"
+                  aria-expanded={sidebarOpen}
+                  title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+                  onClick={() => setSidebarOpen((open) => !open)}
+                  className="btn btn-secondary hidden min-h-10 shrink-0 px-2 md:inline-flex"
+                >
+                  <svg
+                    aria-hidden
+                    viewBox="0 0 24 24"
+                    className="h-5 w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  >
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M9 4v16" />
+                  </svg>
+                </button>
+              )}
               <div className="min-w-0">
                 <h1 translate="no" className="truncate text-lg font-extrabold tracking-tight">
                   {pack.title}
@@ -541,88 +666,64 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2 text-sm">
-              {MOCK && <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">mock</span>}
-              {showNotes && (
+            <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-end">
+              <div className="flex items-center gap-2 text-sm">
+                {MOCK && <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">mock</span>}
+                {offline && <span className="rounded bg-zinc-200 px-2 py-0.5 text-zinc-700">offline</span>}
+              </div>
+              <div className="flex w-full flex-col gap-2 xl:w-auto xl:flex-row xl:items-center">
+                {showNotes && (
+                  <button
+                    type="button"
+                    onClick={() => setNotesOpen(true)}
+                    className="btn btn-secondary h-10 min-h-10 w-full px-3 py-1.5 whitespace-nowrap md:hidden xl:w-auto"
+                  >
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      <Image src="/notebook-purple.png" alt="" width={20} height={20} className="h-5 w-5 shrink-0" />
+                      <span>Notes{notes.length ? ` (${notes.length})` : ""}</span>
+                    </span>
+                  </button>
+                )}
+                {!deviceOnly && (stt.supported || cloudRecording) && phase !== "ready" && (
+                  <button
+                    onClick={() => setPocketMode(true)}
+                    className="btn btn-secondary h-10 min-h-10 w-full px-3 py-1.5 whitespace-nowrap xl:w-auto"
+                  >
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      <Image src="/notebook-purple.png" alt="" width={20} height={20} className="h-5 w-5 shrink-0" />
+                      <span>Pocket mode</span>
+                    </span>
+                  </button>
+                )}
+                {slidesUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.matchMedia("(min-width: 1200px)").matches) setSlidesOpen((open) => !open);
+                      else router.push(`/teach/${encodeURIComponent(lectureId)}/slides`);
+                    }}
+                    aria-expanded={slidesOpen}
+                    className="btn btn-secondary h-10 min-h-10 w-full px-3 py-1.5 whitespace-nowrap xl:w-auto"
+                  >
+                    <Image src="/book.png" alt="" width={512} height={512} className="h-5 w-5 object-contain" />
+                    <span>View slides</span>
+                  </button>
+                )}
+                {phase !== "ready" && <VoiceSelect />}
                 <button
-                  type="button"
-                  onClick={() => setNotesOpen(true)}
-                  className="btn btn-secondary min-h-10 px-3 py-1.5 lg:hidden"
-                >
-                  📓 Notes{notes.length ? ` (${notes.length})` : ""}
-                </button>
-              )}
-              {offline && <span className="rounded bg-zinc-200 px-2 py-0.5 text-zinc-700">offline</span>}
-              {!deviceOnly && stt.supported && phase !== "ready" && (
-                <button onClick={() => setPocketMode(true)} className="btn btn-secondary min-h-10 px-3 py-1.5">
-                  📱 Pocket mode
-                </button>
-              )}
-              {slidesUrl && (
-                <button
-                  type="button"
                   onClick={() => {
-                    if (window.matchMedia("(min-width: 1200px)").matches) setSlidesOpen((open) => !open);
-                    else router.push(`/teach/${encodeURIComponent(lectureId)}/slides`);
+                    if (voiceOn) stopSpeaking();
+                    setVoiceOn((v) => !v);
                   }}
-                  aria-expanded={slidesOpen}
-                  className="btn btn-secondary min-h-10 px-3 py-1.5"
+                  aria-pressed={voiceOn}
+                  className="btn btn-secondary h-10 min-h-10 w-full px-3 py-1.5 whitespace-nowrap xl:w-auto"
                 >
-                  <Image src="/book.png" alt="" width={512} height={512} className="h-5 w-5 object-contain" />
-                  <span>View slides</span>
+                  <SpeakerIcon voiceOn={voiceOn} />
+                  <span>{voiceOn ? "Voice on" : "Voice off"}</span>
                 </button>
-              )}
-              {phase !== "ready" && <VoiceSelect />}
-              <button
-                onClick={() => {
-                  if (voiceOn) stopSpeaking();
-                  setVoiceOn((v) => !v);
-                }}
-                aria-pressed={voiceOn}
-                className="btn btn-secondary min-h-10 px-3 py-1.5"
-              >
-                <SpeakerIcon voiceOn={voiceOn} />
-                <span>{voiceOn ? "Voice on" : "Voice off"}</span>
-              </button>
+              </div>
             </div>
           </div>
-          <ol
-            translate="no"
-            className="mt-4 flex gap-3 [@media(max-height:500px)]:mt-2"
-            aria-label="Ideas in this lecture"
-          >
-            {pack.concepts.map((c, i) => {
-              const state = done.has(c.id) ? "done" : i === currentIdx ? "current" : "todo";
-              // Clueless's own understanding of each idea, from your explanations so far.
-              // While Clueless still believes its planted mistake about this idea, it can't have "nailed it".
-              const raw = state === "done" ? Math.max(scores[c.id] ?? 0, 0.75) : (scores[c.id] ?? 0);
-              const score = pendingMistake && state === "current" ? Math.min(raw, 0.6) : raw;
-              const meter =
-                score >= 0.75
-                  ? { icon: "💡", label: "Clueless has nailed it" }
-                  : score >= 0.4
-                    ? { icon: "🤔", label: "Clueless is half-getting it" }
-                    : { icon: "🤯", label: "Clueless is totally lost" };
-              return (
-                <li key={c.id} aria-current={state === "current" ? "step" : undefined} className="min-w-0 flex-1">
-                  <span
-                    className={`flex items-center gap-1.5 text-sm ${state === "current" ? "font-bold text-ink" : state === "done" ? "font-semibold text-tick" : "text-zinc-500"}`}
-                    title={meter.label}
-                  >
-                    <span aria-hidden>{meter.icon}</span>
-                    <span className="truncate">{c.name}</span>
-                    <span className="sr-only">: {meter.label}</span>
-                  </span>
-                  <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-zinc-200" aria-hidden>
-                    <span
-                      className={`block h-full rounded-full transition-[width] duration-700 ${state === "done" || score >= 0.75 ? "bg-tick" : state === "current" ? "bg-ink" : "bg-zinc-400"}`}
-                      style={{ width: `${Math.round(score * 100)}%` }}
-                    />
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
         </header>
 
         <main
@@ -630,6 +731,12 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           style={{ backgroundColor: "var(--persona-wash)" }}
           aria-live="polite"
         >
+          <details className="mb-4 rounded-lg border border-rule bg-white/60 p-3 md:hidden">
+            <summary className="cursor-pointer text-sm font-semibold text-ink">Topics in this lecture</summary>
+            <ol translate="no" className="mt-3 space-y-4">
+              {pack.concepts.map(renderTopic)}
+            </ol>
+          </details>
           {stamp && (
             <p
               key={stamp.key}
@@ -641,12 +748,23 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           )}
           {phase === "ready" ? (
             <div className="flex min-h-full flex-col items-center justify-evenly gap-4 py-4 text-center">
-              <Mascot mood="idle" persona={voiceKey} size={140} />
+              {selectedVoice.icon ? (
+                <Image
+                  src={selectedVoice.icon}
+                  alt={`${selectedVoice.name} avatar`}
+                  width={140}
+                  height={140}
+                  loading="eager"
+                  className="h-[140px] w-[140px] object-contain"
+                />
+              ) : (
+                <Mascot mood="idle" persona={voiceKey} size={140} />
+              )}
               <blockquote className="w-full max-w-sm border-l-2 border-ink py-1 pl-4 text-left">
                 <p
                   className="text-xl text-zinc-600 dark:text-zinc-400"
                   style={{ fontFamily: "var(--font-oswald), sans-serif" }}
-                  aria-label={TEACH_INTRO}
+                  aria-label={TEACH_INTRO(voiceName)}
                 >
                   {introText.split("\n").map((line, index) => (
                     <span key={index}>
@@ -670,23 +788,52 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 />{" "}
                 On-device practice (typed answers and local grading)
               </label>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <button onClick={start} className="btn btn-primary px-6">
+              <div className="flex flex-col gap-3 lg:flex-row">
+                <button onClick={() => void start()} className="btn btn-secondary px-6">
+                  <Image
+                    src="/teacher-purple.png"
+                    alt=""
+                    width={20}
+                    height={20}
+                    className="h-5 w-5 shrink-0 object-contain"
+                  />
                   Start teaching
                 </button>
-                {!deviceOnly && stt.supported && (
+                <button
+                  disabled={!cloudAvailable || !pack.concepts.length}
+                  onClick={() => {
+                    if (starting.current) return;
+                    stopSpeaking();
+                    setTutoring(true);
+                  }}
+                  className="btn btn-secondary px-6"
+                >
+                  <Image
+                    src="/graduation-cap-purple.png"
+                    alt=""
+                    width={20}
+                    height={20}
+                    className="h-5 w-5 shrink-0 object-contain"
+                  />
+                  Teach me first
+                </button>
+                {!deviceOnly && (stt.supported || cloudRecording) && (
                   <button
                     onClick={() => {
                       setPocketMode(true);
                       void start();
                     }}
-                    className="rounded-lg border border-zinc-300 px-6 py-3 font-medium dark:border-zinc-700"
+                    className="btn btn-secondary px-6"
                   >
-                    📱 Start in pocket mode
+                    <span className="inline-flex items-center gap-1.5">
+                      <Image src="/notebook-purple.png" alt="" width={20} height={20} className="h-5 w-5 shrink-0" />
+                      <span>Start in pocket mode</span>
+                    </span>
                   </button>
                 )}
               </div>
-              {!deviceOnly && stt.supported && (
+              {!cloudAvailable && <p className="text-xs text-zinc-600">The AI tutor needs online practice.</p>}
+              {!deviceOnly && (stt.supported || cloudRecording) && (
                 <p className="max-w-sm text-xs text-zinc-500">
                   Pocket mode is hands-free: Clueless talks, then listens. Pause to send, or say &ldquo;say that
                   again&rdquo;.
@@ -740,7 +887,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   </p>
                 </li>
               )}
-              {phase === "thinking" && <li className="text-sm text-zinc-500">Clueless is thinking…</li>}
+              {phase === "thinking" && <li className="text-sm text-zinc-500">{turnStatus}…</li>}
             </ul>
           )}
           <div ref={logEndRef} />
@@ -763,7 +910,17 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           phase !== "ready" && (
             <footer className="border-t border-zinc-200 p-4 dark:border-zinc-800">
               <div className="mb-3 flex items-center justify-center gap-3">
-                <Mascot mood={mood} persona={voiceKey} level={mic.level} size={56} />
+                {selectedVoice.icon ? (
+                  <Image
+                    src={selectedVoice.icon}
+                    alt=""
+                    width={56}
+                    height={56}
+                    className="h-14 w-14 shrink-0 object-contain"
+                  />
+                ) : (
+                  <Mascot mood={mood} persona={voiceKey} level={mic.level} size={56} />
+                )}
                 {stt.listening && <Waveform bars={mic.bars} live={mic.live} />}
                 <p className="text-sm text-zinc-500" role="status">
                   {status}
@@ -773,6 +930,24 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 <p className="mb-2 text-center text-sm text-red-600">{error ?? stt.error}</p>
               )}
 
+              {canTalk && sessionId?.startsWith("acct-") && (
+                <div className="mb-3 flex justify-center gap-3">
+                  {awaitingReview ? (
+                    <button className="btn" onClick={() => void submit("Check TA guidance")}>
+                      Check TA guidance
+                    </button>
+                  ) : (
+                    <>
+                      <button className="text-sm underline" onClick={() => void submit("I dispute the grade")}>
+                        Dispute grade
+                      </button>
+                      <button className="text-sm underline" onClick={() => void submit("Flag this fact")}>
+                        Flag a fact
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
               {(cloudRecording || stt.supported) && !typing ? (
                 <div className="flex flex-col items-center gap-2">
                   {cloudRecording ? (
@@ -790,7 +965,27 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                       {stt.listening ? "■" : "🎙️"}
                     </button>
                   )}
-                  <button onClick={() => setTyping(true)} className="text-sm text-zinc-500 underline">
+                  {cloudAvailable && stt.supported && !stt.networkFailed && canTalk && (
+                    <button
+                      className="text-sm underline"
+                      onClick={() => {
+                        if (liveCaptions) void stt.stop();
+                        setLiveCaptions(!liveCaptions);
+                      }}
+                    >
+                      {liveCaptions ? "Use recorded transcription" : "Use live browser captions"}
+                    </button>
+                  )}
+                  {liveCaptions && stt.networkFailed && cloudAvailable && (
+                    <p role="status">Live captions are unavailable. Record your answer to transcribe it.</p>
+                  )}
+                  <button
+                    onClick={() => {
+                      if (stt.listening) void stt.stop();
+                      setTyping(true);
+                    }}
+                    className="text-sm text-zinc-500 underline"
+                  >
                     Type instead
                   </button>
                 </div>
@@ -853,14 +1048,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           )
         )}
       </div>
-      {showNotes && (
-        <aside className="hidden w-80 shrink-0 flex-col py-6 lg:flex" aria-label="Clueless's notebook">
-          <Notebook notes={notes} name={voiceName} />
-        </aside>
-      )}
       {showNotes && notesOpen && (
         <div
-          className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/30 lg:hidden"
+          className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/30 md:hidden"
           role="dialog"
           aria-modal="true"
           aria-label="Clueless's notebook"

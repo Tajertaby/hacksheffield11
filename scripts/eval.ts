@@ -1,3 +1,7 @@
+// Replays the golden conversations in evals/golden through the real turn logic and prints a metrics
+// table. It runs offline against the in-memory db, so it measures our rules (planted mistakes,
+// catching them, never leaking a missing fact) without needing API keys.
+
 import { readFileSync } from "node:fs";
 import { runTurn } from "@/mastra/agents/clueless/turn";
 import { MemoryDb } from "@/lib/db/memory";

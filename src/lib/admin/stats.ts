@@ -72,6 +72,7 @@ async function namesFor(lectureIds: string[]): Promise<Names> {
   return names;
 }
 
+/** Everything the admin page shows, gathered in a few counting queries. */
 export async function adminOverview(): Promise<AdminOverview> {
   const db = accountPool();
   const n = (v: string | number | null) => Number(v ?? 0);

@@ -1,5 +1,9 @@
+// The home page: what Clueless is, how a session works, your saved lectures and the FAQ.
+
+/** Introduce lecture practice and link students to their study packs. */
+import { getImageProps } from "next/image";
 import Link from "next/link";
-import { demoPack } from "@/shared/fixtures/demo-pack";
+
 import SavedLectures from "@/components/offline/SavedLectures";
 
 const SESSION = [
@@ -64,77 +68,58 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
 ];
 
-/** The opening moment: Clueless's confident claim, struck through in red pen and corrected. */
 function MarkedScript() {
+  const { props: avatar } = getImageProps({ src: "/jess-flat.png", alt: "", width: 64, height: 64 });
   return (
-    <figure className="ruled relative -mx-5 border-y border-rule pe-5 pt-5 pb-10 shadow-[0_12px_30px_-18px_rgb(27_42_74/0.35)] sm:mx-0 sm:rotate-[0.6deg] sm:border sm:pe-8">
-      <figcaption className="mb-9 ps-[5.25rem] text-sm text-zinc-500">{demoPack.title}, question 1</figcaption>
-      <div className="flex flex-col gap-8 text-[1.05rem] leading-8">
-        <p className="relative ps-[5.25rem]">
-          <span className="absolute start-0 top-0 w-[4rem] text-end text-sm font-semibold text-zinc-500">Clueless</span>
-          So a hash map{" "}
-          {/* A background stroke (not an SVG) so the strike follows the text when it wraps on small phones. */}
-          <del className="pen-strike">keeps its keys in sorted order</del>,{" "}
-          <ins className="pen-note absolute end-0 -top-7 font-hand text-xl leading-none font-bold whitespace-nowrap text-pen no-underline">
-            not sorted!
-          </ins>
-          and that&apos;s why lookups are fast?
-        </p>
-        <p className="relative ps-[5.25rem]">
-          <span className="absolute start-0 top-0 w-[4rem] text-end text-sm font-semibold text-zinc-500">You</span>
-          No. The hash function turns each key into a bucket number, so you jump straight to the right bucket. Nothing
-          is sorted.
-        </p>
-      </div>
-      <p className="pen-note absolute end-6 bottom-1 font-hand text-2xl font-bold text-pen" aria-hidden>
-        ✓ caught it
+    <figure className="study-example">
+      <figcaption className="flex items-center gap-3 border-b border-rule pb-4">
+        {/* getImageProps supplies optimized sources without a client component during route validation. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img {...avatar} alt="" className="size-12 rounded-full bg-violet-100 p-1" />
+        <span>
+          <span className="block text-sm text-zinc-600">Example feedback</span>
+          <strong className="text-xl">Hash maps</strong>
+        </span>
+      </figcaption>
+      <blockquote className="mt-6 text-xl leading-snug font-bold">
+        “So a hash map <del className="pen-strike">keeps its keys in sorted order</del>, and that’s why lookups are
+        fast?”
+      </blockquote>
+      <p className="mt-4 border-l-2 border-pen pl-3 font-hand text-xl text-pen">
+        A hash function finds the bucket. The keys can be in any order.
       </p>
+      <Link
+        href="/current-lesson"
+        className="mt-5 inline-flex min-h-11 items-center gap-2 font-bold underline decoration-rule underline-offset-4"
+      >
+        Open current lesson <span aria-hidden>→</span>
+      </Link>
     </figure>
   );
 }
 
+/** Show how teaching works and surface lectures saved on this device. */
+/**
+ * Static content plus the saved-lectures list. The marked script at the top is the one deliberate
+ * bit of motion.
+ */
 export default function Home() {
   return (
-    <main className="page flex flex-col gap-20 sm:gap-24">
-      <section className="grid items-center gap-12 lg:grid-cols-2 lg:gap-14">
-        <div className="flex flex-col gap-6">
-          <h1 className="text-[2.6rem] leading-[1.05] font-extrabold tracking-[-0.02em] text-ink sm:text-6xl">
-            Explain the lecture to someone who missed it.
+    <main className="page flex flex-col gap-12 sm:gap-16">
+      <section className="study-hero">
+        <div className="relative">
+          <h1 className="max-w-[12ch] text-[clamp(2.65rem,5.3vw,4.7rem)] leading-[0.99] font-extrabold tracking-[-0.055em] text-ink">
+            Teach the lecture to <span className="study-highlight">Clueless.</span>
           </h1>
-          <p className="max-w-[34rem] text-lg text-zinc-600">
-            Clueless is a classmate who skipped the lecture. Teach them out loud and they&apos;ll ask the questions
-            you&apos;d rather not hear, then confidently get things wrong. If you can catch the mistake, you know it.
+          <p className="mt-5 max-w-[39ch] text-lg leading-relaxed text-zinc-700">
+            Turn slides or a recording into a study pack. Explain it to your AI classmate, catch their mistakes and see
+            what to revisit.
           </p>
-          <div className="flex flex-wrap gap-3">
-            <Link href={`/teach/${demoPack.lectureId}`} className="btn btn-primary">
-              Teach the demo lecture
-            </Link>
-            <Link href="/upload" className="btn btn-secondary">
-              Upload a lecture
-            </Link>
-          </div>
+          <Link href="/upload" className="btn btn-primary mt-6">
+            Build a study pack <span aria-hidden>↗</span>
+          </Link>
         </div>
         <MarkedScript />
-      </section>
-
-      <section aria-labelledby="session-heading">
-        <h2 id="session-heading" className="text-2xl font-extrabold tracking-tight text-ink">
-          What happens in a session
-        </h2>
-        <ol className="mt-6 grid border-t-2 border-ink sm:grid-cols-3">
-          {SESSION.map((step, i) => (
-            <li
-              key={step.title}
-              className="flex gap-4 border-b border-rule py-6 sm:flex-col sm:gap-2 sm:border-b-0 sm:py-5 sm:pr-8 sm:[&:not(:first-child)]:border-l sm:[&:not(:first-child)]:pl-6"
-            >
-              <span className="text-3xl leading-none font-extrabold text-zinc-300 tabular-nums">{i + 1}</span>
-              <div>
-                <h3 className="font-bold text-ink">{step.title}</h3>
-                <p className="mt-1 max-w-[34ch] text-zinc-600">{step.body}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
       </section>
 
       <section className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
@@ -153,11 +138,36 @@ export default function Home() {
         <SavedLectures />
       </section>
 
-      <section aria-labelledby="faq-heading" className="max-w-3xl">
+      <section aria-labelledby="session-heading">
+        <h2 id="session-heading" className="text-2xl font-extrabold tracking-tight text-ink">
+          What happens in a session
+        </h2>
+        <ol className="mt-5 grid gap-3 sm:grid-cols-3">
+          {SESSION.map((step, i) => (
+            <li
+              key={step.title}
+              className="flex items-start gap-3 rounded-xl border border-rule bg-white p-5 sm:flex-col"
+            >
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-violet-100 text-sm font-bold text-ink tabular-nums">
+                {i + 1}
+              </span>
+              <div>
+                <h3 className="font-bold text-ink">{step.title}</h3>
+                <p className="mt-1 max-w-[34ch] text-zinc-600">{step.body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section
+        aria-labelledby="faq-heading"
+        className="grid items-start gap-4 border-t border-rule pt-8 md:grid-cols-[1fr_2fr] md:gap-12"
+      >
         <h2 id="faq-heading" className="text-2xl font-extrabold tracking-tight text-ink">
           Questions students ask
         </h2>
-        <div className="mt-6 border-t-2 border-ink">
+        <div className="min-w-0">
           {FAQ.map((item) => (
             <details key={item.q} className="group border-b border-rule">
               <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 font-bold text-ink [&::-webkit-details-marker]:hidden">

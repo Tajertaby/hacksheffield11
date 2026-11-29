@@ -1,3 +1,5 @@
+// Colours, icons and labels for red / yellow / green mastery, in one place so every view agrees.
+
 import type { MasteryStatus } from "@/shared/contract";
 
 // Every status has a text label and an icon too, so colour is never the only signal.

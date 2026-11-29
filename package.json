@@ -10,9 +10,12 @@
     "lint:fix": "eslint --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "prettier --check . && eslint && vitest run",
+    "check": "prettier --check . && eslint && npm run docs:check -- --changed && vitest run",
+    "docs": "tsx scripts/docs.ts build",
+    "docs:check": "tsx scripts/docs.ts check",
     "test": "vitest run",
-    "eval": "node --import tsx scripts/eval.ts"
+    "eval": "node --import tsx scripts/eval.ts",
+    "mastra:dev": "mastra dev --dir src/mastra --env .env.local"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.128",
@@ -35,6 +38,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "eslint-config-prettier": "^10.1.9",
+    "mastra": "^1.40.2",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "tailwindcss": "4.3.3",

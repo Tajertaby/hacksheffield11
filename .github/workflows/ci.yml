@@ -52,7 +52,7 @@ jobs:
       - name: Smoke test the app
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          npm start > server.log 2>&1 &
+          CLUELESS_SMOKE_FIXTURE=1 npm start > server.log 2>&1 &
           fail() { echo "::error::$1"; cat server.log; exit 1; }
 
           for i in {1..30}; do
@@ -60,16 +60,53 @@ jobs:
             sleep 1
           done
           curl -fsS -o /dev/null http://localhost:3000/ || fail "home page didn't load"
-          curl -fsS -o /dev/null http://localhost:3000/teach/demo-hash-maps || fail "teach page didn't load"
+          curl -fsS -o /dev/null http://localhost:3000/current-lesson || fail "teach page didn't load"
 
           session=$(curl -fsS -X POST http://localhost:3000/api/sessions \
             -H 'content-type: application/json' \
-            -d '{"userId":"ci","lectureId":"demo-hash-maps"}' | jq -r .sessionId) || fail "couldn't create a session"
+            -d '{"userId":"ci","lectureId":"ci-practice"}' | jq -r .sessionId) || fail "couldn't create a session"
 
           curl -fsS -X POST http://localhost:3000/api/turn \
             -H 'content-type: application/json' \
-            -d "{\"sessionId\":\"$session\",\"userId\":\"ci\",\"lectureId\":\"demo-hash-maps\",\"conceptId\":\"hashing\",\"studentText\":\"A hash function turns a key into an integer\"}" \
+            -d "{\"sessionId\":\"$session\",\"userId\":\"ci\",\"lectureId\":\"ci-practice\",\"conceptId\":\"hashing\",\"studentText\":\"A hash function turns a key into an integer\"}" \
             | jq -e '.move == "planted_mistake"' > /dev/null || fail "first turn didn't plant a mistake"
 
           curl -fsS "http://localhost:3000/api/report?sessionId=$session" \
             | jq -e '.concepts | length == 3' > /dev/null || fail "report didn't build"
+
+  docs:
+    # Keeps the documentation PDF in step with the code comments: rebuilt after every push to main
+    # that passes, and attached to the "docs" release in place of the old one. Publishing it as a
+    # release file rather than committing it keeps bot commits and binary merge conflicts out of main.
+    name: Update documentation PDF
+    needs: build_and_test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Uses the runner's preinstalled Chrome to print the PDF.
+      - name: Build the PDF from the code comments
+        run: npm run docs -- --out .docs-build/clueless-documentation.pdf
+
+      - name: Publish it on the docs release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view docs > /dev/null 2>&1 || gh release create docs --target "$GITHUB_SHA" \
+            --title "Documentation" --latest=false \
+            --notes "Code documentation, rebuilt from the code comments on every push to main."
+          gh release upload docs .docs-build/clueless-documentation.pdf --clobber

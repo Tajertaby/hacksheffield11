@@ -1,3 +1,6 @@
+// The header on every page.
+
+/** Shared navigation and account controls for every page. */
 import Link from "next/link";
 import { Suspense } from "react";
 import AccountMenu from "./AccountMenu";
@@ -7,29 +10,30 @@ import NavLinks, { StaticNavLinks } from "./NavLinks";
 import UploadStatus from "./UploadStatus";
 import ReadingPreferences from "@/components/settings/ReadingPreferences";
 
+/** Show the main navigation or its compact version according to screen width. */
+/**
+ * Full navigation on desktop, a compact menu on phones, and the background-upload pill at every
+ * size.
+ */
 export default function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-rule bg-paper">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-full h-12 bg-gradient-to-b from-violet-500/20 via-violet-500/10 to-transparent"
-      />
-      <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-2 px-5 sm:px-8 2xl:max-w-6xl">
+    <header className="sticky top-0 z-40 border-b border-rule bg-white">
+      <div className="flex h-14 w-full items-center gap-1 px-5 sm:px-8 lg:gap-0 xl:gap-2">
         <Link href="/" aria-label="Clueless home" className="flex min-h-11 shrink-0 items-center">
           <Logo />
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-0 md:flex lg:gap-1">
+        <nav aria-label="Main" className="hidden shrink-0 items-center gap-0 lg:flex xl:gap-1">
           <Suspense fallback={<StaticNavLinks />}>
             <NavLinks />
           </Suspense>
         </nav>
         {/* The upload pill shows at every size: uploads carry on in the background on phones too. */}
-        <div className="ml-auto flex items-center">
+        <div className="flex items-center">
           <Suspense fallback={null}>
             <UploadStatus />
           </Suspense>
         </div>
-        <div className="hidden items-center gap-1 md:flex">
+        <div className="ml-auto hidden shrink-0 items-center gap-0 lg:flex xl:gap-1">
           <ReadingPreferences />
           <AccountMenu />
         </div>

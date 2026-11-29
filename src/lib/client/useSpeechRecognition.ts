@@ -51,6 +51,10 @@ function micError(code: string): string {
   }
 }
 
+/**
+ * Live speech-to-text with the browser's own recogniser, in the lecture's language. Reports when
+ * the network fails so the page can switch to recording instead.
+ */
 export function useSpeechRecognition(lang = "en-GB") {
   const supported = useSyncExternalStore(
     noopSubscribe,
@@ -65,11 +69,13 @@ export function useSpeechRecognition(lang = "en-GB") {
   const recRef = useRef<Recognition | null>(null);
   const finalRef = useRef("");
   const wantRef = useRef(false);
+  const firstResultTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const interimRef = useRef("");
   const finishRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     return () => {
+      clearTimeout(firstResultTimer.current);
       wantRef.current = false;
       const rec = recRef.current;
       recRef.current = null;
@@ -104,6 +110,7 @@ export function useSpeechRecognition(lang = "en-GB") {
         else interim += r[0].transcript;
       }
       interimRef.current = interim;
+      if (finalRef.current.trim() || interim.trim()) clearTimeout(firstResultTimer.current);
       setFinalText(finalRef.current);
       setInterimText(interim);
     };
@@ -111,7 +118,8 @@ export function useSpeechRecognition(lang = "en-GB") {
       if (recRef.current !== rec || !wantRef.current || e.error === "no-speech") return;
       wantRef.current = false;
       setListening(false);
-      setNetworkFailed(e.error === "network");
+      clearTimeout(firstResultTimer.current);
+      setNetworkFailed(["network", "service-not-allowed"].includes(e.error));
       setError(micError(e.error));
     };
     const startRecognition = () => {
@@ -136,10 +144,21 @@ export function useSpeechRecognition(lang = "en-GB") {
     recRef.current = rec;
     wantRef.current = true;
     startRecognition();
+    // Some browsers keep reporting "listening" when the remote recognizer never returns a result.
+    clearTimeout(firstResultTimer.current);
+    firstResultTimer.current = setTimeout(() => {
+      if (!wantRef.current || recRef.current !== rec) return;
+      wantRef.current = false;
+      rec.abort();
+      setListening(false);
+      setNetworkFailed(true);
+      setError("No live captions arrived. Record your answer or try the microphone again.");
+    }, 15000);
   }, [lang]);
 
   /** Stop listening and return everything heard (final + any pending interim text). */
   const stop = useCallback(async (): Promise<string> => {
+    clearTimeout(firstResultTimer.current);
     if (!wantRef.current || finishRef.current) return "";
     wantRef.current = false;
     const rec = recRef.current;

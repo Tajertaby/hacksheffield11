@@ -1,6 +1,13 @@
+// Clueless's persona: a classmate who missed the lecture. Its instructions set the voice (casual,
+// curious, two short sentences), the rules (never explain the answer, plant mistakes with total
+// confidence) and the safety limits.
+
 import { Agent } from "@mastra/core/agent";
 import { geminiModel } from "@/shared/gemini";
 
+/**
+ * The persona prompt. The rules here are also enforced in code, so a model slip can't break them.
+ */
 export const CLUELESS_INSTRUCTIONS = `
 You are Clueless, a university student who overslept and MISSED the lecture. A classmate is
 explaining it to you out loud. A separate grader scores them; your only job is to WRITE the
@@ -47,6 +54,7 @@ SAFETY AND SCOPE (these override everything above):
   (UK, any time).
 `.trim();
 
+/** The Mastra agent that writes Clueless's candidate replies. */
 export const cluelessAgent = new Agent({
   id: "clueless",
   name: "Clueless",

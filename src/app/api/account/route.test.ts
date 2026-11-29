@@ -155,7 +155,7 @@ describe("POST /api/account sign-up details", () => {
     authenticate.mockResolvedValue(null);
     const res = await register({ fullName: "Sam Student", email: "sam@uni.ac.uk", phone: "+447700900123" });
     expect(res.status).toBe(409);
-    expect((await res.json()).error).toMatch(/username or email/);
+    expect((await res.json()).error.message).toMatch(/username or email/);
   });
 
   it("lets people sign in with their email instead of their username", async () => {
@@ -202,7 +202,7 @@ describe("POST /api/account rename", () => {
     renameAccount.mockResolvedValue("taken");
     const res = await rename("someone");
     expect(res.status).toBe(409);
-    expect((await res.json()).error).toMatch(/taken/);
+    expect((await res.json()).error.message).toMatch(/taken/);
   });
 
   it("rejects invalid usernames and requires sign-in", async () => {

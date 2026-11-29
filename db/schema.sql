@@ -2,6 +2,7 @@
 
 CREATE EXTENSION IF NOT EXISTS timescaledb;
 
+-- Store the lecture content used to teach and grade each topic.
 CREATE TABLE IF NOT EXISTS study_packs (
   lecture_id  text PRIMARY KEY,
   title       text NOT NULL,
@@ -9,6 +10,7 @@ CREATE TABLE IF NOT EXISTS study_packs (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 
+-- Associate a practice session with its learner and lecture.
 CREATE TABLE IF NOT EXISTS sessions (
   session_id  text PRIMARY KEY,
   user_id     text NOT NULL,
@@ -60,6 +62,7 @@ SELECT add_continuous_aggregate_policy('daily_mastery',
 -- Show today's (not yet materialized) data too.
 ALTER MATERIALIZED VIEW daily_mastery SET (timescaledb.materialized_only = false);
 
+-- Store account identities shared by login and progress.
 CREATE TABLE IF NOT EXISTS learner_accounts (
   id text PRIMARY KEY,
   username text NOT NULL UNIQUE,
@@ -77,12 +80,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS learner_accounts_email_key ON learner_accounts
 ALTER TABLE learner_accounts ADD COLUMN IF NOT EXISTS auth0_sub text;
 CREATE UNIQUE INDEX IF NOT EXISTS learner_accounts_auth0_sub_key ON learner_accounts (auth0_sub);
 
+-- Track expiring sign-in tokens for authenticated requests.
 CREATE TABLE IF NOT EXISTS learner_logins (
   token_hash text PRIMARY KEY,
   account_id text NOT NULL REFERENCES learner_accounts(id) ON DELETE CASCADE,
   expires_at timestamptz NOT NULL
 );
 
+-- Count recent authentication attempts for rate limiting.
 CREATE TABLE IF NOT EXISTS learner_login_limits (
   bucket text PRIMARY KEY,
   attempts integer NOT NULL,
@@ -99,6 +104,7 @@ CREATE TABLE IF NOT EXISTS chat_threads (
 );
 CREATE INDEX IF NOT EXISTS chat_threads_owner_idx ON chat_threads (owner_id, updated_at DESC);
 
+-- Keep the conversation history for signed-in learners.
 CREATE TABLE IF NOT EXISTS chat_messages (
   id bigserial PRIMARY KEY,
   thread_id text NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
@@ -123,6 +129,7 @@ CREATE TABLE IF NOT EXISTS contact_messages (
 
 -- Files in Ask AI chats: what the student attached, and images the AI created.
 ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS attachments jsonb NOT NULL DEFAULT '[]'::jsonb;
+-- Associate uploaded material with its saved conversation.
 CREATE TABLE IF NOT EXISTS chat_attachments (
   id text PRIMARY KEY,
   thread_id text NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
@@ -144,3 +151,44 @@ CREATE TABLE IF NOT EXISTS ui_translations (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (lang, source_hash)
 );
+
+-- Remember each learner’s interests and explanation style.
+CREATE TABLE IF NOT EXISTS learner_preferences (
+  account_id text PRIMARY KEY REFERENCES learner_accounts(id) ON DELETE CASCADE,
+  profile jsonb NOT NULL
+);
+-- Record how a teaching turn was assessed.
+CREATE TABLE IF NOT EXISTS teaching_traces (
+  turn_id uuid PRIMARY KEY,
+  session_id text NOT NULL REFERENCES sessions(session_id) ON DELETE CASCADE,
+  data jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS teaching_traces_session ON teaching_traces(session_id);
+ALTER TABLE teaching_traces ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+
+-- Measure whether a hint improved the next explanation.
+CREATE TABLE IF NOT EXISTS hint_trials (
+  session_id text REFERENCES sessions(session_id) ON DELETE CASCADE,
+  concept_id text NOT NULL, arm text NOT NULL, baseline float NOT NULL, reward boolean,
+  PRIMARY KEY (session_id, concept_id)
+);
+-- Keep teaching assistant reviews linked to the corresponding practice turn.
+CREATE TABLE IF NOT EXISTS teaching_reviews (
+  id uuid PRIMARY KEY, session_id text NOT NULL REFERENCES sessions(session_id) ON DELETE CASCADE,
+  concept_id text NOT NULL, reason text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+  resolved_at timestamptz, score float CHECK(score BETWEEN 0 AND 1), guidance text,
+  delivered boolean NOT NULL DEFAULT false,
+  UNIQUE(session_id,concept_id)
+);
+
+-- Store one invitation per pair. Only its recipient may accept it.
+CREATE TABLE IF NOT EXISTS learner_friendships (
+  requester text NOT NULL REFERENCES learner_accounts(id) ON DELETE CASCADE,
+  recipient text NOT NULL REFERENCES learner_accounts(id) ON DELETE CASCADE,
+  accepted boolean NOT NULL DEFAULT false,
+  CHECK (requester <> recipient),
+  PRIMARY KEY (requester, recipient)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS learner_friend_pair ON learner_friendships
+  (least(requester,recipient), greatest(requester,recipient));
+CREATE INDEX IF NOT EXISTS learner_friend_recipient ON learner_friendships (recipient);

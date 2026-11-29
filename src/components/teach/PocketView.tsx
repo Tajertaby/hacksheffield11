@@ -1,9 +1,15 @@
 "use client";
+
+// Pocket mode: a dark, voice-only screen with big tap targets, for teaching while walking or with
+// the phone in a pocket.
+
+/** Shared full-screen controls for learning and teaching without watching the screen. */
 import Link from "next/link";
 import type { StudyPack } from "@/shared/contract";
 import { speak } from "@/lib/client/api";
 import SpeakerIcon from "./SpeakerIcon";
 
+/** What pocket mode is doing, which decides the colour, icon and hint shown. */
 export type PocketState = "speaking" | "thinking" | "listening" | "idle" | "complete";
 
 const LOOK: Record<PocketState, { ring: string; icon: string; label: string; hint: string }> = {
@@ -24,6 +30,8 @@ function CompleteBody({ ring, icon }: { ring: string; icon: string }) {
   );
 }
 
+/** Show the current speaker, microphone state and progress for one pocket session. */
+/** Hands-free loop: Clueless speaks, then listens; a tap anywhere stops or replays. */
 export default function PocketView({
   pack,
   conceptIdx,
@@ -37,6 +45,8 @@ export default function PocketView({
   recordingFallback,
   onTap,
   onExit,
+  onReplay,
+  footerAction,
   name = "Clueless",
 }: {
   pack: StudyPack;
@@ -52,6 +62,8 @@ export default function PocketView({
   recordingFallback?: React.ReactNode;
   onTap: () => void;
   onExit: () => void;
+  onReplay?: () => void;
+  footerAction?: React.ReactNode;
   name?: string;
 }) {
   const look = { ...LOOK[state], label: LOOK[state].label.replace("Clueless", name) };
@@ -127,9 +139,10 @@ export default function PocketView({
               <p className="text-zinc-100">{lastReply}</p>
               <button
                 type="button"
-                aria-label="Replay Clueless’s last message"
+                aria-label={`Replay ${name}’s last message`}
+                disabled={state === "thinking"}
                 title="Replay last message"
-                onClick={() => void speak(lastReply)}
+                onClick={onReplay ?? (() => void speak(lastReply))}
                 className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-300 hover:bg-zinc-800 hover:text-white"
               >
                 <SpeakerIcon className="h-5 w-5" />
@@ -137,6 +150,7 @@ export default function PocketView({
             </div>
           )
         )}
+        {footerAction}
       </footer>
     </div>
   );

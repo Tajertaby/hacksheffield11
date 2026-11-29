@@ -9,6 +9,9 @@ import threading
 
 
 class ArmStore:
+    """Bandit counts per student and arm in SQLite, so learning survives restarts without a
+    server database.
+    """
     def __init__(self, path: str | None = None):
         self.path = path or os.environ.get("ML_DB_PATH", "ml-service.sqlite3")
         self._lock = threading.Lock()

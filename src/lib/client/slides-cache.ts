@@ -1,3 +1,5 @@
+// Keeps uploaded slides on the device so they can be shown beside the conversation, even offline.
+
 function openSlides(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("clueless-slides", 1);
@@ -7,6 +9,7 @@ function openSlides(): Promise<IDBDatabase> {
   });
 }
 
+/** Stores the slides PDF in IndexedDB. */
 export async function saveSlides(lectureId: string, file: File): Promise<void> {
   const db = await openSlides();
   try {
@@ -21,6 +24,7 @@ export async function saveSlides(lectureId: string, file: File): Promise<void> {
   }
 }
 
+/** The stored slides as a viewable URL, or null. */
 export async function readSlides(lectureId: string): Promise<Blob | null> {
   const db = await openSlides();
   try {

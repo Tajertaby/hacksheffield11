@@ -8,6 +8,10 @@ export interface HedgeResult<T> {
   winner: number; // which attempt won (1 or 2)
 }
 
+/**
+ * Runs a slow model call with a backup started after a short delay, and takes whichever answers
+ * first. It trims tail latency to keep turns under the 2.5 s target.
+ */
 export function hedged<T>(
   run: (signal: AbortSignal) => Promise<T>,
   { hedgeAfterMs, timeoutMs }: { hedgeAfterMs: number; timeoutMs: number },

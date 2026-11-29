@@ -1,8 +1,12 @@
+// Where students report problems. The form fills in which page they came from.
+
 import { Suspense } from "react";
 import ContactForm from "@/components/contact/ContactForm";
 
+/** Browser tab title. */
 export const metadata = { title: "Contact us | Clueless" };
 
+/** Intro text and the contact form. */
 export default function ContactPage() {
   return (
     <main className="page max-w-2xl">

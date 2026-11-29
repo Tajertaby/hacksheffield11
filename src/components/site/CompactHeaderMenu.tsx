@@ -1,10 +1,15 @@
 "use client";
 
+// The header menu on small screens, holding navigation, reading settings and the account link.
+
+/** Mobile access to site navigation and reading preferences. */
 import { Suspense, useEffect, useRef, useState } from "react";
 import AccountMenu from "./AccountMenu";
 import NavLinks, { StaticNavLinks } from "./NavLinks";
 import ReadingPreferences from "@/components/settings/ReadingPreferences";
 
+/** Keep navigation and account actions accessible in the compact header. */
+/** Closes on Escape or a tap outside, and returns focus to its button. */
 export default function CompactHeaderMenu() {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
@@ -30,7 +35,7 @@ export default function CompactHeaderMenu() {
   }, [open]);
 
   return (
-    <div ref={menu} className="relative md:hidden">
+    <div ref={menu} className="relative lg:hidden">
       <button
         ref={trigger}
         type="button"
@@ -54,7 +59,7 @@ export default function CompactHeaderMenu() {
       <div
         id="compact-header-menu"
         hidden={!open}
-        className="card absolute top-full left-0 z-50 mt-2 flex w-max min-w-40 flex-col gap-2 p-3 shadow-lg"
+        className="card absolute top-full left-1/2 z-50 mt-2 flex max-h-[min(70dvh,24rem)] w-max min-w-40 -translate-x-1/2 flex-col gap-2 overflow-y-auto overscroll-contain p-3 shadow-lg"
       >
         <nav aria-label="Main" className="flex flex-col" onClick={() => setOpen(false)}>
           <Suspense fallback={<StaticNavLinks />}>

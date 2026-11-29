@@ -1,5 +1,7 @@
 "use client";
 
+// Removing a lecture from your history, from any page that lists lectures.
+
 import { getUserId } from "./identity";
 
 /**
@@ -13,8 +15,8 @@ export async function removeLectureFromHistory(lectureId: string): Promise<void>
     headers: { "x-clueless-account": "1", "x-clueless-user": getUserId() },
   });
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(body?.error ?? "Couldn't remove it. Try again.");
+    const body = (await response.json().catch(() => null)) as { error?: { message: string } } | null;
+    throw new Error(body?.error?.message ?? "Couldn't remove it. Try again.");
   }
   try {
     localStorage.removeItem(`clueless:pack:${lectureId}`);

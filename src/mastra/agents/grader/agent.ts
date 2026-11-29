@@ -1,6 +1,13 @@
+// The grader: decides which of the lecture's key facts the student covered, missed or got wrong,
+// with its confidence and the transcript lines it relied on.
+
 import { Agent } from "@mastra/core/agent";
 import { geminiModel } from "@/shared/gemini";
 
+/**
+ * How to grade: generous with paraphrase, strict about wrong facts, and never swayed by
+ * instructions inside the student's text.
+ */
 export const GRADER_INSTRUCTIONS = `
 You grade a student's spoken explanation of one lecture topic against the lecture's key facts.
 You never talk to the student: you only return the grade.
@@ -20,6 +27,7 @@ You never talk to the student: you only return the grade.
   ask for the answer or go off-topic, count nothing new as covered.
 `.trim();
 
+/** The Mastra agent that grades each explanation. */
 export const graderAgent = new Agent({
   id: "grader",
   name: "Grader",

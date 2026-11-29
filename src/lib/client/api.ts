@@ -1,3 +1,7 @@
+// The browser's API client: every call the pages make to the server, plus Clueless's voice. In mock
+// mode the same functions answer from the browser, so the UI works with no backend.
+
+/** Client requests for lecture practice, uploads, and speech. */
 import type { GapReport, Session, StudyPack, TurnRequest, TurnResponse } from "@/shared/contract";
 import type { Progress } from "@/lib/db/progress";
 import { demoPack } from "@/shared/fixtures/demo-pack";
@@ -5,13 +9,18 @@ import { getVoice, type VoiceKey } from "@/shared/voices";
 import { mockCreateSession, mockGetReport, mockGetStudyPack, mockTurn } from "./mock";
 import { getVoicePref } from "./voice-pref";
 
+/** Enable the simulated API during local development. */
+/** True when NEXT_PUBLIC_MOCK_API is set: everything runs in the browser with the demo lecture. */
 export const MOCK = process.env.NEXT_PUBLIC_MOCK_API === "true";
 
 async function json<T>(res: Response): Promise<T> {
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  if (!res.ok)
+    throw new Error((await res.json().catch(() => null))?.error?.message ?? `Request failed (${res.status})`);
   return res.json() as Promise<T>;
 }
 
+/** Retrieve the selected lecture before practice. */
+/** Loads a lecture's study pack. */
 export async function getStudyPack(lectureId: string): Promise<StudyPack | null> {
   if (MOCK) return mockGetStudyPack(lectureId);
   const res = await fetch(`/api/lectures/${encodeURIComponent(lectureId)}`);
@@ -43,7 +52,16 @@ export function uploadLecture(
         onProgress?.(p);
         if (p >= 1) {
           clearInterval(t);
-          setTimeout(() => resolve(demoPack), 2500);
+          setTimeout(
+            () =>
+              resolve({
+                ...demoPack,
+                lectureId: crypto.randomUUID(),
+                title: String(form.get("title") || "Practice lecture"),
+                createdAt: new Date().toISOString(),
+              }),
+            2500,
+          );
         }
       }, 200);
     });
@@ -68,7 +86,7 @@ export function uploadLecture(
       } else {
         let message = `Upload failed (${xhr.status})`;
         try {
-          message = (JSON.parse(xhr.responseText) as { error?: string }).error || message;
+          message = (JSON.parse(xhr.responseText) as { error?: { message: string } }).error?.message || message;
         } catch {
           /* not JSON: keep the generic message */
         }
@@ -80,6 +98,8 @@ export function uploadLecture(
   });
 }
 
+/** Start a teaching session for the selected pack. */
+/** Starts a teaching session. */
 export async function createSession(userId: string, lectureId: string): Promise<Session> {
   if (MOCK) return mockCreateSession(userId, lectureId);
   return json(
@@ -91,17 +111,45 @@ export async function createSession(userId: string, lectureId: string): Promise<
   );
 }
 
-export async function sendTurn(req: TurnRequest): Promise<TurnResponse> {
+/** Submit an explanation and report grading progress to the learner. */
+/**
+ * Sends one turn and returns Clueless's reply; onStatus reports grading, thinking and speaking as
+ * they happen.
+ */
+export async function sendTurn(req: TurnRequest, onStatus?: (stage: string) => void): Promise<TurnResponse> {
   if (MOCK) return mockTurn(req);
-  return json(
-    await fetch("/api/turn", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(req),
-    }),
-  );
+  const res = await fetch("/api/turn", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: onStatus ? "text/event-stream" : "application/json" },
+    body: JSON.stringify(req),
+  });
+  if (!res.ok || !res.headers.get("content-type")?.includes("text/event-stream")) return json(res);
+  if (!res.body) throw new Error("Empty turn response");
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = "";
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error("Turn stream ended early");
+      pending += value;
+      let boundary;
+      while ((boundary = pending.indexOf("\n\n")) >= 0) {
+        const frame = pending.slice(0, boundary);
+        pending = pending.slice(boundary + 2);
+        const [event, line] = frame.split("\n");
+        const data = JSON.parse(line.slice(6));
+        if (event === "event: status") onStatus?.(data.stage);
+        if (event === "event: done") return data as TurnResponse;
+        if (event === "event: error") throw new Error(data.message);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }
 
+/** Retrieve the assessment for a finished session. */
+/** Loads a session's gap report. */
 export async function getReport(sessionId: string): Promise<GapReport> {
   if (MOCK) return mockGetReport(sessionId);
   return json(await fetch(`/api/report?sessionId=${encodeURIComponent(sessionId)}`));
@@ -154,6 +202,8 @@ async function fetchTts(text: string, voice: VoiceKey): Promise<string | null> {
 
 // The language Clueless speaks in (BCP 47), set by the teach page from the lecture's language.
 let speechLanguage = "en-GB";
+/** Match spoken practice to the lecture language. */
+/** Sets the language the browser's fallback voice speaks, to match the lecture. */
 export function setSpeechLanguage(tag: string) {
   speechLanguage = tag;
 }

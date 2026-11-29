@@ -295,3 +295,69 @@ html.contrast :focus-visible {
     transform: translate(-50%, -50%) rotate(-10deg);
   }
 }
+
+.study-hero {
+  display: grid;
+  align-items: center;
+  gap: clamp(1.75rem, 4vw, 3.5rem);
+  padding: clamp(1.15rem, 4vw, 3rem);
+  border: 1px solid #cfc5e6;
+  border-radius: 1.5rem;
+  background-color: #eee8fa;
+  background-image: radial-gradient(#d7cde7 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.study-highlight {
+  background: linear-gradient(transparent 61%, var(--color-highlight) 61%, var(--color-highlight) 90%, transparent 90%);
+}
+.study-example {
+  position: relative;
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 1.8rem);
+  border: 1px solid var(--color-rule);
+  border-radius: 0.5rem;
+  background: white;
+  box-shadow: 4px 5px 0 #e0d9ec;
+}
+@media (min-width: 52rem) {
+  .study-hero {
+    grid-template-columns: 1.12fr 1fr;
+  }
+  .study-example {
+    transform: rotate(1deg);
+  }
+}
+html.contrast .study-hero,
+html.contrast .study-example {
+  background: Canvas;
+  border-color: CanvasText;
+}
+
+/* Leaderboards tree: new scenery pops in, butterflies flutter. Off for reduced motion. */
+@keyframes tree-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes tree-flutter {
+  50% {
+    transform: translateY(-6px) scaleX(0.7);
+  }
+}
+.tree-pop {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: tree-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.tree-flutter {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tree-flutter 1.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tree-pop,
+  .tree-flutter {
+    animation: none;
+  }
+}

@@ -1,3 +1,8 @@
+// The contact form. Messages are stored for the team to read on /admin; there's no email sending,
+// so nothing can be used to spam. A hidden field catches bots and each device can send a few
+// messages per ten minutes.
+
+import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { accountFor, accountPool } from "@/lib/auth/account";
 import { clientKey, takeAttempt } from "@/lib/auth/limits";
@@ -12,10 +17,10 @@ const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice
 /** POST /api/contact → save a problem report for the team. */
 export async function POST(request: Request) {
   if (!request.headers.get("content-type")?.startsWith("application/json")) {
-    return json({ error: "Send the form as JSON." }, 415);
+    return apiError("Send the form as JSON.", 415);
   }
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!body) return json({ error: "Send the form as JSON." }, 400);
+  if (!body) return apiError("Send the form as JSON.", 400);
   // Hidden field people never see; bots fill it in. Pretend it worked.
   if (str(body.website, 200)) return json({ ok: true });
 
@@ -24,9 +29,9 @@ export async function POST(request: Request) {
   const topic = str(body.topic, 20);
   const page = str(body.page, 200);
   const message = str(body.message, 4000);
-  if (!EMAIL.test(email)) return json({ error: "Enter an email address so we can reply." }, 400);
-  if (!(TOPICS as readonly string[]).includes(topic)) return json({ error: "Choose what this is about." }, 400);
-  if (message.length < 10) return json({ error: "Tell us a bit more (at least 10 characters)." }, 400);
+  if (!EMAIL.test(email)) return apiError("Enter an email address so we can reply.", 400);
+  if (!(TOPICS as readonly string[]).includes(topic)) return apiError("Choose what this is about.", 400);
+  if (message.length < 10) return apiError("Tell us a bit more (at least 10 characters).", 400);
 
   if (!process.env.DATABASE_URL) {
     // Local demo without a database: the message goes to the server log instead.
@@ -35,7 +40,7 @@ export async function POST(request: Request) {
   }
   try {
     if (!(await takeAttempt("contact:" + clientKey(request), PER_WINDOW))) {
-      return json({ error: "You've sent several messages already. Try again in ten minutes." }, 429);
+      return apiError("You've sent several messages already. Try again in ten minutes.", 429);
     }
     const account = await accountFor(request).catch(() => null);
     await accountPool().query(
@@ -53,6 +58,6 @@ export async function POST(request: Request) {
     return json({ ok: true });
   } catch (err) {
     console.error("[contact] couldn't save message:", err instanceof Error ? err.message : String(err));
-    return json({ error: "We couldn't send your message just now. Try again in a minute." }, 503);
+    return apiError("We couldn't send your message just now. Try again in a minute.", 503);
   }
 }

@@ -1,6 +1,7 @@
 // Image generation for Ask AI, via a Gemini image model. Server-only.
 const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
 
+/** Either the image, or why there isn't one, so the chat can tell the student plainly. */
 export type ImageResult =
   | { ok: true; data: Uint8Array; mediaType: string; caption?: string }
   | { ok: false; reason: "unavailable" | "refused" | "failed"; message: string };

@@ -1,8 +1,12 @@
 "use client";
 
+// The Ask AI chat screen: saved chats, streaming answers, attachments and the answer-style
+// feedback.
+
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getUserId } from "@/lib/client/identity";
+import { isOptimisable, optimiseImage } from "@/lib/client/image";
 
 interface Attachment {
   id: string;
@@ -22,7 +26,7 @@ interface Message {
 }
 
 const ACCEPT =
-  "image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain,text/markdown,text/csv,.md,.csv,.txt";
+  "image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif,application/pdf,text/plain,text/markdown,text/csv,.md,.csv,.txt";
 const MAX_FILES = 3;
 const MAX_FILE_MB = 4;
 interface ThreadSummary {
@@ -42,9 +46,13 @@ const headers = () => ({ "x-clueless-user": getUserId() });
 
 async function errorText(response: Response) {
   const data = await response.json().catch(() => null);
-  return (data as { error?: string } | null)?.error ?? "Something went wrong. Try again.";
+  return (data as { error?: { message: string } } | null)?.error?.message ?? "Something went wrong. Try again.";
 }
 
+/**
+ * Owns the conversation state. Messages are marked translate="no" because answers are already in
+ * the student's language.
+ */
 export default function AskChat() {
   const [threads, setThreads] = useState<ThreadSummary[] | null>(null);
   const [signedIn, setSignedIn] = useState(false);
@@ -58,15 +66,36 @@ export default function AskChat() {
   const fileInput = useRef<HTMLInputElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
 
-  function addFiles(list: FileList | File[]) {
+  const [preparing, setPreparing] = useState(0);
+
+  /** Pictures are shrunk first (see optimiseImage), so big phone photos fit and less is uploaded and stored. */
+  async function addFiles(list: FileList | File[]) {
     const picked = [...list];
-    const tooBig = picked.find((f) => f.size > MAX_FILE_MB * 1024 * 1024);
-    if (tooBig) setError(`"${tooBig.name}" is over ${MAX_FILE_MB} MB.`);
-    setFiles((current) => {
-      const next = [...current, ...picked.filter((f) => f.size <= MAX_FILE_MB * 1024 * 1024)];
-      if (next.length > MAX_FILES) setError(`Attach up to ${MAX_FILES} files at a time.`);
-      return next.slice(0, MAX_FILES);
-    });
+    const maxBytes = MAX_FILE_MB * 1024 * 1024;
+    setPreparing((n) => n + 1);
+    try {
+      const ready: File[] = [];
+      for (const f of picked) {
+        if (isOptimisable(f)) {
+          try {
+            ready.push(await optimiseImage(f, maxBytes));
+          } catch (err) {
+            setError(err instanceof Error ? err.message : `"${f.name}" couldn't be opened.`);
+          }
+        } else if (f.size > maxBytes) {
+          setError(`"${f.name}" is over ${MAX_FILE_MB} MB.`);
+        } else {
+          ready.push(f);
+        }
+      }
+      setFiles((current) => {
+        const next = [...current, ...ready];
+        if (next.length > MAX_FILES) setError(`Attach up to ${MAX_FILES} files at a time.`);
+        return next.slice(0, MAX_FILES);
+      });
+    } finally {
+      setPreparing((n) => n - 1);
+    }
   }
 
   const loadThreads = useCallback(async () => {
@@ -123,7 +152,7 @@ export default function AskChat() {
   async function ask(question: string) {
     const text = question.trim();
     const sending = files;
-    if ((!text && !sending.length) || busy) return;
+    if ((!text && !sending.length) || busy || preparing > 0) return;
     setBusy(true);
     setError("");
     setDraft("");
@@ -407,6 +436,11 @@ export default function AskChat() {
               {error}
             </p>
           )}
+          {preparing > 0 && (
+            <p role="status" className="mx-auto mb-2 max-w-3xl text-sm text-zinc-500">
+              Preparing image…
+            </p>
+          )}
           {files.length > 0 && (
             <ul className="mx-auto mb-2 flex max-w-3xl flex-wrap gap-2" aria-label="Files to send">
               {files.map((f, i) => (
@@ -443,7 +477,7 @@ export default function AskChat() {
               tabIndex={-1}
               aria-hidden
               onChange={(e) => {
-                if (e.target.files) addFiles(e.target.files);
+                if (e.target.files) void addFiles(e.target.files);
                 e.target.value = "";
               }}
             />
@@ -487,7 +521,7 @@ export default function AskChat() {
                 const pasted = [...e.clipboardData.files];
                 if (pasted.length) {
                   e.preventDefault();
-                  addFiles(pasted);
+                  void addFiles(pasted);
                 }
               }}
               rows={2}
@@ -495,7 +529,10 @@ export default function AskChat() {
               placeholder="Ask a question, attach a file, or ask for a picture…"
               className="input flex-1 resize-none"
             />
-            <button className="btn btn-primary min-h-11 self-end" disabled={busy || (!draft.trim() && !files.length)}>
+            <button
+              className="btn btn-primary min-h-11 self-end"
+              disabled={busy || preparing > 0 || (!draft.trim() && !files.length)}
+            >
               {busy ? "Answering…" : "Ask"}
             </button>
           </form>

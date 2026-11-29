@@ -104,7 +104,7 @@ describe("API routes reject attack ids with a 400", () => {
     for (const field of ["sessionId", "userId", "lectureId", "conceptId"]) {
       const res = await turnPost(json("http://t/api/turn", { ...valid, [field]: attack }));
       expect(res.status).toBe(400);
-      expect((await res.json()).error).toBe(`Invalid ${field}`);
+      expect((await res.json()).error.message).toBe(`Invalid ${field}`);
     }
     expect((await turnPost(json("http://t/api/turn", { ...valid, studentText: { evil: true } }))).status).toBe(400);
     expect((await turnPost(json("http://t/api/turn", { ...valid, history: "x" }))).status).toBe(400);

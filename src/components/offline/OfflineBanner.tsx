@@ -1,6 +1,10 @@
 "use client";
+
+// Tells the student when they're offline and that saved lectures still work.
+
 import { useOnline } from "@/lib/client/useOnline";
 
+/** Renders nothing while online. */
 export default function OfflineBanner() {
   const online = useOnline();
   if (online) return null;
