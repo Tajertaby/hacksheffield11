@@ -128,12 +128,6 @@ export default function Home() {
           <p className="mt-2 max-w-[38ch] text-zinc-600">
             Lectures saved on this device keep working with no signal. Clueless marks you on your phone instead.
           </p>
-          <Link
-            href="/progress/sample"
-            className="mt-2 inline-flex min-h-11 items-center font-semibold text-ink underline decoration-rule decoration-2 underline-offset-4 hover:decoration-ink"
-          >
-            See two weeks of one learner&apos;s progress
-          </Link>
         </div>
         <SavedLectures />
       </section>
