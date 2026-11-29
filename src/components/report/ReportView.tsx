@@ -17,6 +17,7 @@ import ConceptMap from "./ConceptMap";
 import ConfidenceReveal from "./ConfidenceReveal";
 import LectureChapters from "./LectureChapters";
 import ProgressChart from "./ProgressChart";
+import ShareResult from "./ShareResult";
 import { STATUS_STYLE } from "./status";
 
 const reportKey = (id: string) => `clueless:report:${id}`;
@@ -267,10 +268,20 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
         })}
       </section>
 
-      <div className="mt-8 flex justify-center gap-3">
+      <div className="mt-8 flex flex-wrap justify-center gap-3">
         <Link href={`/teach/${encodeURIComponent(report.lectureId)}`} className="btn btn-primary">
           Teach it again
         </Link>
+        {pack && (
+          <ShareResult
+            result={{
+              title: pack.title,
+              caught: report.mistakesCaught,
+              planted: report.mistakesPlanted,
+              score: Math.round(overall * 100),
+            }}
+          />
+        )}
         <Link href="/" className="btn btn-secondary">
           Home
         </Link>

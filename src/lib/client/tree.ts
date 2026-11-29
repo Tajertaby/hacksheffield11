@@ -6,12 +6,12 @@ export const FULL_TREE = 500;
 /** After that, something new appears in the meadow every FEATURE_STEP points. */
 export const FEATURE_STEP = 100;
 
-/** Asked for by the teach page after a session; the pop-up listens for it. */
-export const TREE_CHECK_EVENT = "clueless:tree-check";
+/** Sent by the teach page when a session ends; the pop-up and the streak badge listen for it. */
+export const PRACTICE_DONE_EVENT = "clueless:practice-done";
 
-/** Ask the pop-up to look for new points, e.g. right after a session ends. `speak` allows the voice. */
-export function checkTreeGrowth(options: { speak: boolean }) {
-  window.dispatchEvent(new CustomEvent(TREE_CHECK_EVENT, { detail: options }));
+/** Tell the page a session just ended, so the tree and streak are checked. `speak` allows the voice. */
+export function practiceDone(options: { speak: boolean }) {
+  window.dispatchEvent(new CustomEvent(PRACTICE_DONE_EVENT, { detail: options }));
 }
 
 /** What to show and say when points go from `from` to `to`, or null when the tree didn't grow. */

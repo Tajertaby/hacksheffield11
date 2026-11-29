@@ -25,7 +25,7 @@ import { cachePack, getCachedPack, getUserId } from "@/lib/client/identity";
 import { readSlides } from "@/lib/client/slides-cache";
 import { isLocalSession, localCreateSession, localTurn, rememberTurn } from "@/lib/client/local-engine";
 import { earcon, isRepeatCommand, primeAudio, useWakeLock } from "@/lib/client/pocket";
-import { checkTreeGrowth } from "@/lib/client/tree";
+import { practiceDone } from "@/lib/client/tree";
 import { useOnline } from "@/lib/client/useOnline";
 import { useSpeechRecognition } from "@/lib/client/useSpeechRecognition";
 
@@ -36,6 +36,8 @@ import Mascot, { type Mood } from "./Mascot";
 import Notebook, { type Note } from "./Notebook";
 import { VoiceSelect } from "./VoicePicker";
 import Waveform from "./Waveform";
+import Confetti from "./Confetti";
+import SessionSapling from "./SessionSapling";
 import { useMicLevel } from "@/lib/client/useMicLevel";
 import { detectLanguage, languageFor } from "@/lib/client/language";
 import { useVoicePref } from "@/lib/client/voice-pref";
@@ -92,6 +94,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [caughtCount, setCaughtCount] = useState(0);
   const [stamp, setStamp] = useState<{ key: number; text: string } | null>(null);
   const [lit, setLit] = useState(false);
+  const [confetti, setConfetti] = useState(0); // bumped on each caught mistake
   const [notesOpen, setNotesOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
@@ -344,6 +347,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     if (caught) {
       setCaughtCount((n) => n + 1);
       showStamp("Caught it!");
+      setConfetti((n) => n + 1);
+      // Pocket mode plays its own cue below; elsewhere only when sound is on.
+      if (voiceOn && !pocketRef.current) earcon("caught");
       lightUp(3500);
     } else if (res.move === "understood") {
       lightUp(2500);
@@ -414,7 +420,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       setPhase("complete");
       if (pocketRef.current) earcon("done");
       // The session's scores are saved by now, so the tree may have grown. Spoken only if Clueless is.
-      checkTreeGrowth({ speak: voiceOn || pocketRef.current });
+      practiceDone({ speak: voiceOn || pocketRef.current });
     } else {
       yourTurn();
     }
@@ -659,6 +665,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                   )}
                 </p>
               </div>
+              <div className="ml-auto">
+                <SessionSapling done={done.size} total={pack.concepts.length} />
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-2 text-sm">
@@ -731,6 +740,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               {pack.concepts.map(renderTopic)}
             </ol>
           </details>
+          <Confetti burst={confetti} />
           {stamp && (
             <p
               key={stamp.key}
