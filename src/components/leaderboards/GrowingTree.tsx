@@ -125,11 +125,31 @@ function Defs() {
         <stop offset="100%" stopColor="#80211c" />
       </radialGradient>
       <radialGradient id="tree-sun" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stopColor="#fff6cf" />
-        <stop offset="35%" stopColor="#ffe08a" />
-        <stop offset="60%" stopColor="#f7c95a" stopOpacity="0.5" />
-        <stop offset="100%" stopColor="#f7c95a" stopOpacity="0" />
+        <stop offset="0%" stopColor="#fff8dc" stopOpacity="0.95" />
+        <stop offset="22%" stopColor="#ffeaa6" stopOpacity="0.55" />
+        <stop offset="55%" stopColor="#f9d77a" stopOpacity="0.16" />
+        <stop offset="100%" stopColor="#f9d77a" stopOpacity="0" />
       </radialGradient>
+      <radialGradient id="tree-sun-disc" cx="45%" cy="42%">
+        <stop offset="0%" stopColor="#fffef8" />
+        <stop offset="60%" stopColor="#fff5cf" />
+        <stop offset="100%" stopColor="#ffe59a" />
+      </radialGradient>
+      {/* Each cloud puff: sunlit white on top, cool grey-blue underneath. */}
+      <linearGradient id="tree-cloud-puff" x1="0.3" y1="0" x2="0.5" y2="1">
+        <stop offset="0%" stopColor="#ffffff" />
+        <stop offset="55%" stopColor="#f4f7f9" />
+        <stop offset="100%" stopColor="#c9d5df" />
+      </linearGradient>
+      {/* Turbulence warps the puffs' edges into wisps, then a light blur softens them. */}
+      <filter id="tree-cloud" x="-25%" y="-40%" width="150%" height="180%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="4" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="13" xChannelSelector="R" yChannelSelector="G" />
+        <feGaussianBlur stdDeviation="1.1" />
+      </filter>
+      <filter id="tree-glow" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur stdDeviation="4" />
+      </filter>
       <linearGradient id="tree-water" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stopColor="#9fcfe3" />
         <stop offset="100%" stopColor="#5f9fbf" />
@@ -306,10 +326,12 @@ function Bird() {
 }
 /** The sun, always up in the top corner of the sky. */
 function Sun() {
+  // A wide atmospheric bloom, a blurred inner glow, and a bright disc with no hard outline.
   return (
     <g transform="translate(570 60)">
-      <circle r="62" fill="url(#tree-sun)" />
-      <circle r="24" fill="#fff1b8" />
+      <circle r="105" fill="url(#tree-sun)" />
+      <circle r="30" fill="#fff4cc" opacity="0.7" filter="url(#tree-glow)" />
+      <circle r="21" fill="url(#tree-sun-disc)" />
     </g>
   );
 }
@@ -322,16 +344,32 @@ const CLOUDS = [
   { x: 505, y: 128, s: 0.7, shadow: 480, delay: "-17s" },
 ];
 
-/** One soft cloud, centred on (0, 0): rounded puffs over a flat base with a shaded underside. */
+// Puffs of a cumulus cloud, centred on (0, 0): a flat base with billows piled higher in the middle.
+const PUFFS = [
+  [-44, 8, 13],
+  [-30, 0, 18],
+  [-12, -12, 22],
+  [6, -20, 24],
+  [24, -10, 20],
+  [40, 0, 16],
+  [52, 9, 11],
+  [-20, 6, 17],
+  [14, 4, 19],
+  [-4, -2, 20],
+  [32, 8, 14],
+];
+
+/** One cumulus cloud: shaded billows with wispy edges and a cool, flat underside. */
 function Cloud() {
   return (
-    <g>
-      <ellipse cx="0" cy="12" rx="54" ry="11" fill="#d9e4ea" />
-      <circle cx="-30" cy="2" r="18" fill="white" />
-      <circle cx="-6" cy="-10" r="25" fill="white" />
-      <circle cx="22" cy="-4" r="20" fill="white" />
-      <circle cx="40" cy="5" r="13" fill="white" />
-      <ellipse cx="0" cy="8" rx="52" ry="10" fill="white" />
+    <g filter="url(#tree-cloud)">
+      <ellipse cx="4" cy="14" rx="58" ry="9" fill="#c3cfd9" />
+      {PUFFS.map(([x, y, r]) => (
+        <circle key={`${x},${y}`} cx={x} cy={y} r={r} fill="url(#tree-cloud-puff)" />
+      ))}
+      {/* Sunlit tops on the side facing the sun (upper right). */}
+      <circle cx="12" cy="-26" r="13" fill="white" opacity="0.9" />
+      <circle cx="30" cy="-14" r="10" fill="white" opacity="0.8" />
     </g>
   );
 }
