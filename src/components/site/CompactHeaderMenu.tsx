@@ -38,7 +38,7 @@ export default function CompactHeaderMenu() {
   }, [open]);
 
   return (
-    <div ref={menu} className="relative lg:hidden">
+    <div ref={menu} className="relative @min-[72rem]:hidden">
       <button
         ref={trigger}
         type="button"
@@ -60,7 +60,8 @@ export default function CompactHeaderMenu() {
         >
           {open ? <path d="m6 6 12 12M18 6 6 18" /> : <path d="M4 6h16M4 12h16M4 18h16" />}
         </svg>
-        <span>Menu</span>
+        {/* Icon only when the header is very tight (large text on a phone); still named for screen readers. */}
+        <span className="@max-[20rem]:sr-only">Menu</span>
       </button>
       <div
         id="compact-header-menu"
