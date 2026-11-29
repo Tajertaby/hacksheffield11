@@ -13,7 +13,9 @@ function ConceptNodeView({ data }: NodeProps<ConceptNode>) {
   const c = data.concept;
   const s = STATUS_STYLE[c.status];
   return (
-    <div className={`w-44 cursor-pointer rounded-xl border-2 px-3 py-2 text-center shadow-sm ${s.node}`}>
+    <div
+      className={`w-44 cursor-pointer rounded-2xl border-2 px-3 py-2 text-center shadow-[0_6px_16px_-10px_rgb(30_63_43/0.45)] ${s.node}`}
+    >
       <Handle type="target" position={Position.Left} className="!opacity-0" />
       <p className="text-sm leading-tight font-semibold">{c.name}</p>
       <p className="mt-1 text-xs">
@@ -47,11 +49,12 @@ export default function ConceptMap({
     source: concepts[i].conceptId,
     target: c.conceptId,
     animated: false,
+    style: { stroke: "#8fae96", strokeWidth: 2 },
   }));
 
   return (
     <div
-      className="h-64 w-full overflow-hidden rounded-[3px] border border-rule"
+      className="h-64 w-full overflow-hidden rounded-3xl border border-rule"
       role="img"
       aria-label="Concept map. The same information is listed below."
     >
@@ -66,9 +69,10 @@ export default function ConceptMap({
         panOnScroll={false}
         zoomOnScroll={false}
         proOptions={{ hideAttribution: true }}
-        style={{ background: "white" }}
+        style={{ background: "var(--color-white)" }}
       >
-        <Background gap={16} color="#c5d2e3" bgColor="#ffffff" />
+        {/* React Flow draws these as SVG attributes, so they take literal colours, not CSS variables. */}
+        <Background gap={16} color="#d3ddcc" bgColor="#fcfdf9" />
       </ReactFlow>
     </div>
   );

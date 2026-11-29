@@ -593,9 +593,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           <span className="min-w-0 flex-1 leading-snug break-words">{c.name}</span>
           <span className="sr-only">: {meter.label}</span>
         </div>
-        <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-zinc-200" aria-hidden>
+        <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-zinc-200" aria-hidden>
           <span
-            className={`block h-full rounded-full transition-[width] duration-700 ${state === "done" || score >= 0.75 ? "bg-tick" : state === "current" ? "bg-ink" : "bg-zinc-400"}`}
+            className={`block h-full rounded-full transition-[width] duration-700 ${state === "done" || score >= 0.75 ? "bg-linear-to-r from-sage to-forest" : state === "current" ? "bg-linear-to-r from-sage/70 to-sage" : "bg-zinc-400"}`}
             style={{ width: `${Math.round(score * 100)}%` }}
           />
         </span>
@@ -748,22 +748,24 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           )}
           {phase === "ready" ? (
             <div className="flex min-h-full flex-col items-center justify-evenly gap-4 py-4 text-center">
-              {selectedVoice.icon ? (
-                <Image
-                  src={selectedVoice.icon}
-                  alt={`${selectedVoice.name} avatar`}
-                  width={140}
-                  height={140}
-                  loading="eager"
-                  className="h-[140px] w-[140px] object-contain"
-                />
-              ) : (
-                <Mascot mood="idle" persona={voiceKey} size={140} />
-              )}
-              <blockquote className="w-full max-w-sm border-l-2 border-ink py-1 pl-4 text-left">
+              <span className="breathe-glow inline-flex">
+                {selectedVoice.icon ? (
+                  <Image
+                    src={selectedVoice.icon}
+                    alt={`${selectedVoice.name} avatar`}
+                    width={140}
+                    height={140}
+                    loading="eager"
+                    className="h-[140px] w-[140px] object-contain"
+                  />
+                ) : (
+                  <Mascot mood="idle" persona={voiceKey} size={140} />
+                )}
+              </span>
+              <blockquote className="w-full max-w-sm border-l-2 border-sage py-1 pl-4 text-left">
                 <p
-                  className="text-xl text-zinc-600 dark:text-zinc-400"
-                  style={{ fontFamily: "var(--font-oswald), sans-serif" }}
+                  className="font-serif text-xl text-zinc-700 italic"
+
                   aria-label={TEACH_INTRO(voiceName)}
                 >
                   {introText.split("\n").map((line, index) => (
@@ -789,14 +791,10 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 On-device practice (typed answers and local grading)
               </label>
               <div className="flex flex-col gap-3 lg:flex-row">
-                <button onClick={() => void start()} className="btn btn-secondary px-6">
-                  <Image
-                    src="/teacher-purple.png"
-                    alt=""
-                    width={20}
-                    height={20}
-                    className="h-5 w-5 shrink-0 object-contain"
-                  />
+                <button onClick={() => void start()} className="btn btn-primary px-6">
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white">
+                    <Image src="/teacher-purple.png" alt="" width={20} height={20} className="h-5 w-5 object-contain" />
+                  </span>
                   Start teaching
                 </button>
                 <button
@@ -849,10 +847,10 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                     className={`flex w-full items-end gap-2 ${m.role === "student" ? "justify-end" : "justify-start"}`}
                   >
                     <p
-                      className={`w-fit max-w-[85%] rounded-md px-4 py-2.5 break-words whitespace-pre-wrap ${
+                      className={`w-fit max-w-[85%] rounded-2xl px-4 py-2.5 break-words whitespace-pre-wrap ${
                         m.role === "student"
-                          ? "bg-ink text-white"
-                          : "rounded-tl-sm border border-rule bg-white text-ink"
+                          ? "rounded-tr-md bg-ink text-white"
+                          : "rounded-tl-md border border-rule bg-white font-serif text-[1.05rem] text-ink shadow-sm"
                       }`}
                     >
                       {m.text}

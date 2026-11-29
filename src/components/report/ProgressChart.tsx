@@ -34,6 +34,8 @@ export default function ProgressChart({ progress }: { progress: Progress }) {
   const x = (i: number) => PAD.left + (days.length > 1 ? (i / (days.length - 1)) * innerW : innerW / 2);
   const y = (v: number) => PAD.top + (1 - v) * innerH;
   const path = days.map((d, i) => `${i ? "L" : "M"}${x(i)},${y(d.mastery)}`).join("");
+  // The same line closed down to the baseline, filled with a fading sage wash.
+  const area = days.length > 1 ? `${path}L${x(days.length - 1)},${PAD.top + innerH}L${x(0)},${PAD.top + innerH}Z` : "";
   const last = days.length - 1;
   const first = days[0];
   const change = days[last].mastery - first.mastery;
@@ -82,6 +84,12 @@ export default function ProgressChart({ progress }: { progress: Progress }) {
             onPointerLeave={() => setActive(null)}
             aria-hidden
           >
+            <defs>
+              <linearGradient id="progress-area" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#4a7c59" stopOpacity="0.32" />
+                <stop offset="100%" stopColor="#4a7c59" stopOpacity="0" />
+              </linearGradient>
+            </defs>
             {GRID.map((g) => (
               <g key={g}>
                 <line
@@ -126,13 +134,14 @@ export default function ProgressChart({ progress }: { progress: Progress }) {
               />
             )}
 
+            {area && <path d={area} fill="url(#progress-area)" />}
             <path
               d={path}
               fill="none"
-              strokeWidth={2}
+              strokeWidth={2.5}
               strokeLinejoin="round"
               strokeLinecap="round"
-              className="stroke-[#257de0] dark:stroke-[#338ced]"
+              className="stroke-forest"
             />
             {days.map((d, i) => (
               <circle
@@ -141,7 +150,7 @@ export default function ProgressChart({ progress }: { progress: Progress }) {
                 cy={y(d.mastery)}
                 r={i === active ? 5 : 4}
                 strokeWidth={2}
-                className="fill-[#257de0] stroke-white dark:fill-[#338ced] dark:stroke-[#0a0a0a]"
+                className="fill-forest stroke-white"
               />
             ))}
             <text
@@ -157,7 +166,7 @@ export default function ProgressChart({ progress }: { progress: Progress }) {
 
         {a && (
           <div
-            className="pointer-events-none absolute w-48 rounded-lg border border-zinc-200 bg-white p-2 text-xs shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
+            className="pointer-events-none absolute w-48 rounded-xl border border-zinc-200 bg-white p-2 text-xs shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
             // Keep the tooltip off the point it describes.
             style={{ left: tipLeft, ...(a.mastery > 0.5 ? { bottom: PAD.bottom } : { top: 0 }) }}
             aria-live="polite"
