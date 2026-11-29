@@ -372,24 +372,50 @@ h3 {
   }
 }
 
+/*
+ * Reading settings from the Accessibility sliders (ReadingPreferences.tsx), set as variables on
+ * <html>: text size as a factor, letter and word spacing in em, and line spacing. Every text size in
+ * the app is in rem, so scaling the root scales the whole page.
+ */
+html {
+  font-size: calc(var(--reading-size, 1) * 100%);
+}
 /* Big monitors: a touch larger overall so the page doesn't sit small in the middle. */
 @media (min-width: 1536px) {
   html {
-    font-size: 106.25%;
+    font-size: calc(var(--reading-size, 1) * 106.25%);
   }
 }
-
-html.largeText {
-  font-size: 125%;
+body {
+  letter-spacing: var(--reading-letter, normal);
+  word-spacing: var(--reading-word, normal);
+  line-height: var(--reading-line, 1.55);
 }
-html.spacedText body {
+/* Extra letter spacing from the slider reaches headings too, whatever tight tracking they use. */
+html.readingSpaced :is(h1, h2, h3) {
+  letter-spacing: calc(-0.01em + var(--reading-letter-em, 0em));
+}
+html.readableFont body {
   font-family: Verdana, Arial, sans-serif;
-  letter-spacing: 0.05em;
-  word-spacing: 0.1em;
 }
 /* The reading font wins over the serif titles too. */
-html.spacedText :is(h1, h2, h3) {
+html.readableFont :is(h1, h2, h3) {
   font-family: inherit;
+}
+/* Stronger contrast (the middle step): darker greys and no wood grain, leaf texture or paper fibre,
+   while keeping the colours. Maximum contrast is the full black-and-white mode below. */
+html.contrastStrong,
+html.contrastStrong :is(.wood, .card) {
+  --color-zinc-400: #5d6a5f;
+  --color-zinc-500: #344037;
+  --color-zinc-600: #2b362e;
+  --color-zinc-700: #1f2922;
+  --color-rule: #a9b6a2;
+  --color-timber: #8a6c44;
+}
+html.contrastStrong body,
+html.contrastStrong :is(.wood, .card, .leaf, .teach-desk, .track-wood) {
+  background-image: none;
 }
 /* High contrast: plain white and black, no tints, glows or shadows, on every page. */
 html.contrast {

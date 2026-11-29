@@ -59,7 +59,7 @@ export default function CompactHeaderMenu() {
       <div
         id="compact-header-menu"
         hidden={!open}
-        className="card absolute top-full left-1/2 z-50 mt-2 flex max-h-[min(70dvh,24rem)] w-max min-w-40 -translate-x-1/2 flex-col gap-2 overflow-y-auto overscroll-contain p-3 shadow-lg"
+        className="card absolute top-full left-1/2 z-50 mt-2 flex max-h-[min(80dvh,40rem)] w-max min-w-40 -translate-x-1/2 flex-col gap-2 overflow-y-auto overscroll-contain p-3 shadow-lg"
       >
         <nav aria-label="Main" className="flex flex-col" onClick={() => setOpen(false)}>
           <Suspense fallback={<StaticNavLinks />}>
@@ -67,7 +67,7 @@ export default function CompactHeaderMenu() {
           </Suspense>
         </nav>
         <div className="flex flex-col">
-          <ReadingPreferences />
+          <ReadingPreferences inline />
         </div>
         <div onClick={() => setOpen(false)}>
           <AccountMenu />
