@@ -8,6 +8,7 @@ import "./globals.css";
 import OfflineBanner from "@/components/offline/OfflineBanner";
 import ServiceWorkerRegister from "@/components/offline/ServiceWorkerRegister";
 import SiteFooter from "@/components/site/SiteFooter";
+import Scenery from "@/components/site/Scenery";
 import SiteHeader from "@/components/site/SiteHeader";
 
 // Atkinson Hyperlegible was designed for low-vision readers, so it carries the body text. Fraunces
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${atkinson.variable} ${kalam.variable} ${fraunces.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
+        <Scenery />
         <a
           href="#content"
           className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2"

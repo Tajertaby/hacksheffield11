@@ -574,7 +574,7 @@ function ChangeUsername({ current, onChanged }: { current: string; onChanged: (u
         onCancel={(event) => {
           if (busy) event.preventDefault();
         }}
-        className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl border border-rule bg-white p-6 text-ink shadow-xl backdrop:bg-black/40"
+        className="card fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm p-6 text-ink shadow-xl backdrop:bg-black/40"
       >
         <h2 id="rename-heading" className="text-lg font-bold">
           Change username

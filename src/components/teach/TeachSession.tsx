@@ -578,7 +578,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           ? { icon: "🤔", image: null, label: "Clueless is half-getting it" }
           : { icon: null, image: "/confused-face-purple.png", label: "Clueless is totally lost" };
     return (
-      <li key={c.id} aria-current={state === "current" ? "step" : undefined} className="min-w-0">
+      <li key={c.id} aria-current={state === "current" ? "step" : undefined} className="leaf min-w-0 px-3 py-2.5">
         <div
           className={`flex items-start gap-2 text-sm ${state === "current" ? "font-bold text-ink" : state === "done" ? "font-semibold text-tick" : "text-zinc-500"}`}
           title={meter.label}
@@ -593,7 +593,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           <span className="min-w-0 flex-1 leading-snug break-words">{c.name}</span>
           <span className="sr-only">: {meter.label}</span>
         </div>
-        <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-zinc-200" aria-hidden>
+        <span className="track-wood mt-1.5 block h-2 overflow-hidden rounded-full" aria-hidden>
           <span
             className={`block h-full rounded-full transition-[width] duration-700 ${state === "done" || score >= 0.75 ? "bg-linear-to-r from-sage to-forest" : state === "current" ? "bg-linear-to-r from-sage/70 to-sage" : "bg-zinc-400"}`}
             style={{ width: `${Math.round(score * 100)}%` }}
@@ -606,16 +606,16 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   return (
     <div
       data-persona={voiceKey}
-      className={`mx-auto flex h-[calc(100dvh-3.5rem)] w-full ${slidesOpen ? "max-w-none gap-2" : "max-w-3xl justify-center md:max-w-[96rem] md:gap-6"}`}
+      className={`teach-desk mx-auto flex h-[calc(100dvh-3.5rem)] w-full sm:px-3 ${slidesOpen ? "max-w-none gap-2" : "max-w-3xl justify-center md:max-w-[96rem] md:gap-6"}`}
     >
       {!slidesOpen && (
         <aside
           id="teach-topics-sidebar"
-          className={`hidden h-full min-h-0 shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain py-6 ${sidebarOpen ? "md:flex" : ""} ${showNotes ? "w-[clamp(14rem,22vw,20rem)]" : "w-56"}`}
+          className={`hidden h-full min-h-0 shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-6 ${sidebarOpen ? "md:flex" : ""} ${showNotes ? "w-[clamp(14rem,22vw,20rem)]" : "w-56"}`}
           aria-label="Topics and notes"
         >
           <h2 className="text-sm font-bold text-ink">Topics</h2>
-          <ol translate="no" className="space-y-4">
+          <ol translate="no" className="space-y-3">
             {pack.concepts.map(renderTopic)}
           </ol>
           {showNotes && (
@@ -625,8 +625,11 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           )}
         </aside>
       )}
-      <div className={`flex min-w-0 flex-col ${slidesOpen ? "w-1/2 max-w-3xl shrink-0" : "w-full max-w-3xl"}`}>
-        <header className="border-b border-rule px-5 pt-4 pb-3 sm:px-8 [@media(max-height:500px)]:pt-2 [@media(max-height:500px)]:pb-2">
+      {/* The field notebook on the desk: a cream page with a wooden header plank. */}
+      <div
+        className={`flex min-w-0 flex-col bg-white sm:my-3 sm:rounded-3xl sm:border sm:border-timber sm:shadow-[0_2px_0_#cdb68f,0_18px_36px_-20px_rgb(92_62_30/0.6)] ${slidesOpen ? "w-1/2 max-w-3xl shrink-0" : "w-full max-w-3xl"}`}
+      >
+        <header className="wood border-0 border-b px-5 pt-4 pb-3 shadow-none sm:rounded-t-3xl sm:px-8 [@media(max-height:500px)]:pt-2 [@media(max-height:500px)]:pb-2">
           <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
             <div className="flex items-center gap-3">
               {!slidesOpen && (
@@ -727,7 +730,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
         </header>
 
         <main
-          className="relative flex-1 overflow-y-auto px-4 py-6 sm:px-6"
+          className="relative flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:last:rounded-b-3xl"
           style={{ backgroundColor: "var(--persona-wash)" }}
           aria-live="polite"
         >

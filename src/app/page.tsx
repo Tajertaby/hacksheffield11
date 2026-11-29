@@ -144,10 +144,7 @@ export default function Home() {
         </h2>
         <ol className="mt-5 grid gap-3 sm:grid-cols-3">
           {SESSION.map((step, i) => (
-            <li
-              key={step.title}
-              className="flex items-start gap-3 rounded-xl border border-rule bg-white p-5 sm:flex-col"
-            >
+            <li key={step.title} className="leaf flex items-start gap-3 p-5 sm:flex-col">
               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-violet-100 text-sm font-bold text-ink tabular-nums">
                 {i + 1}
               </span>

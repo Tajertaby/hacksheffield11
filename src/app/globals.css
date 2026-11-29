@@ -45,6 +45,9 @@
   --color-moss: #e8efe6;
   --color-terracotta: #c86d51; /* borders and fills only: too light for body text */
   --color-sun: #d99b26;
+  --color-birch: #f7f0e2; /* light wood that text sits on */
+  --color-timber: #b89b72; /* wooden edges */
+  --color-leaf-edge: #8bae91;
 
   /* Greys become lichen tones so every existing zinc-* class sits in the same family. */
   --color-zinc-50: #f6f7f2;
@@ -148,6 +151,83 @@ h3 {
   }
   .page {
     @apply mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 sm:py-14 2xl:max-w-6xl;
+  }
+
+  /*
+   * Wood and leaf containers. Text sits on the light birch end of the wood (every text colour stays
+   * at AA or better there); the darker cedar is only for the teach desk, where text sits on badges.
+   * The Leaderboards page is left out ([data-page="leaderboards"]), so its cards stay as they are.
+   */
+  .wood,
+  .card:not([data-page="leaderboards"] *) {
+    border: 1px solid var(--color-timber);
+    background-color: var(--color-birch);
+    background-image:
+      repeating-linear-gradient(
+        178deg,
+        transparent 0 11px,
+        rgb(120 84 44 / 0.035) 11px 12px,
+        transparent 12px 19px,
+        rgb(120 84 44 / 0.025) 19px 20px
+      ),
+      linear-gradient(180deg, #f7f0e2, #f1e6d1);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.65),
+      0 2px 0 #dcc7a2,
+      0 12px 26px -16px rgb(92 62 30 / 0.45);
+  }
+  /* Secondary buttons become small wooden pegs: birch face, timber edge. */
+  .btn-secondary:not([data-page="leaderboards"] *) {
+    border-color: var(--color-timber);
+    background-color: var(--color-birch);
+  }
+  .btn-secondary:not([data-page="leaderboards"] *):not(:disabled):hover {
+    border-color: #9a7d55;
+    background-color: #efe3cb;
+  }
+  /* A leaf: two rounded corners and two pointed ones, a pale edge with a soft inner highlight, and
+     a sunlit sheen from the stem corner. No midrib line: it would run through the text. */
+  .leaf {
+    border: 1.5px solid var(--color-leaf-edge);
+    border-radius: 2rem 0.375rem 2rem 0.375rem;
+    background-color: var(--color-white);
+    background-image: radial-gradient(120% 90% at 0% 0%, rgb(232 239 230 / 0.9), transparent 60%);
+    box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.7);
+    transition:
+      transform 160ms ease,
+      box-shadow 160ms ease;
+  }
+  /* Only leaves you can press lift on hover; topic badges and pills stay put. */
+  .leaf:is(button, a, .cursor-pointer):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 18px -12px rgb(30 63 43 / 0.45);
+  }
+  /* Wooden progress tracks for the concept bars. */
+  .track-wood {
+    background-color: #e5d7be;
+    box-shadow: inset 0 1px 2px rgb(92 62 30 / 0.3);
+  }
+  /* A wooden picture frame around the ruled notebook. */
+  .wood-frame {
+    border: 6px solid #c9a87a;
+    border-radius: 1.25rem;
+    box-shadow:
+      inset 0 0 0 1px rgb(92 62 30 / 0.25),
+      0 2px 0 #b08d5e,
+      0 12px 24px -14px rgb(92 62 30 / 0.55);
+  }
+  /* The study desk under the teach screen: darker cedar with a visible grain. */
+  .teach-desk {
+    background-color: #e9dcc3;
+    background-image:
+      repeating-linear-gradient(
+        176deg,
+        transparent 0 9px,
+        rgb(110 74 36 / 0.06) 9px 10px,
+        transparent 10px 23px,
+        rgb(110 74 36 / 0.045) 23px 24px
+      ),
+      linear-gradient(90deg, #e5d7be, #ecdfc7 50%, #e2d2b6);
   }
   /* Lined field-notebook paper with a margin rule in the mistake colour. */
   .ruled {
@@ -265,6 +345,78 @@ html.contrast body {
   --foreground: black;
   background-color: white;
   background-image: none;
+}
+/* No wood grain, leaf veins or desk texture in high contrast: plain boxes with a solid edge. */
+html.contrast :is(.wood, .card, .leaf, .teach-desk, .track-wood, .wood-frame, .btn-secondary) {
+  background-color: Canvas;
+  background-image: none;
+  border-color: CanvasText;
+  box-shadow: none;
+}
+
+/*
+ * Scenery at the screen edges: a slow sun in the top corner and grass rising along both sides.
+ * Purely decorative and behind everything. Shown only where the page leaves wide margins, and not
+ * on the Leaderboards page, in high contrast, or in print.
+ */
+.scenery {
+  display: none;
+}
+@media (min-width: 80rem) {
+  .scenery {
+    display: block;
+  }
+}
+body:has([data-page="leaderboards"]) .scenery,
+html.contrast .scenery {
+  display: none;
+}
+@media print {
+  .scenery {
+    display: none !important;
+  }
+}
+@keyframes sun-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes sun-pulse {
+  50% {
+    opacity: 0.75;
+    transform: scale(1.06);
+  }
+}
+@keyframes grass-sway {
+  0%,
+  100% {
+    transform: rotate(-1.2deg);
+  }
+  50% {
+    transform: rotate(1.4deg);
+  }
+}
+.sun-rays {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sun-turn 120s linear infinite;
+}
+.sun-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sun-pulse 7s ease-in-out infinite;
+}
+.grass-sway {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: grass-sway 7s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sun-rays,
+  .sun-glow,
+  .grass-sway {
+    animation: none;
+  }
 }
 html.contrast :is(p, label, summary, span, li, h1, h2, button, input, textarea, select) {
   color: CanvasText;
@@ -497,9 +649,22 @@ html.contrast .study-example {
   transform-origin: center;
   animation: tree-flutter 1.2s ease-in-out infinite;
 }
+/* Clouds drift slowly; each cloud and its shadow move together so the shadow stays underneath. */
+@keyframes tree-drift {
+  from {
+    transform: translateX(-14px);
+  }
+  to {
+    transform: translateX(14px);
+  }
+}
+.tree-drift {
+  animation: tree-drift 26s ease-in-out infinite alternate;
+}
 @media (prefers-reduced-motion: reduce) {
   .tree-pop,
-  .tree-flutter {
+  .tree-flutter,
+  .tree-drift {
     animation: none;
   }
 }
