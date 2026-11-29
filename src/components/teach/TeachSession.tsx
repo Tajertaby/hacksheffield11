@@ -6,6 +6,7 @@
 
 /** Coordinate lecture practice, including the transition from tutor to novice. */
 
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -24,7 +25,7 @@ import {
 import { cachePack, getCachedPack, getUserId } from "@/lib/client/identity";
 import { readSlides } from "@/lib/client/slides-cache";
 import { isLocalSession, localCreateSession, localTurn, rememberTurn } from "@/lib/client/local-engine";
-import { earcon, isRepeatCommand, primeAudio, useWakeLock } from "@/lib/client/pocket";
+import { earcon, isRepeatCommand, isTutorHelpCommand, primeAudio, useWakeLock } from "@/lib/client/pocket";
 import { practiceDone } from "@/lib/client/tree";
 import { useOnline } from "@/lib/client/useOnline";
 import { useSpeechRecognition } from "@/lib/client/useSpeechRecognition";
@@ -64,7 +65,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [pack, setPack] = useState<StudyPack | null>(null);
   const [turnStatus, setTurnStatus] = useState("Thinking");
   const [awaitingReview, setAwaitingReview] = useState(false);
-  const [tutoring, setTutoring] = useState(false);
+  const [tutoring, setTutoring] = useState<"spoken" | "button" | null>(null);
   const [tutorFeedback, setTutorFeedback] = useState("");
   const [phase, setPhase] = useState<Phase>("loading");
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -121,7 +122,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const logEndRef = useRef<HTMLDivElement>(null);
   // Refs so async turn handlers see the latest pocket setting / submit function.
   const pocketRef = useRef(false);
-  const submitRef = useRef<(text: string) => Promise<void>>(async () => {});
+  const heardRef = useRef<(text: string) => Promise<void>>(async () => {});
 
   const speakText = useCallback(
     (text: string) => (deviceOnly ? speakLocally(text, voiceKey) : speak(text, voiceKey)),
@@ -136,13 +137,14 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
 
   const { listening, transcript, stop: sttStop } = stt;
   useEffect(() => {
-    if (!pocket || !listening || !transcript) return;
+    if (tutoring || !listening || !transcript) return;
+    if (!pocket && (awaitingReview || !isTutorHelpCommand(transcript))) return;
     const t = setTimeout(async () => {
       const heard = await sttStop();
-      if (heard) void submitRef.current(heard);
+      if (heard) void heardRef.current(heard);
     }, SILENCE_MS);
     return () => clearTimeout(t);
-  }, [pocket, listening, transcript, sttStop]);
+  }, [pocket, tutoring, awaitingReview, listening, transcript, sttStop]);
 
   // Load the study pack: API → local cache.
   useEffect(() => {
@@ -248,7 +250,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     if (phase === "speaking") return stopSpeaking();
     if (stt.listening) {
       const heard = await stt.stop();
-      if (heard) void submit(heard);
+      if (heard) void heardRef.current(heard);
       return;
     }
     if (phase === "your_turn" && stt.supported) {
@@ -425,12 +427,20 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       yourTurn();
     }
   }
-  submitRef.current = submit;
+  async function handleSpeech(text: string) {
+    if (!canTalk || tutoring) return;
+    if (!awaitingReview && isTutorHelpCommand(text)) {
+      openTutor("spoken");
+      return;
+    }
+    await submit(text);
+  }
+  heardRef.current = handleSpeech;
 
   async function toggleMic() {
     if (stt.listening) {
       const heard = await stt.stop();
-      if (heard) void submit(heard);
+      if (heard) void heardRef.current(heard);
     } else if (canTalk) {
       stopSpeaking();
       stt.start();
@@ -460,8 +470,8 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     <RecordedAnswer
       handsFree={pocket}
       onText={(text) => {
-        if (pocketRef.current) {
-          void submit(text);
+        if (pocketRef.current || (!awaitingReview && isTutorHelpCommand(text))) {
+          void handleSpeech(text);
           return;
         }
         setDraft(text);
@@ -470,15 +480,20 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     />
   );
 
-  function openTutor() {
+  function openTutor(source: "spoken" | "button") {
     ++turnRef.current;
     stopSpeaking();
     if (stt.listening) void stt.stop();
     setPhase("your_turn");
-    setTutoring(true);
+    setTutoring(source);
   }
   const help = canTalk && !awaitingReview && (
-    <button type="button" className="text-sm font-semibold underline" onClick={openTutor}>
+    <button
+      type="button"
+      className="text-sm font-semibold underline"
+      onClick={() => openTutor("button")}
+      title="You can also say “Help me understand this idea”"
+    >
       Help me understand this idea
     </button>
   );
@@ -490,11 +505,23 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
         character={voiceName}
         pocket={pocket}
         cloudAvailable={cloudAvailable}
+        spoken={tutoring === "spoken"}
+        readAloud={voiceOn}
         onPocket={setPocketMode}
-        onReturn={(feedback) => {
-          setTutorFeedback(feedback);
-          setTutoring(false);
-          yourTurn();
+        onReturn={async (feedback) => {
+          const prompt = history.at(-1);
+          const turn = ++turnRef.current;
+          // Finish tutor cleanup (which stops its audio) before starting Charlie’s replay.
+          flushSync(() => {
+            setTutoring(null);
+            setTutorFeedback(feedback);
+            if (prompt?.role === "clueless") setLog((entries) => [...entries, { role: "clueless", text: prompt.text }]);
+            setPhase("speaking");
+          });
+          if (feedback && (pocketRef.current || tutoring === "spoken")) await say(feedback);
+          if (turn !== turnRef.current) return;
+          if (prompt?.role === "clueless") await say(prompt.text);
+          if (turn === turnRef.current) yourTurn();
         }}
       />
     );
@@ -848,7 +875,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
             </div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               {help}
-              {log.length === 1 && !sessionId && (
+              {canTalk && !sessionId && (
                 <label className="text-sm">
                   <input
                     type="checkbox"
