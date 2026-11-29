@@ -4,11 +4,13 @@
 // happening.
 
 import { useEffect } from "react";
+import { unlockAudio } from "./api";
 
 let ctx: AudioContext | null = null;
 
 /** Call from a tap/click: browsers only let audio start from a user gesture. */
 export function primeAudio() {
+  unlockAudio(); // Clueless's replies, which play later without a tap
   try {
     ctx ??= new AudioContext();
     void ctx.resume();
