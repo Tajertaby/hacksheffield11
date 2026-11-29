@@ -608,7 +608,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
       {!slidesOpen && (
         <aside
           id="teach-topics-sidebar"
-          className={`hidden h-full min-h-0 shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-6 ${sidebarOpen ? "md:flex" : ""} ${showNotes ? "w-[clamp(14rem,22vw,20rem)]" : "w-56"}`}
+          className={`relative hidden h-full min-h-0 shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-6 ${sidebarOpen ? "md:flex" : ""} ${showNotes ? "w-[clamp(14rem,22vw,20rem)]" : "w-56"}`}
           aria-label="Topics and notes"
         >
           <h2 className="text-sm font-bold text-ink">Topics</h2>
@@ -623,9 +623,10 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
         </aside>
       )}
       {/* The field notebook on the desk: a cream page with a wooden header plank. If large text makes the
-          toolbar and controls taller than the screen, the whole page scrolls rather than hiding them. */}
+          toolbar and controls taller than the screen, the whole page scrolls rather than hiding them.
+          It is positioned so screen-reader-only labels inside stay within its scroll area.  */}
       <div
-        className={`@container flex min-h-0 min-w-0 flex-col overflow-y-auto bg-white sm:my-3 sm:rounded-3xl sm:border sm:border-timber sm:shadow-[0_2px_0_#cdb68f,0_18px_36px_-20px_rgb(92_62_30/0.6)] ${slidesOpen ? "w-1/2 max-w-3xl shrink-0" : "w-full max-w-3xl"}`}
+        className={`@container relative flex min-h-0 min-w-0 flex-col overflow-y-auto bg-white sm:my-3 sm:rounded-3xl sm:border sm:border-timber sm:shadow-[0_2px_0_#cdb68f,0_18px_36px_-20px_rgb(92_62_30/0.6)] ${slidesOpen ? "w-1/2 max-w-3xl shrink-0" : "w-full max-w-3xl"}`}
       >
         <header className="wood border-0 border-b px-5 pt-4 pb-3 shadow-none sm:rounded-t-3xl sm:px-8 [@media(max-height:500px)]:pt-2 [@media(max-height:500px)]:pb-2">
           <div className="flex flex-col gap-2">
