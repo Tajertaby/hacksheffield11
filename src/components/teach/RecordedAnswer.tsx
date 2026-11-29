@@ -111,7 +111,7 @@ export default function RecordedAnswer({
     <>
       <button
         type="button"
-        className="rounded-lg border px-4 py-2"
+        className="btn btn-primary px-6"
         disabled={phase === "opening" || phase === "transcribing"}
         onClick={() => (phase === "recording" ? recorder.current?.stop() : void record())}
       >

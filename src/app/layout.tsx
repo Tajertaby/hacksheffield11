@@ -3,21 +3,22 @@
 
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Atkinson_Hyperlegible_Next, Kalam, Oswald } from "next/font/google";
+import { Atkinson_Hyperlegible_Next, Fraunces, Kalam } from "next/font/google";
 import "./globals.css";
 import OfflineBanner from "@/components/offline/OfflineBanner";
 import ServiceWorkerRegister from "@/components/offline/ServiceWorkerRegister";
 import SiteFooter from "@/components/site/SiteFooter";
 import SiteHeader from "@/components/site/SiteHeader";
 
-// Atkinson Hyperlegible was designed for low-vision readers; Kalam is only for red-pen marks.
+// Atkinson Hyperlegible was designed for low-vision readers, so it carries the body text. Fraunces
+// is the warm serif for titles and for what Clueless says; Kalam is only for handwritten marks.
 const atkinson = Atkinson_Hyperlegible_Next({
   variable: "--font-atkinson",
   subsets: ["latin", "latin-ext"],
   adjustFontFallback: false,
 });
 const kalam = Kalam({ variable: "--font-kalam", weight: ["400", "700"], subsets: ["latin"] });
-const oswald = Oswald({ variable: "--font-oswald", subsets: ["latin"] });
+const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin", "latin-ext"], axes: ["opsz", "SOFT"] });
 
 /** Default title and description for every page. */
 export const metadata: Metadata = {
@@ -28,7 +29,7 @@ export const metadata: Metadata = {
 /** Wraps every page. The skip link lets keyboard users jump straight to the content. */
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${atkinson.variable} ${kalam.variable} ${oswald.variable} h-full antialiased`}>
+    <html lang="en" className={`${atkinson.variable} ${kalam.variable} ${fraunces.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <a
           href="#content"

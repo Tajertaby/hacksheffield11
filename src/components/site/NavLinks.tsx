@@ -16,9 +16,9 @@ const NAV = [
 ];
 
 const base =
-  "inline-flex min-h-11 items-center px-1 font-semibold whitespace-nowrap text-zinc-600 hover:text-ink hover:underline hover:decoration-pen hover:decoration-2 hover:underline-offset-[6px] focus-visible:underline focus-visible:decoration-pen focus-visible:decoration-2 focus-visible:underline-offset-[6px]";
-// The current page is underlined like a ruled line, not boxed.
-const activeStyle = "text-ink underline decoration-pen decoration-2 underline-offset-[6px]";
+  "inline-flex min-h-11 items-center rounded-full px-2.5 font-semibold whitespace-nowrap text-zinc-600 transition-colors hover:bg-moss hover:text-ink";
+// The current page sits in a soft moss pill with a sage edge, so it reads as "you are here".
+const activeStyle = "bg-moss text-ink ring-1 ring-sage/40 ring-inset";
 
 /** Plain links: the static fallback before the current path is known. */
 export function StaticNavLinks() {
