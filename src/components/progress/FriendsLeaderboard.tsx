@@ -9,7 +9,7 @@ interface Board {
   requests: { username: string; incoming: boolean }[];
 }
 
-/** Show points, invitations and accepted friends together on the Progress page. */
+/** Show points, invitations and accepted friends together on the Leaderboards page. */
 export default function FriendsLeaderboard() {
   const [board, setBoard] = useState<Board | null>(null);
   const [guest, setGuest] = useState(false);
@@ -73,7 +73,7 @@ export default function FriendsLeaderboard() {
     }
   }
   return (
-    <section aria-labelledby="friends-title" className="card my-6 space-y-4 p-5 sm:p-6">
+    <section aria-labelledby="friends-title" className="card space-y-4 p-5 sm:p-6">
       <h2 id="friends-title" className="text-xl font-bold">
         Friends leaderboard
       </h2>
