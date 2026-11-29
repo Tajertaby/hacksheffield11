@@ -9,10 +9,14 @@ import random
 
 
 def posterior_mean(successes: int, failures: int) -> float:
+    """Expected success rate of an arm: the mean of its Beta(1 + successes, 1 + failures) belief."""
     return (1 + successes) / (2 + successes + failures)
 
 
 def pick_arm(counts: dict[str, tuple[int, int]], rng: random.Random | None = None) -> str:
+    """Thompson sampling: draw from each arm's belief and take the best, so untried arms still
+    get explored.
+    """
     rng = rng or random.Random()
     best_arm, best_draw = None, -1.0
     for arm, (s, f) in counts.items():

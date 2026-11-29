@@ -1,5 +1,7 @@
 "use client";
 
+// Mastery over time for this student and lecture, from the daily_mastery aggregate.
+
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { Progress } from "@/lib/db/progress";
 
@@ -12,6 +14,7 @@ const dayLabel = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
+/** A small line chart with an accessible table behind it. */
 export default function ProgressChart({ progress }: { progress: Progress }) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);

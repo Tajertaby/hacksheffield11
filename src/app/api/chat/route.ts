@@ -1,3 +1,7 @@
+// Ask AI: general study questions answered by Gemini and streamed back as plain text. Chats are
+// saved for signed-in users and kept in memory for guests. Attachments go to the model as file
+// parts, and the model can call tools to draw a diagram or create an image.
+
 import { apiError } from "@/shared/api-error";
 import { isStepCount, streamText, tool } from "ai";
 import { z } from "zod";

@@ -5,6 +5,10 @@ import { demoPack } from "@/shared/fixtures/demo-pack";
 import { bucketDaily, PROGRESS_DAYS, type ProgressReader } from "./progress";
 
 /** Keep study packs and practice events available without Postgres. */
+/**
+ * An in-memory database with the same interface as Postgres. Used with no DATABASE_URL, as the
+ * fallback when Postgres fails, and in tests.
+ */
 export class MemoryDb implements Db, ProgressReader {
   private packs = new Map<string, StudyPack>();
   private sessions = new Map<string, Session>();

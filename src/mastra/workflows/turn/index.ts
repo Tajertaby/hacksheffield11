@@ -1,3 +1,7 @@
+// The turn as a Mastra workflow: screen, search the lecture, grade and write candidate replies in
+// parallel, then respond. Each model call can fail on its own and fall back, so a slow model never
+// stops the session.
+
 import { whileMigrating } from "@/lib/db/optional-schema";
 import { coach } from "@/lib/teaching/coaching";
 import type { CoreTurnMove } from "@/shared/contract";
@@ -76,9 +80,11 @@ async function callLlm<T>(run: (signal: AbortSignal) => Promise<T>): Promise<{ v
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const firstLine = (err: unknown) => errorText(err).split("\n")[0].slice(0, 160);
 
+/** What the workflow returns: the response plus the trace. */
 export type TurnOutcome =
   { kind: "response"; response: TurnResponse; trace?: TurnTrace } | { kind: "error"; message: string; status: number };
 
+/** Timing and outcome of each step, for the trace view. */
 export interface TurnTrace {
   grader: string;
   persona: string;
@@ -444,6 +450,7 @@ const respond = createStep({
   },
 });
 
+/** The Mastra workflow definition. */
 export const turnWorkflow = createWorkflow({
   id: "turn",
   description: "One teaching turn: guardrails, lecture lookup, grader and Clueless in parallel, then the move.",

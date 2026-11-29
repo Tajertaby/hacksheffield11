@@ -1,5 +1,7 @@
 "use client";
 
+// Main navigation links. Kept separate because reading the current path needs a Suspense boundary.
+
 /** Shared navigation for desktop and compact headers. */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -28,6 +30,7 @@ export function StaticNavLinks() {
 }
 
 /** Identify personal lecture pages and their slides as part of Current lesson. */
+/** Underlines the link for the current section. */
 export default function NavLinks() {
   const pathname = usePathname();
   return NAV.map((item) => {

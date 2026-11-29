@@ -1,11 +1,15 @@
 "use client";
 
+// Records a spoken answer and sends it for transcription, for browsers without built-in speech
+// recognition.
+
 /** Capture short microphone answers for server-side transcription. */
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { stopSpeaking } from "@/lib/client/api";
 
 /** Open the recorder automatically in hands-free mode and submit after a pause. */
+/** Shows a recording timer and hands the transcript back to the teach screen. */
 export default function RecordedAnswer({
   onText,
   handsFree = false,

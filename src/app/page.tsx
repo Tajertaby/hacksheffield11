@@ -1,3 +1,5 @@
+// The home page: what Clueless is, how a session works, your saved lectures and the FAQ.
+
 /** Introduce lecture practice and link students to their study packs. */
 import { getImageProps } from "next/image";
 import Link from "next/link";
@@ -97,6 +99,10 @@ function MarkedScript() {
 }
 
 /** Show how teaching works and surface lectures saved on this device. */
+/**
+ * Static content plus the saved-lectures list. The marked script at the top is the one deliberate
+ * bit of motion.
+ */
 export default function Home() {
   return (
     <main className="page flex flex-col gap-12 sm:gap-16">

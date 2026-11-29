@@ -1,3 +1,6 @@
+// Your own progress across every lecture you've practised, for the live progress page. Today's
+// numbers come from raw events, so new practice shows up within seconds.
+
 import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { ownerFor } from "@/lib/auth/limits";

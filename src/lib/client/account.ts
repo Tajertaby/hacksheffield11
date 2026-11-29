@@ -1,7 +1,10 @@
 "use client";
 
+// The signed-in profile as the browser sees it, shared by the header and the account page.
+
 import { useEffect, useState } from "react";
 
+/** The parts of an account the browser shows. */
 export interface Profile {
   username: string;
   fullName: string | null;
@@ -10,6 +13,7 @@ export interface Profile {
   /** False for accounts created through Auth0 (nothing to change on the password form). */
   hasPassword?: boolean;
 }
+/** What /api/account returns: the profile and recent practice. */
 export interface AccountView {
   teachingAssistant?: boolean;
   account: Profile | null;
@@ -21,6 +25,9 @@ export interface AccountView {
 const CHANGED = "clueless:account-changed";
 const CACHE = "clueless:account";
 
+/**
+ * Fetches the account and caches it for the session, so the header doesn't flicker on each page.
+ */
 export async function readAccount(): Promise<AccountView> {
   const response = await fetch("/api/account", { cache: "no-store" });
   if (!response.ok) throw new Error("We couldn’t load your account. Please try again.");
@@ -44,6 +51,7 @@ export function displayName(p: Profile) {
   return p.fullName?.split(" ")[0] || p.username;
 }
 
+/** Initials for the avatar circle. */
 export function initials(p: Profile) {
   const parts = (p.fullName || p.username).split(/[\s_-]+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";

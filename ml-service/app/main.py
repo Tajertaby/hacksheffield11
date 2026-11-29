@@ -48,6 +48,9 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
 
 
 def create_app(store: ArmStore | None = None) -> FastAPI:
+    """Builds the FastAPI app; tests pass their own store so they never touch the real SQLite
+    file.
+    """
     app = FastAPI(title="Clueless ML service", version="0.1.0")
     app.state.store = store or ArmStore()
 

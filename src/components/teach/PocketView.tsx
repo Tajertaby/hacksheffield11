@@ -1,11 +1,15 @@
 "use client";
 
+// Pocket mode: a dark, voice-only screen with big tap targets, for teaching while walking or with
+// the phone in a pocket.
+
 /** Shared full-screen controls for learning and teaching without watching the screen. */
 import Link from "next/link";
 import type { StudyPack } from "@/shared/contract";
 import { speak } from "@/lib/client/api";
 import SpeakerIcon from "./SpeakerIcon";
 
+/** What pocket mode is doing, which decides the colour, icon and hint shown. */
 export type PocketState = "speaking" | "thinking" | "listening" | "idle" | "complete";
 
 const LOOK: Record<PocketState, { ring: string; icon: string; label: string; hint: string }> = {
@@ -27,6 +31,7 @@ function CompleteBody({ ring, icon }: { ring: string; icon: string }) {
 }
 
 /** Show the current speaker, microphone state and progress for one pocket session. */
+/** Hands-free loop: Clueless speaks, then listens; a tap anywhere stops or replays. */
 export default function PocketView({
   pack,
   conceptIdx,

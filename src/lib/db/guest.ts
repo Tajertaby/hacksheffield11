@@ -7,8 +7,13 @@ import { buildGapReport } from "@/shared/engine";
 import type { AppDb } from ".";
 import { bucketDaily, PROGRESS_DAYS } from "./progress";
 
+/** How long a guest's practice is kept in memory before it's forgotten. */
 export const GUEST_TTL_MS = 6 * 60 * 60 * 1000;
 
+/**
+ * Signed-out practice lives here, in memory only, so nothing a guest says is saved. Reads fall back
+ * to the main db for lectures and older saved sessions.
+ */
 export class GuestDb implements AppDb {
   private sessions = new Map<string, Session>();
   private events = new Map<string, TeachEvent[]>();

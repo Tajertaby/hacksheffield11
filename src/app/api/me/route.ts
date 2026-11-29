@@ -1,3 +1,7 @@
+// "Your data": download everything Clueless stores about you, or delete it for good. Deleting never
+// falls back to the in-memory db, so a database failure is reported instead of being mistaken for
+// success.
+
 import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { accountFor, accountPool, COOKIE } from "@/lib/auth/account";

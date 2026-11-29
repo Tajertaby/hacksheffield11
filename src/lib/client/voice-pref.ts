@@ -1,10 +1,14 @@
 "use client";
+
+// Which Clueless persona the student picked, remembered on the device.
+
 import { useSyncExternalStore } from "react";
 import { DEFAULT_VOICE, isVoiceKey, type VoiceKey } from "@/shared/voices";
 
 const KEY = "clueless:voice";
 const listeners = new Set<() => void>();
 
+/** The saved persona, or the default. */
 export function getVoicePref(): VoiceKey {
   try {
     const v = localStorage.getItem(KEY);
@@ -14,6 +18,7 @@ export function getVoicePref(): VoiceKey {
   }
 }
 
+/** Saves the persona and tells every open view. */
 export function setVoicePref(v: VoiceKey) {
   try {
     localStorage.setItem(KEY, v);
@@ -32,6 +37,7 @@ function subscribe(cb: () => void) {
   };
 }
 
+/** The current persona, updating when it changes. */
 export function useVoicePref(): VoiceKey {
   return useSyncExternalStore(subscribe, getVoicePref, () => DEFAULT_VOICE);
 }

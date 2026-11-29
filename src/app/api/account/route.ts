@@ -1,3 +1,8 @@
+// Accounts are optional: sign up, sign in, sign out, change username or password. Passwords never
+// leave the server and login cookies are httpOnly. Every write needs the x-clueless-account header
+// so another site can't post a form here, and failures are rate-limited per username and per
+// device.
+
 /** Serve signed-in account details and account management actions. */
 import { hasTaAccess } from "@/lib/teaching/reviews";
 import { apiError } from "@/shared/api-error";
@@ -34,6 +39,10 @@ function logFailure(where: string, err: unknown) {
 }
 
 /** Return the current account and its practice history. */
+/**
+ * Who is signed in, plus their recent practice. A signed-out visitor gets { account: null }, not an
+ * error.
+ */
 export async function GET(request: Request) {
   try {
     const account = await accountFor(request);
@@ -93,6 +102,10 @@ async function changePasswordAction(request: Request, body: Record<string, unkno
 }
 
 /** Handle mutations for the authenticated account or a new sign-in. */
+/**
+ * All account actions in one endpoint, chosen by body.action (register, login, logout, rename,
+ * change_password).
+ */
 export async function POST(request: Request) {
   if (
     request.headers.get("x-clueless-account") !== "1" ||

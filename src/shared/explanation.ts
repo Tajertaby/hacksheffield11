@@ -1,5 +1,8 @@
+// "Explain it my way": an idea explained in the student's preferred style.
+
 import { storageExample } from "./analogy";
 import type { Concept, UserProfile } from "./contract";
+/** Short, step-by-step or example-led, depending on the profile; the plain summary without one. */
 export function explainConcept(concept: Concept, profile: UserProfile | null) {
   const facts = concept.keyFacts;
   if (!profile) return [concept.summary, ...facts].filter(Boolean).join(" ");

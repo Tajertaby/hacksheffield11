@@ -1,10 +1,14 @@
 "use client";
+
+// Choosing which Clueless to teach: Jess, Will or Charlie, each with a sample line.
+
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { speak, speakLocally, stopSpeaking } from "@/lib/client/api";
 import { setVoicePref, useVoicePref } from "@/lib/client/voice-pref";
 import { getVoice, VOICES, type VoiceKey } from "@/shared/voices";
 
+/** The three persona cards on the intro screen; picking one plays its sample. */
 export default function VoicePicker({ localOnly = false }: { localOnly?: boolean }) {
   const selected = useVoicePref();
   const [playing, setPlaying] = useState<VoiceKey | null>(null);
@@ -53,6 +57,7 @@ export default function VoicePicker({ localOnly = false }: { localOnly?: boolean
   );
 }
 
+/** A compact persona menu for the teach header once the session has started. */
 export function VoiceSelect() {
   const selected = useVoicePref();
   const voice = getVoice(selected);

@@ -1,3 +1,7 @@
+// Starts a teaching session. Signed-in students get a saved session; guests get one in memory only,
+// so nothing they say is stored. If account storage is down, the student keeps going signed out:
+// the demo must never stop.
+
 import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { accountFor, accountPool, type Account } from "@/lib/auth/account";
@@ -6,6 +10,7 @@ import { isValidId } from "@/lib/db/validate";
 
 const reason = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
+/** Creates a session for { userId, lectureId }. */
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as { userId?: unknown; lectureId?: unknown } | null;
   if (!body?.userId || !body.lectureId) {

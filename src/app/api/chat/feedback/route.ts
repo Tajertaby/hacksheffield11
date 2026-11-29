@@ -1,3 +1,6 @@
+// The 👍/👎 under an Ask AI answer. It's the reward for the ML service's bandit, which learns how
+// each student likes things explained.
+
 import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { ownerFor } from "@/lib/auth/limits";

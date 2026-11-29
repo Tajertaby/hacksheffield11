@@ -1,7 +1,11 @@
+// The three Cluelesses: Jess, Will and Charlie. Each has an ElevenLabs voice, a fallback browser
+// voice, a sample line and an icon.
+
 // Each ElevenLabs voice can be swapped without a code change: ELEVENLABS_VOICE_JESS, etc.
 
 export type VoiceKey = "jess" | "will" | "charlie";
 
+/** One persona's voice settings and look. */
 export interface CluelessVoice {
   key: VoiceKey;
   name: string;
@@ -14,6 +18,7 @@ export interface CluelessVoice {
   fallback: { pitch: number; rate: number; prefer: RegExp };
 }
 
+/** All three personas, in display order. */
 export const VOICES: CluelessVoice[] = [
   {
     key: "jess",
@@ -47,10 +52,13 @@ export const VOICES: CluelessVoice[] = [
   },
 ];
 
+/** Jess, the default persona. */
 export const DEFAULT_VOICE: VoiceKey = "jess";
 
+/** A persona by key, falling back to the default for unknown keys. */
 export function getVoice(key: string | null | undefined): CluelessVoice {
   return VOICES.find((v) => v.key === key) ?? VOICES.find((v) => v.key === DEFAULT_VOICE)!;
 }
 
+/** Checks untrusted input is a known persona. */
 export const isVoiceKey = (k: unknown): k is VoiceKey => VOICES.some((v) => v.key === k);

@@ -1,3 +1,7 @@
+// The whole teach loop running in the browser: used offline and in mock mode. It grades with
+// keywords instead of the model, so it's simpler, but the student can keep practising with no
+// connection.
+
 import type { GapReport, Session, StudyPack, TeachEvent, TurnMove, TurnRequest, TurnResponse } from "@/shared/contract";
 import { buildGapReport, conceptProgress, decide, eventsForTurn, heuristicGrade, plantLine } from "@/shared/engine";
 import { prescreenTurn, refusalResponse } from "@/guardrails/screen";
@@ -35,12 +39,15 @@ function save(sessionId: string, s: LocalState) {
   }
 }
 
+/** True for sessions graded on the device. */
 export const isLocalSession = (sessionId: string) => sessionId.startsWith("local-");
 
+/** Which lecture a device session belongs to. */
 export function localSessionLectureId(sessionId: string): string | null {
   return load(sessionId)?.lectureId ?? null;
 }
 
+/** Starts a session on the device. */
 export function localCreateSession(userId: string, lectureId: string): Session {
   const sessionId = `local-${typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Date.now()}`;
   save(sessionId, { lectureId, events: [] });
@@ -59,6 +66,7 @@ function templateReply(move: TurnMove, pack: StudyPack, idx: number, turn: numbe
   return qs[(turn - 1) % qs.length];
 }
 
+/** Grades a turn on the device and picks Clueless's move with the same rules as the server. */
 export function localTurn(pack: StudyPack, rawReq: TurnRequest): TurnResponse {
   const state = load(rawReq.sessionId) ?? { lectureId: pack.lectureId, events: [] };
   const idx = Math.max(
@@ -101,6 +109,7 @@ export function localTurn(pack: StudyPack, rawReq: TurnRequest): TurnResponse {
   return result;
 }
 
+/** Keeps a copy of an online turn, so the session can carry on offline if the connection drops. */
 export function rememberTurn(lectureId: string, req: TurnRequest, response: TurnResponse) {
   const state = load(req.sessionId) ?? { lectureId, events: [] };
   state.events.push(
@@ -117,6 +126,7 @@ export function rememberTurn(lectureId: string, req: TurnRequest, response: Turn
   save(req.sessionId, state);
 }
 
+/** Builds the gap report on the device. */
 export function localReport(pack: StudyPack, sessionId: string): GapReport {
   return buildGapReport(pack, sessionId, load(sessionId)?.events ?? []);
 }

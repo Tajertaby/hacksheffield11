@@ -1,3 +1,6 @@
+// Applies db/schema.sql to the database in DATABASE_URL. The schema is idempotent (CREATE ... IF
+// NOT EXISTS), so running this again after pulling is safe and only adds what's missing.
+
 import "./env";
 import { readFileSync } from "node:fs";
 import { Client } from "pg";

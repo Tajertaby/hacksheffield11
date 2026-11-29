@@ -1,3 +1,7 @@
+// Builds a study pack from uploaded slides and/or a recording by running the ingest workflow
+// (transcribe, then extract concepts, facts and misconceptions). This is the slow, expensive path,
+// so the demo never calls it live.
+
 import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { cleanText, LIMITS, screenText } from "@/guardrails/screen";
@@ -5,6 +9,9 @@ import { getDb } from "@/lib/db";
 import { hasGeminiKey } from "@/shared/gemini";
 import { ingestLecture, type IngestInput } from "@/mastra/workflows/ingest";
 
+/**
+ * Ingest can take a couple of minutes for a long recording; the platform default would cut it off.
+ */
 export const maxDuration = 300;
 
 // Gemini inline-data requests are capped at ~20 MB. Larger files would need the Files API.
@@ -56,6 +63,7 @@ function guessType(name: string) {
   );
 }
 
+/** Multipart upload (title, audio and/or slides) in, StudyPack out. */
 export async function POST(request: Request) {
   if (!hasGeminiKey()) return apiError("Ingest needs GEMINI_API_KEY", 503);
 

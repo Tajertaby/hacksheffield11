@@ -1,3 +1,7 @@
+// One teaching turn: grade what the student said against the lecture, decide Clueless's next move,
+// and write the reply. Input is screened first and replies are checked so Clueless never states a
+// fact the student hasn't said.
+
 import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import type { TurnRequest } from "@/shared/contract";
@@ -8,6 +12,10 @@ import { runTurn, TurnError } from "@/mastra/agents/clueless/turn";
 
 const ID_FIELDS = ["sessionId", "userId", "lectureId", "conceptId"] as const;
 
+/**
+ * TurnRequest in, TurnResponse out. Can also stream status updates (grading, thinking, speaking)
+ * when asked.
+ */
 export async function POST(request: Request) {
   let body: TurnRequest;
   try {

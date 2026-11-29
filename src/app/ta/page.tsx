@@ -1,7 +1,12 @@
 "use client";
+
+// The teaching assistant's review queue: paused turns to resolve, and the ideas the class is stuck
+// on.
+
 import { useState, useEffect } from "react";
 import type { TraceRecord } from "@/lib/teaching/trace";
 type Review = { id: string; title: string; concept: string; reason: string; turns: TraceRecord[] | null };
+/** Lists pending reviews with their turn traces and a form to set the score and guidance. */
 export default function ReviewQueue() {
   const [gaps, setGaps] = useState<{ title: string; concept: string; learners: number }[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]),

@@ -1,3 +1,6 @@
+// Mastery per day for one session's student and lecture, for the chart on the report. Account
+// sessions are only readable by their owner.
+
 import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { privateSession } from "@/lib/auth/account";

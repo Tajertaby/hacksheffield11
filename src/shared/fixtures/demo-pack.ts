@@ -1,7 +1,12 @@
+// The built-in demo lecture, How Hash Maps Work. It ships with the app, so the demo works with no
+// database, no keys and no upload.
+
 import type { StudyPack } from "../contract";
 
+/** The demo lecture's id. */
 export const DEMO_LECTURE_ID = "demo-hash-maps";
 
+/** The demo study pack. */
 export const demoPack: StudyPack = {
   lectureId: DEMO_LECTURE_ID,
   title: "How Hash Maps Work",

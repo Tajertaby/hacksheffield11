@@ -1,3 +1,6 @@
+// Topic chapters for a lecture recording, from the ML service. Cached per lecture because a
+// transcript never changes; empty when the service isn't running.
+
 import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";

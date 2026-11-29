@@ -1,4 +1,8 @@
 "use client";
+
+// Short sounds for pocket mode, so a student who isn't looking at the screen knows what's
+// happening.
+
 import { useEffect } from "react";
 
 let ctx: AudioContext | null = null;
@@ -13,6 +17,7 @@ export function primeAudio() {
   }
 }
 
+/** Plays a cue: listening, sent, caught a mistake, or done. */
 export function earcon(kind: "listen" | "send" | "caught" | "done") {
   try {
     ctx ??= new AudioContext();

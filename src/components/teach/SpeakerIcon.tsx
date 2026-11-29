@@ -1,3 +1,6 @@
+// The speaker icon used for voice on/off and replay buttons.
+
+/** Shows sound waves when voice is on and a cross when it's off. */
 export default function SpeakerIcon({
   voiceOn = true,
   className = "h-5 w-5 text-ink",

@@ -1,3 +1,6 @@
+// The languages Clueless can teach in, and an offline detector for a lecture's language so Clueless
+// speaks and listens in the right one.
+
 // The languages Clueless offers, and a small offline detector for a lecture's language.
 
 export interface Language {
@@ -8,6 +11,7 @@ export interface Language {
   rtl?: boolean;
 }
 
+/** Supported languages with their speech codes and names in their own language. */
 export const LANGUAGES: Language[] = [
   { code: "en", speech: "en-GB", name: "English", english: "English" },
   { code: "es", speech: "es-ES", name: "Español", english: "Spanish" },
@@ -23,6 +27,7 @@ export const LANGUAGES: Language[] = [
   { code: "hi", speech: "hi-IN", name: "हिन्दी", english: "Hindi" },
 ];
 
+/** The language for a code, falling back to English. */
 export const languageFor = (code: string | null | undefined) => LANGUAGES.find((l) => l.code === code) ?? LANGUAGES[0];
 
 // Frequent short words that are distinctive for each Latin-script language.

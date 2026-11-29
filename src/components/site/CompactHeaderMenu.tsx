@@ -1,5 +1,7 @@
 "use client";
 
+// The header menu on small screens, holding navigation, reading settings and the account link.
+
 /** Mobile access to site navigation and reading preferences. */
 import { Suspense, useEffect, useRef, useState } from "react";
 import AccountMenu from "./AccountMenu";
@@ -7,6 +9,7 @@ import NavLinks, { StaticNavLinks } from "./NavLinks";
 import ReadingPreferences from "@/components/settings/ReadingPreferences";
 
 /** Keep navigation and account actions accessible in the compact header. */
+/** Closes on Escape or a tap outside, and returns focus to its button. */
 export default function CompactHeaderMenu() {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);

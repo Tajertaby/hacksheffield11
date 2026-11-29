@@ -6,6 +6,7 @@ import { Auth0Client } from "@auth0/nextjs-auth0/server";
 import { NextResponse } from "next/server";
 import { COOKIE, SESSION_SECONDS, signInWithAuth0 } from "./account";
 
+/** True when all the AUTH0_* settings are present; otherwise the Auth0 button stays hidden. */
 export const auth0Configured = () =>
   Boolean(
     process.env.AUTH0_DOMAIN &&
@@ -19,6 +20,7 @@ const ACCOUNT_PAGE = "/sign-in";
 
 const g = globalThis as unknown as { __cluelessAuth0?: Auth0Client };
 
+/** The Auth0 client, created once, or null when Auth0 isn't configured. */
 export function getAuth0(): Auth0Client | null {
   if (!auth0Configured()) return null;
   g.__cluelessAuth0 ??= new Auth0Client({

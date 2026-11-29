@@ -32,6 +32,9 @@ def observation(event: TeachEvent) -> bool | None:
 
 
 def update(p_known: float, correct: bool) -> float:
+    """One knowledge-tracing step: update P(knows it) from a single observation, allowing for
+    slips and guesses.
+    """
     if correct:
         evidence = p_known * (1 - P_SLIP)
         posterior = evidence / (evidence + (1 - p_known) * P_GUESS)
@@ -42,6 +45,7 @@ def update(p_known: float, correct: bool) -> float:
 
 
 def status(p: float) -> str:
+    """Red, yellow or green, using the app's own thresholds."""
     if p < 0.4:
         return "red"
     if p < 0.75:
@@ -50,6 +54,9 @@ def status(p: float) -> str:
 
 
 def trace(events: list[TeachEvent]) -> MasteryResponse:
+    """Runs knowledge tracing over a student's events and returns mastery, readiness and what to
+    review.
+    """
     state: OrderedDict[str, tuple[float, int]] = OrderedDict()
     for event in sorted(events, key=lambda e: e.time):
         p, n = state.get(event.concept_id, (P_INIT, 0))

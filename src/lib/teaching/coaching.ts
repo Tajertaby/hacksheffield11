@@ -1,3 +1,7 @@
+// Coaching on top of the normal turn: pausing for a TA when the grader is unsure or the student is
+// stuck, analogy hints in the student's own interests, and the occasional edge-case question for a
+// confident student.
+
 import type { UserProfile, TurnRequest, Concept, TurnGrade } from "@/shared/contract";
 import { accountPool } from "@/lib/auth/account";
 import { storageExample } from "@/shared/analogy";
@@ -10,6 +14,10 @@ const scenes: Record<string, string> = {
   art: "an artist arranging a palette",
   science: "a scientist planning a test",
 };
+/**
+ * A hint built from the student's interest and style. It gives a picture to reason with, never the
+ * fact itself.
+ */
 export function analogy(interest: string, style: UserProfile["style"], concept: string) {
   const scene = scenes[interest] ?? scenes.science;
   const example = storageExample(interest, concept);
@@ -33,6 +41,10 @@ function beta(wins: number, losses: number) {
   const samples = Array.from({ length: 1 + wins + losses }, () => Math.random()).sort((a, b) => a - b);
   return samples[wins];
 }
+/**
+ * Thompson sampling over the student's interests: tries each, then favours the ones whose hints
+ * actually raised their score.
+ */
 export function pickHintArm(profile: UserProfile, stats: { arm: string; wins: number; losses: number }[]) {
   let best = -1,
     chosen = profile.interests[0];
@@ -47,12 +59,14 @@ export function pickHintArm(profile: UserProfile, stats: { arm: string; wins: nu
   }
   return chosen + ":" + profile.style;
 }
+/** Marks a hint as helpful if the next score rose by at least 0.2, which is the bandit's reward. */
 export async function recordHintOutcome(req: TurnRequest, score: number) {
   await accountPool().query(
     "UPDATE hint_trials SET reward=($3::float-baseline>=0.2) WHERE session_id=$1 AND concept_id=$2 AND reward IS NULL",
     [req.sessionId, req.conceptId, score],
   );
 }
+/** Why a turn should go to a teaching assistant, or null if it shouldn't. */
 export function reviewReason(text: string, confidence: number | null, scores: number[]) {
   if (/\b(flag (this|that)|wrong fact|incorrect lecture fact)\b/i.test(text)) return "flagged fact";
   if (/\b(dispute|disagree with (my|the) (score|grade)|grade is wrong)\b/i.test(text)) return "grade dispute";
@@ -66,6 +80,10 @@ export function reviewReason(text: string, confidence: number | null, scores: nu
     return "three turns without progress";
   return null;
 }
+/**
+ * Adjusts a turn's move: pause for a TA, deliver their guidance, give a hint, or ask an edge case.
+ * Null means keep the normal move.
+ */
 export async function coach(
   req: TurnRequest,
   concept: Concept,

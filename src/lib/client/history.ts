@@ -1,5 +1,7 @@
 "use client";
 
+// Removing a lecture from your history, from any page that lists lectures.
+
 import { getUserId } from "./identity";
 
 /**

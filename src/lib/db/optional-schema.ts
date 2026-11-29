@@ -1,3 +1,5 @@
+// Lets a route keep working while the database is mid-upgrade and a new table doesn't exist yet.
+
 // Keep established teaching and report routes available during a rolling schema upgrade.
 export function whileMigrating<T>(fallback: T) {
   return (error: unknown): T => {

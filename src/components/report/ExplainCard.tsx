@@ -1,7 +1,13 @@
 "use client";
+
+// "Explain it my way" for one idea on the report.
+
 import { useState } from "react";
 import type { Concept } from "@/shared/contract";
 import { explainConcept } from "@/shared/explanation";
+/**
+ * Fetches an explanation shaped by the student's profile; works on the device for offline sessions.
+ */
 export default function ExplainCard({
   sessionId,
   concept,

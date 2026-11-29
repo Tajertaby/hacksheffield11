@@ -1,5 +1,8 @@
 "use client";
 
+// The gap report: overall score, mistakes caught, the concept map, and what to rewatch for each
+// idea.
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatTime, type GapReport, type StudyPack } from "@/shared/contract";
@@ -18,6 +21,10 @@ import { STATUS_STYLE } from "./status";
 
 const reportKey = (id: string) => `clueless:report:${id}`;
 
+/**
+ * Loads the report, falling back to the copy saved on the device when offline or when the server is
+ * down.
+ */
 export default function ReportView({ sessionId }: { sessionId: string }) {
   const [report, setReport] = useState<GapReport | null>(null);
   const [pack, setPack] = useState<StudyPack | null>(null);

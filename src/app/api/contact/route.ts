@@ -1,3 +1,7 @@
+// The contact form. Messages are stored for the team to read on /admin; there's no email sending,
+// so nothing can be used to spam. A hidden field catches bots and each device can send a few
+// messages per ten minutes.
+
 import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { accountFor, accountPool } from "@/lib/auth/account";

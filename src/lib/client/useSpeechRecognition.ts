@@ -51,6 +51,10 @@ function micError(code: string): string {
   }
 }
 
+/**
+ * Live speech-to-text with the browser's own recogniser, in the lecture's language. Reports when
+ * the network fails so the page can switch to recording instead.
+ */
 export function useSpeechRecognition(lang = "en-GB") {
   const supported = useSyncExternalStore(
     noopSubscribe,

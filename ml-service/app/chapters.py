@@ -62,6 +62,9 @@ def _keywords(vectorizer: TfidfVectorizer, texts: list[str]) -> list[str]:
 
 
 def chapterize(segments: list[TranscriptSegment], num_chapters: int | None = None) -> ChaptersResponse:
+    """Splits a transcript into chapters at the deepest dips in TF-IDF similarity between
+    neighbouring segments.
+    """
     segments = sorted(segments, key=lambda s: s.start)
     n = len(segments)
     texts = [s.text for s in segments]

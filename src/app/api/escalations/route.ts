@@ -1,6 +1,11 @@
+// The TA review queue: turns Clueless paused because the grader was unsure, the student disputed a
+// grade, flagged a fact, or made no progress for three turns. Also returns which ideas the most
+// learners are stuck on.
+
 import { apiError } from "@/shared/api-error";
 import { accountPool } from "@/lib/auth/account";
 import { isTeachingAssistant } from "@/lib/teaching/reviews";
+/** Pending reviews with the turns that led to them, plus class-wide gaps. TA accounts only. */
 export async function GET(req: Request) {
   try {
     if (!(await isTeachingAssistant(req)))

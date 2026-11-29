@@ -70,6 +70,10 @@ export function getGuestDb(): AppDb {
 }
 
 /** Choose the available lecture store for this server process. */
+/**
+ * The app's database: Postgres when DATABASE_URL is set (falling back to memory if it fails),
+ * otherwise memory. The demo must never die.
+ */
 export function getDb(): AppDb {
   if (
     typeof g.__cluelessDb?.deleteUserLecture !== "function" ||

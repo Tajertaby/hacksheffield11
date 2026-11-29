@@ -1,7 +1,11 @@
+// "Your data": what Clueless keeps and the buttons to export or delete it.
+
 import YourData from "@/components/privacy/YourData";
 
+/** Browser tab title. */
 export const metadata = { title: "Your data | Clueless" };
 
+/** Explains what is stored, then the export and delete controls. */
 export default function PrivacyPage() {
   return (
     <main className="page max-w-2xl">

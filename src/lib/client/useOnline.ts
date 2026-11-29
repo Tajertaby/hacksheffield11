@@ -1,4 +1,7 @@
 "use client";
+
+// Whether the browser is online, kept up to date, so pages can switch to offline mode.
+
 import { useSyncExternalStore } from "react";
 
 const subscribe = (cb: () => void) => {

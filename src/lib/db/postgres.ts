@@ -1,3 +1,6 @@
+// The Postgres (Tiger Data) implementation of the database. Teach events go into a TimescaleDB
+// hypertable, which makes the time-based progress queries cheap.
+
 import { masteryStatus } from "@/shared/contract";
 import { whileMigrating } from "./optional-schema";
 import { Pool } from "pg";
@@ -5,6 +8,7 @@ import type { Db, GapReport, Session, StudyPack, TeachEvent } from "@/shared/con
 import { buildGapReport } from "@/shared/engine";
 import { PROGRESS_DAYS, type DailyConceptMastery, type ProgressReader } from "./progress";
 
+/** Database access on Postgres. All queries are parameterised. */
 export class PostgresDb implements Db, ProgressReader {
   constructor(private pool: Pool) {}
 

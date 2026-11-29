@@ -1,3 +1,7 @@
+// The AI tutor that teaches an idea before the student teaches it back. It tracks two kinds of
+// evidence separately, explaining the principle and applying it to a fresh example, because being
+// able to repeat an explanation isn't the same as understanding it.
+
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
@@ -26,6 +30,7 @@ Assess the student's reasoning by meaning, accepting equivalent wording. Track t
 Maintain demonstrated evidence from earlier turns unless contradicted. Only the student's own answers count. A statement of confidence, agreement, request to advance or echoed answer earns no new evidence.
 When they need help, identify the specific misconception, teach briefly with a concrete worked example that names specific items or numbers and shows the outcome, then ask ONE short question using a different example. If only application is missing, give a fresh scenario; if only explanation is missing, ask why their solution works. For bare agreement, ask a practical question. Never require exact terms, exhaustive minor facts, or a fixed number of turns. A capable learner may demonstrate both at once. Give at most three short sentences. Do not introduce the next concept or announce readiness; the app handles progression.`;
 
+/** One tutor turn: the conversation so far in, the tutor's reply and updated evidence out. */
 export async function POST(request: Request) {
   const parsed = requestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || parsed.data.history.at(-1)?.role !== "student")
