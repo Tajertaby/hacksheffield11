@@ -847,22 +847,11 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
               <p className="mb-2 text-center text-sm text-red-600">{error ?? stt.error}</p>
             )}
 
-            {canTalk && sessionId?.startsWith("acct-") && (
-              <div className="mb-3 flex justify-center gap-3">
-                {awaitingReview ? (
-                  <button className="btn" onClick={() => void submit("Check TA guidance")}>
-                    Check TA guidance
-                  </button>
-                ) : (
-                  <>
-                    <button className="text-sm underline" onClick={() => void submit("I dispute the grade")}>
-                      Dispute grade
-                    </button>
-                    <button className="text-sm underline" onClick={() => void submit("Flag this fact")}>
-                      Flag a fact
-                    </button>
-                  </>
-                )}
+            {canTalk && awaitingReview && sessionId?.startsWith("acct-") && (
+              <div className="mb-3 flex justify-center">
+                <button className="btn" onClick={() => void submit("Check TA guidance")}>
+                  Check TA guidance
+                </button>
               </div>
             )}
             {!deviceOnly && (cloudRecording || stt.supported) && !typing ? (
