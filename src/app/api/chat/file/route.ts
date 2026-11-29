@@ -1,3 +1,6 @@
+// Serves a chat attachment or an image the AI made, only to the chat's owner. Files are sent with a
+// strict Content-Security-Policy so an uploaded file can never run as a page on this site.
+
 import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { ownerFor } from "@/lib/auth/limits";

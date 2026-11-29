@@ -1,3 +1,6 @@
+// Turns a lecture into a study pack: transcribe the recording (if any), then extract the ideas, key
+// facts, likely misconceptions and naive questions. Content stays in the lecture's own language.
+
 import { Agent } from "@mastra/core/agent";
 import { createStep, createWorkflow } from "@mastra/core/workflows";
 import { z } from "zod";
@@ -19,6 +22,7 @@ const conceptSchema = z.object({
   tEnd: z.number(),
 });
 
+/** What ingest accepts: a title plus slides, audio or an existing transcript. */
 export const ingestInputSchema = z.object({
   title: z.string(),
   audio: fileSchema.optional(),
@@ -26,6 +30,7 @@ export const ingestInputSchema = z.object({
   /** Skip transcription when a transcript is already available (e.g. lecture captions). */
   transcript: z.array(segmentSchema).optional(),
 });
+/** Typed form of ingestInputSchema. */
 export type IngestInput = z.infer<typeof ingestInputSchema>;
 
 const transcriber = new Agent({
@@ -185,6 +190,7 @@ const assemble = createStep({
   },
 });
 
+/** The two-step Mastra workflow (transcribe, then extract concepts). */
 export const ingestWorkflow = createWorkflow({
   id: "ingest",
   inputSchema: ingestInputSchema,
@@ -195,6 +201,7 @@ export const ingestWorkflow = createWorkflow({
   .then(assemble)
   .commit();
 
+/** Runs ingest and returns a ready StudyPack. */
 export async function ingestLecture(input: IngestInput): Promise<StudyPack> {
   const run = await ingestWorkflow.createRun();
   const result = await run.start({ inputData: input });

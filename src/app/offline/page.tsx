@@ -1,7 +1,11 @@
+// Shown by the service worker when a page isn't cached and there's no connection. It lists the
+// lectures that do work offline.
+
 /** Fallback page served when the requested route is unavailable offline. */
 import SavedLectures from "@/components/offline/SavedLectures";
 
 /** Identify the offline fallback in the browser tab. */
+/** Browser tab title. */
 export const metadata = { title: "Offline · Clueless" };
 
 // Served by the service worker for any page that isn't cached while you're offline.

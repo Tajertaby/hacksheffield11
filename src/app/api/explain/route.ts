@@ -1,9 +1,13 @@
+// "Explain it my way" on the report: a short explanation of one idea, shaped by the student's
+// chosen style and interests when they have a profile.
+
 import { apiError } from "@/shared/api-error";
 import { getGuestDb } from "@/lib/db";
 import { privateSession } from "@/lib/auth/account";
 import { loadProfile } from "@/lib/teaching/profile";
 
 import { explainConcept } from "@/shared/explanation";
+/** One concept's explanation for a session the asker owns. */
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams,
     id = params.get("sessionId") ?? "",

@@ -1,3 +1,6 @@
+// Shared helpers for rate limits and for working out whose data a request is about (an account, or
+// a browser's anonymous id).
+
 import { accountFor, accountPool } from "@/lib/auth/account";
 import { isValidId } from "@/lib/db/validate";
 

@@ -1,19 +1,29 @@
+// Optional accounts. Passwords are hashed with scrypt and login tokens are stored hashed, so a
+// database leak doesn't expose either. Account sessions are private to their owner.
+
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { Pool, type PoolClient } from "pg";
 import { NextRequest } from "next/server";
 import { PostgresDb } from "@/lib/db/postgres";
 
+/** Name of the login cookie (httpOnly, so page scripts can't read it). */
 export const COOKIE = "clueless_login";
+/** How long a login lasts before signing in again. */
 export const SESSION_SECONDS = 60 * 60 * 24 * 14;
 const derive = promisify(scrypt);
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
 let pool: Pool | undefined;
+/**
+ * The Postgres pool for account data. Throws without DATABASE_URL, because accounts can't live in
+ * memory.
+ */
 export function accountPool() {
   if (!process.env.DATABASE_URL) throw new Error("Accounts require PostgreSQL");
   return (pool ??= new Pool({ connectionString: process.env.DATABASE_URL, max: 4, connectionTimeoutMillis: 3000 }));
 }
 
+/** The signed-in learner, as the app sees them. */
 export interface Account {
   id: string;
   username: string;
@@ -39,6 +49,7 @@ function tokenFrom(request: Request) {
   const token = new NextRequest(request.url, { headers: request.headers }).cookies.get(COOKIE)?.value;
   return token && /^[a-f0-9]{64}$/.test(token) ? token : null;
 }
+/** Who sent this request, from the login cookie; null when signed out or the login expired. */
 export async function accountFor(request: Request): Promise<Account | null> {
   const token = tokenFrom(request);
   if (!token) return null;
@@ -226,11 +237,13 @@ export async function changePassword(
   }
 }
 
+/** Signs out by deleting the login on the server, so a copied cookie stops working too. */
 export async function endLogin(request: Request) {
   const token = tokenFrom(request);
   if (token) await accountPool().query("DELETE FROM learner_logins WHERE token_hash=$1", [digest(token)]);
 }
 
+/** Returns an account session only if the signed-in user owns it; otherwise null. */
 export async function privateSession(request: Request, sessionId: string) {
   const account = await accountFor(request);
   if (!account) return null;

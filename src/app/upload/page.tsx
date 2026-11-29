@@ -1,11 +1,15 @@
+// Upload slides or a recording to build a new study pack.
+
 /** Entry point for creating a personal study pack from lecture material. */
 import Image from "next/image";
 import UploadForm from "@/components/upload/UploadForm";
 
 /** Name the upload workspace in the browser tab. */
+/** Browser tab title. */
 export const metadata = { title: "Upload a lecture · Clueless" };
 
 /** Keep the upload instructions and form together across screen sizes. */
+/** Intro text and the upload form. */
 export default function UploadPage() {
   return (
     <main className="page max-w-4xl text-ink 2xl:max-w-4xl">

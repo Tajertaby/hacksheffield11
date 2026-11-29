@@ -1,4 +1,7 @@
 "use client";
+
+// The concept map on the report: one node per idea, coloured by mastery.
+
 import "@xyflow/react/dist/style.css";
 import { Background, Handle, Position, ReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import type { ConceptReport } from "@/shared/contract";
@@ -23,6 +26,7 @@ function ConceptNodeView({ data }: NodeProps<ConceptNode>) {
 
 const nodeTypes = { concept: ConceptNodeView };
 
+/** Clicking a node scrolls to that idea's details. */
 export default function ConceptMap({
   concepts,
   onSelect,

@@ -1,6 +1,10 @@
+// Progress over time: turns daily mastery rows into a per-day picture of how well a student knows
+// each idea.
+
 import type { StudyPack, TeachEvent } from "@/shared/contract";
 import { FELL_FOR_MISTAKE_PENALTY } from "@/shared/engine";
 
+/** How far back progress looks. */
 export const PROGRESS_DAYS = 30;
 
 /** One row of the daily_mastery continuous aggregate (db/schema.sql). */
@@ -13,12 +17,14 @@ export interface DailyConceptMastery {
   mistakesMissed: number;
 }
 
+/** One day: overall mastery and each idea's mastery. */
 export interface ProgressDay {
   day: string;
   mastery: number;
   concepts: { conceptId: string; name: string; mastery: number }[];
 }
 
+/** A student's daily progress on one lecture. */
 export interface Progress {
   lectureId: string;
   days: ProgressDay[];
@@ -45,6 +51,7 @@ export interface UserData {
   }[];
 }
 
+/** Reads and deletes a learner's practice. Postgres, memory and guest storage all implement it. */
 export interface ProgressReader {
   getDailyMastery(userId: string, lectureId: string): Promise<DailyConceptMastery[]>;
   listPractisedLectures(userId: string): Promise<PractisedLecture[]>;

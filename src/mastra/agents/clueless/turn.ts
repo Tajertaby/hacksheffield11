@@ -8,6 +8,9 @@ import { turnWorkflow, type TurnOutcome } from "@/mastra/workflows/turn";
 
 export { clampReply } from "@/mastra/workflows/turn";
 
+/**
+ * An error with an HTTP status, so the route can answer 404 for an unknown lecture instead of 500.
+ */
 export class TurnError extends Error {
   constructor(
     message: string,
@@ -17,6 +20,10 @@ export class TurnError extends Error {
   }
 }
 
+/**
+ * One full turn: screen the input, grade it, decide the move, write and check the reply, and log
+ * the events.
+ */
 export async function runTurn(
   rawReq: TurnRequest,
   db: Db,

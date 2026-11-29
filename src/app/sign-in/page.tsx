@@ -1,5 +1,8 @@
 "use client";
 
+// Sign in, create an account, and the account page once signed in (profile, username and password
+// changes, recent practice).
+
 /** Sign-in and profile settings for the current account. */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -7,6 +10,7 @@ import { accountChanged, displayName, initials, readAccount, type AccountView } 
 import { COUNTRIES, DEFAULT_COUNTRY, flag, toE164 } from "@/lib/client/countries";
 
 /** Display the signed-in profile or the sign-in and registration forms. */
+/** Switches between the sign-in form, the sign-up form and the account view. */
 export default function SignInPage() {
   const [view, setView] = useState<AccountView | null>(null);
   const [register, setRegister] = useState(false);

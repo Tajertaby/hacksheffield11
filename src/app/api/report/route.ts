@@ -1,9 +1,13 @@
+// The gap report for a session. Account sessions are private to their owner; a failure returns 503
+// so the page can fall back to its saved copy.
+
 import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import { privateSession } from "@/lib/auth/account";
 import { getGuestDb } from "@/lib/db";
 import { isValidId } from "@/lib/db/validate";
 
+/** Gap report by sessionId. */
 export async function GET(request: Request) {
   const sessionId = new URL(request.url).searchParams.get("sessionId");
   if (!sessionId) return apiError("sessionId is required", 400);

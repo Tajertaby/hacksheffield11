@@ -1,5 +1,8 @@
 "use client";
 
+// The Ask AI chat screen: saved chats, streaming answers, attachments and the answer-style
+// feedback.
+
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getUserId } from "@/lib/client/identity";
@@ -46,6 +49,10 @@ async function errorText(response: Response) {
   return (data as { error?: { message: string } } | null)?.error?.message ?? "Something went wrong. Try again.";
 }
 
+/**
+ * Owns the conversation state. Messages are marked translate="no" because answers are already in
+ * the student's language.
+ */
 export default function AskChat() {
   const [threads, setThreads] = useState<ThreadSummary[] | null>(null);
   const [signedIn, setSignedIn] = useState(false);

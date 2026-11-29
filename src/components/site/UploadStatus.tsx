@@ -1,5 +1,8 @@
 "use client";
 
+// A header pill for an upload running in the background, so students can browse while a study pack
+// builds.
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { isUploading, useUpload } from "@/lib/client/upload-store";

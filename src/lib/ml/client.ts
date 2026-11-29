@@ -1,9 +1,13 @@
+// Client for the Python ML service in ml-service/. Optional: with no ML_SERVICE_URL, or the service
+// down or slow, every call returns null and the app carries on without it.
+
 // Client for the Python ML service (ml-service/). Server-only.
 // Optional by design: with ML_SERVICE_URL unset, or the service down or slow, every call returns
 // null and the app keeps using its TypeScript logic. The demo never depends on Python.
 
 const TIMEOUT_MS = 1500;
 
+/** True when ML_SERVICE_URL is set. */
 export const mlEnabled = () => Boolean(process.env.ML_SERVICE_URL);
 
 async function call<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown): Promise<T | null> {
@@ -35,6 +39,10 @@ export interface MlTeachEvent {
   eventType: string;
   score: number;
 }
+/**
+ * Knowledge tracing's answer: how likely the student knows each idea, overall readiness, and what
+ * to review next.
+ */
 export interface MlMastery {
   concepts: { conceptId: string; pKnown: number; status: "red" | "yellow" | "green"; observations: number }[];
   readiness: number;
@@ -53,6 +61,7 @@ export interface MlChapter {
   lastSegment: number;
   keywords: string[];
 }
+/** Splits a transcript into topic chapters. */
 export const chapterize = (transcript: { start: number; end: number; text: string }[], numChapters?: number) =>
   transcript.length
     ? call<{ chapters: MlChapter[] }>("POST", "/chapters", { transcript: transcript.slice(0, 2000), numChapters })
@@ -66,10 +75,13 @@ export interface MlArmStats {
   failures: number;
   mean: number;
 }
+/** Asks the bandit which arm (e.g. answer style) to try for this student. */
 export const pickArm = (userId: string, arms: string[]) =>
   call<{ arm: string; stats: MlArmStats[] }>("POST", "/bandit/pick", { userId, arms });
+/** Tells the bandit whether that arm helped. */
 export const rewardArm = (userId: string, arm: string, reward: 0 | 1) =>
   call<object>("POST", "/bandit/reward", { userId, arm, reward });
+/** What the bandit has learned about this student. */
 export const armStats = (userId: string) =>
   call<{ userId: string; stats: MlArmStats[] }>("GET", `/bandit/${encodeURIComponent(userId)}`);
 

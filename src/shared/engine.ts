@@ -1,3 +1,7 @@
+// The decision rules for a turn, shared by the server and the offline engine so Clueless behaves
+// the same either way: when to ask, when to plant a mistake, when to move on, and how the report is
+// built.
+
 import {
   MAX_MISTAKES_PER_CONCEPT,
   MAX_TURNS_PER_CONCEPT,
@@ -16,6 +20,7 @@ export const UNDERSTOOD_THRESHOLD = 0.75;
 /** Mastery penalty for letting a planted mistake slide. */
 export const FELL_FOR_MISTAKE_PENALTY = 0.25;
 
+/** What the rules need to choose the next move. */
 export interface DecideInput {
   conceptIndex: number; // 0-based position in the pack
   isLastConcept: boolean;
@@ -60,6 +65,10 @@ export function factCovered(fact: string, text: string): boolean {
 const HEDGES =
   /\b(?:i'?m |i am )?(?:not (?:really |too |totally )?(?:sure|certain)|don'?t (?:really )?(?:know|remember|recall|get it|understand)|no idea)\b/gi;
 
+/**
+ * Spots a student pushing back on a planted mistake, including hedged corrections like "I don't
+ * think that's right".
+ */
 export function looksLikeCorrection(text: string): boolean {
   const withoutHedges = text.replace(HEDGES, " ");
   return /\b(no|nope|not|wrong|actually|incorrect|isn'?t|doesn'?t|don'?t|never)\b/i.test(withoutHedges);
@@ -71,6 +80,7 @@ export function plantLine(misconception: string): string {
   return `Oh I get it! So basically, ${m.charAt(0).toLowerCase()}${m.slice(1)}.`;
 }
 
+/** Keyword grading for when the model isn't available (offline, no key, or a timeout). */
 export function heuristicGrade(
   concept: Concept,
   studentTexts: string[],
@@ -129,6 +139,7 @@ export function buildGapReport(pack: StudyPack, sessionId: string, events: Teach
   };
 }
 
+/** Turns taken and mistakes resolved for one idea in a session. */
 export function conceptProgress(events: TeachEvent[], sessionId: string, conceptId: string) {
   const ev = events.filter((e) => e.sessionId === sessionId && e.conceptId === conceptId);
   return {

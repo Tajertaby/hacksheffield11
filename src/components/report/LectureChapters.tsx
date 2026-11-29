@@ -1,5 +1,7 @@
 "use client";
 
+// The lecture's automatic chapters from the ML service. Hidden when there are fewer than two.
+
 import { useEffect, useState } from "react";
 import { formatTime } from "@/shared/contract";
 

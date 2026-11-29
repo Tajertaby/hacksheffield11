@@ -1,3 +1,6 @@
+// Where Ask AI chats and their files are kept: Postgres for signed-in users, memory (with an
+// expiry) for guests. Every read and write is scoped to the chat's owner.
+
 import { randomUUID } from "node:crypto";
 import { accountPool } from "@/lib/auth/account";
 import { GUEST_TTL_MS } from "@/lib/db/guest";
@@ -9,20 +12,24 @@ export interface AttachmentRef {
   mediaType: string;
   kind: "upload" | "generated";
 }
+/** One message in a saved chat, with any files attached to it. */
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   createdAt: string;
   attachments: AttachmentRef[];
 }
+/** A chat in the list: id, title and when it last changed. */
 export interface ChatThreadSummary {
   id: string;
   title: string;
   updatedAt: string;
 }
+/** A chat with all of its messages. */
 export interface ChatThread extends ChatThreadSummary {
   messages: ChatMessage[];
 }
+/** A file about to be saved with a message. */
 export interface NewAttachment {
   name: string;
   mediaType: string;

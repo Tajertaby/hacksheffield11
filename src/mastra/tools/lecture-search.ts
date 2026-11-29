@@ -3,6 +3,10 @@
 // Dependency-free on purpose: the Mastra tool wrapper lives in ./search-lecture.ts.
 import type { StudyPack, TranscriptSegment } from "@/shared/contract";
 
+/**
+ * A matching stretch of the lecture with its timestamps, so replies can cite where something was
+ * said.
+ */
 export interface LectureHit extends TranscriptSegment {
   /** Concept whose time range contains the middle of this passage, if any. */
   conceptId: string | null;
@@ -10,6 +14,7 @@ export interface LectureHit extends TranscriptSegment {
   score: number;
 }
 
+/** How many hits to return and how much to collapse near-duplicates. */
 export interface SearchOptions {
   /** Only search passages within this concept's time range (ignored if the id is unknown). */
   conceptId?: string;
@@ -40,6 +45,7 @@ export function stem(word: string): string {
   return w;
 }
 
+/** Lowercased, stemmed words without stopwords, for ranking. */
 export function tokenize(text: string): string[] {
   return (text.toLowerCase().match(/[a-z0-9]+/g) ?? [])
     .filter((t) => !STOPWORDS.has(t) && (t.length > 1 || /\d/.test(t)))
@@ -68,6 +74,7 @@ export function toSentences(transcript: TranscriptSegment[]): TranscriptSegment[
   return out;
 }
 
+/** Overlapping windows of a few sentences, so a fact split across segments can still be found. */
 export function chunkTranscript(transcript: TranscriptSegment[], size = 3): TranscriptSegment[] {
   const s = toSentences(transcript);
   const join = (w: TranscriptSegment[]) => ({
@@ -86,6 +93,7 @@ const B = 0.75;
 const overlap = (a: TranscriptSegment, b: TranscriptSegment) =>
   Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
 
+/** The best-matching parts of the lecture for a query, ranked with BM25. */
 export function searchLecture(pack: StudyPack, query: string, opts: SearchOptions = {}): LectureHit[] {
   const limit = Math.max(1, opts.limit ?? 3);
   const terms = [...new Set(tokenize(query))];

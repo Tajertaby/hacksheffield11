@@ -1,9 +1,12 @@
 "use client";
 
+// The export and delete buttons on the Your data page.
+
 import { useState } from "react";
 import { accountChanged } from "@/lib/client/account";
 import { getUserId } from "@/lib/client/identity";
 
+/** Delete asks the student to type "delete" first, because it can't be undone. */
 export default function YourData() {
   const [busy, setBusy] = useState<"export" | "delete" | null>(null);
   const [error, setError] = useState("");

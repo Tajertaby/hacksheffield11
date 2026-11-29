@@ -1,8 +1,12 @@
+// A teaching assistant resolves a review: they set the score and write guidance, which Clueless
+// delivers on the student's next turn.
+
 import { apiError } from "@/shared/api-error";
 import { z } from "zod";
 import { accountPool } from "@/lib/auth/account";
 import { isTeachingAssistant } from "@/lib/teaching/reviews";
 const resolution = z.object({ score: z.number().min(0).max(1), guidance: z.string().trim().min(1).max(360) });
+/** Resolves one pending review. Only accounts in CLUELESS_TA_IDS may call it. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     if (req.headers.get("x-clueless-account") !== "1" || !(await isTeachingAssistant(req)))

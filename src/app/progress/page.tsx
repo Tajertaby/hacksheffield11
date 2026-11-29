@@ -1,11 +1,15 @@
+// Your live progress across lectures.
+
 /** Personal practice progress and optional social comparisons. */
 import FriendsLeaderboard from "@/components/progress/FriendsLeaderboard";
 import LiveProgress from "@/components/progress/LiveProgress";
 
 /** Identify the personal progress page. */
+/** Browser tab title. */
 export const metadata = { title: "Your progress | Clueless" };
 
 /** Keep the private leaderboard alongside detailed lecture progress. */
+/** Intro text; LiveProgress polls for the numbers. */
 export default function ProgressPage() {
   return (
     <main className="page max-w-3xl">

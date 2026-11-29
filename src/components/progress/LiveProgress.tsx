@@ -1,5 +1,7 @@
 "use client";
 
+// Polls /api/progress every few seconds while the tab is visible, so progress updates as you teach.
+
 /** Display mastery and recent practice for personal lectures. */
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -62,6 +64,7 @@ function Trend({ days }: { days: LectureProgress["days"] }) {
 }
 
 /** Refresh learner progress as new practice arrives. */
+/** Per-lecture and per-idea scores, plus knowledge tracing when the ML service is running. */
 export default function LiveProgress() {
   const [data, setData] = useState<ProgressData | null>(null);
   const [error, setError] = useState("");

@@ -1,5 +1,8 @@
 "use client";
 
+// The upload in progress, kept outside any page so it carries on while the student browses. Only
+// Cancel (or closing the tab, which warns first) stops it.
+
 import { useSyncExternalStore } from "react";
 import type { StudyPack } from "@/shared/contract";
 import { MOCK, uploadLecture } from "./api";
@@ -12,6 +15,7 @@ import { saveSlides } from "./slides-cache";
  * moves around the app. Only "Cancel upload" on the upload page (or closing the tab) stops it.
  */
 export type UploadPhase = "idle" | "uploading" | "processing" | "done" | "error";
+/** Everything the pages need to show an upload's progress. */
 export interface UploadState {
   phase: UploadPhase;
   title: string;
@@ -31,6 +35,7 @@ function set(next: Partial<UploadState>) {
   listeners.forEach((l) => l());
 }
 
+/** True while the file is sending or the server is building the pack. */
 export const isUploading = (s: UploadState = state) => s.phase === "uploading" || s.phase === "processing";
 
 // Closing or reloading the tab would kill the request, so the browser asks first.
@@ -43,6 +48,7 @@ function warn(e: BeforeUnloadEvent) {
   e.preventDefault();
 }
 
+/** Starts building a study pack; does nothing if one is already running. */
 export async function startUpload(input: {
   title: string;
   audio: File | null;
@@ -101,6 +107,7 @@ export function clearUpload() {
   if (!isUploading()) set(idle);
 }
 
+/** The current upload, for any component that wants to show it. */
 export function useUpload(): UploadState {
   return useSyncExternalStore(
     (l) => {

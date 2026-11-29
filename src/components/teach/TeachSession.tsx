@@ -1,5 +1,9 @@
 "use client";
 
+// The teaching screen. It runs the whole loop: listen or read the explanation, send the turn, show
+// and speak Clueless's reply, and keep the notebook, meters and mascot in step. It works online,
+// offline (graded on the device) and in mock mode.
+
 /** Coordinate lecture practice, including the transition from tutor to novice. */
 
 import Link from "next/link";
@@ -63,6 +67,7 @@ interface LogEntry {
 }
 
 /** Keep the chosen character and input settings when starting the graded teaching session. */
+/** One session for one lecture, from the intro screen to the report link. */
 export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [pack, setPack] = useState<StudyPack | null>(null);
   const [turnStatus, setTurnStatus] = useState("Thinking");

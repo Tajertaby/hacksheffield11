@@ -1,9 +1,14 @@
 "use client";
+
+// Asks a signed-in student their name, interests and preferred explanation style, which Clueless
+// uses for hints.
+
 /** Edit teaching preferences associated with the signed-in account. */
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { UserProfile } from "@/shared/contract";
 /** Load saved choices and display the outcome of saving them. */
+/** Loads and saves the profile via /api/users. */
 export default function Onboarding() {
   const [profile, setProfile] = useState<UserProfile>({ name: "", interests: [], style: "short" });
   const [state, setState] = useState<"loading" | "guest" | "ready" | "saving" | "error">("loading"),

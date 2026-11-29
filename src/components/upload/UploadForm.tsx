@@ -1,5 +1,8 @@
 "use client";
 
+// The upload form. The upload itself lives in upload-store, so it keeps going if the student
+// changes page.
+
 /** Manage lecture file selection, upload progress and the resulting study pack. */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -124,6 +127,7 @@ function FilePicker({
 }
 
 /** Present the active upload and let the student continue into practice when ready. */
+/** Pick files, start the upload, and show progress, the result or a Cancel button. */
 export default function UploadForm() {
   const [title, setTitle] = useState("");
   const [keepRecording, setKeepRecording] = useState(false);

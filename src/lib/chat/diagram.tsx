@@ -1,4 +1,8 @@
+// Draws a simple step-by-step diagram as a PNG. Ask AI uses it when a student asks for a diagram
+// and the image model isn't available.
+
 import { ImageResponse } from "next/og";
+/** Renders a title and numbered steps to an image, entirely on the server. */
 export async function drawSequence(title: string, steps: string[]) {
   const image = new ImageResponse(
     <div

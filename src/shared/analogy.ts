@@ -1,3 +1,5 @@
+// Everyday analogies for the demo lecture's ideas, built from a student's interest.
+
 const objects: Record<string, string> = {
   football: "football shirts",
   music: "records",
@@ -6,6 +8,9 @@ const objects: Record<string, string> = {
   art: "paint tubes",
   science: "sample bottles",
 };
+/**
+ * An analogy for hashing, collisions or resizing in the student's world, or null for other topics.
+ */
 export function storageExample(interest: string, concept: string): string | null {
   const items = objects[interest];
   if (!items) return null;

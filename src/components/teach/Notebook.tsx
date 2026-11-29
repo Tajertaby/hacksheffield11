@@ -1,3 +1,7 @@
+// Clueless's handwritten notes of what it has learned. Its planted mistake appears with a question
+// mark and is struck through when the student corrects it.
+
+/** One line in the notebook: a fact Clueless picked up, or its planted mistake. */
 export interface Note {
   id: string;
   text: string;

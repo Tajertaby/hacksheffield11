@@ -1,9 +1,13 @@
+// Clueless's voice: text to speech with ElevenLabs in the chosen persona's voice. If it fails, the
+// browser's own speech takes over, so Clueless is never silent.
+
 import { apiError } from "@/shared/api-error";
 import { cleanText, LIMITS, screenText } from "@/guardrails/screen";
 import { getVoice, isVoiceKey } from "@/shared/voices";
 const MODEL_ID = process.env.ELEVENLABS_MODEL_ID || "eleven_flash_v2_5"; // lowest-latency model
 const MAX_CHARS = LIMITS.ttsText;
 
+/** { text, voice } in, MP3 audio out. */
 export async function POST(request: Request) {
   const apiKey = process.env.ELEVENLABS_API_KEY ?? process.env.ELEVENLABS_KEY;
   if (!apiKey) return apiError("TTS not configured", 503);

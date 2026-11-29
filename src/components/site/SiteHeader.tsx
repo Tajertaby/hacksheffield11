@@ -1,3 +1,5 @@
+// The header on every page.
+
 /** Shared navigation and account controls for every page. */
 import Link from "next/link";
 import { Suspense } from "react";
@@ -9,6 +11,10 @@ import UploadStatus from "./UploadStatus";
 import ReadingPreferences from "@/components/settings/ReadingPreferences";
 
 /** Show the main navigation or its compact version according to screen width. */
+/**
+ * Full navigation on desktop, a compact menu on phones, and the background-upload pill at every
+ * size.
+ */
 export default function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-rule bg-white">

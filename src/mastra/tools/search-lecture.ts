@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { searchLecture } from "./lecture-search";
 
+/** search_lecture as a Mastra tool, for agents that can afford an extra tool call. */
 export const searchLectureTool = createTool({
   id: "search_lecture",
   description:

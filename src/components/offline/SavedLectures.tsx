@@ -1,4 +1,7 @@
 "use client";
+
+// Lectures saved on this device, with a button to remove one from your history.
+
 /** List the lecture packs available on this device. */
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -8,6 +11,7 @@ import { listCachedPacks } from "@/lib/client/identity";
 import { removeLectureFromHistory } from "@/lib/client/history";
 
 /** Offer personal lectures for practice, including when the device is offline. */
+/** The demo lecture is always listed; removing it only clears your practice on it. */
 export default function SavedLectures({ refreshKey }: { refreshKey?: unknown }) {
   const [saved, setSaved] = useState<StudyPack[] | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);

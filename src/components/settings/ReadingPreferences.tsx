@@ -1,5 +1,8 @@
 "use client";
 
+// Reading settings: larger text, dyslexia-friendly spacing and higher contrast. Saved on the
+// device.
+
 import { useEffect, useRef, useState } from "react";
 
 const choices = {
@@ -10,6 +13,7 @@ const choices = {
 type Choice = keyof typeof choices;
 const keys = Object.keys(choices) as Choice[];
 
+/** Applies each setting as a class on <html> so it affects the whole site. */
 export default function ReadingPreferences() {
   const [selected, setSelected] = useState<Choice[]>([]);
   useEffect(() => {

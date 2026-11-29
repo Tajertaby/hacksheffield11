@@ -1,3 +1,6 @@
+// The browser's API client: every call the pages make to the server, plus Clueless's voice. In mock
+// mode the same functions answer from the browser, so the UI works with no backend.
+
 /** Client requests for lecture practice, uploads, and speech. */
 import type { GapReport, Session, StudyPack, TurnRequest, TurnResponse } from "@/shared/contract";
 import type { Progress } from "@/lib/db/progress";
@@ -7,6 +10,7 @@ import { mockCreateSession, mockGetReport, mockGetStudyPack, mockTurn } from "./
 import { getVoicePref } from "./voice-pref";
 
 /** Enable the simulated API during local development. */
+/** True when NEXT_PUBLIC_MOCK_API is set: everything runs in the browser with the demo lecture. */
 export const MOCK = process.env.NEXT_PUBLIC_MOCK_API === "true";
 
 async function json<T>(res: Response): Promise<T> {
@@ -16,6 +20,7 @@ async function json<T>(res: Response): Promise<T> {
 }
 
 /** Retrieve the selected lecture before practice. */
+/** Loads a lecture's study pack. */
 export async function getStudyPack(lectureId: string): Promise<StudyPack | null> {
   if (MOCK) return mockGetStudyPack(lectureId);
   const res = await fetch(`/api/lectures/${encodeURIComponent(lectureId)}`);
@@ -94,6 +99,7 @@ export function uploadLecture(
 }
 
 /** Start a teaching session for the selected pack. */
+/** Starts a teaching session. */
 export async function createSession(userId: string, lectureId: string): Promise<Session> {
   if (MOCK) return mockCreateSession(userId, lectureId);
   return json(
@@ -106,6 +112,10 @@ export async function createSession(userId: string, lectureId: string): Promise<
 }
 
 /** Submit an explanation and report grading progress to the learner. */
+/**
+ * Sends one turn and returns Clueless's reply; onStatus reports grading, thinking and speaking as
+ * they happen.
+ */
 export async function sendTurn(req: TurnRequest, onStatus?: (stage: string) => void): Promise<TurnResponse> {
   if (MOCK) return mockTurn(req);
   const res = await fetch("/api/turn", {
@@ -139,6 +149,7 @@ export async function sendTurn(req: TurnRequest, onStatus?: (stage: string) => v
 }
 
 /** Retrieve the assessment for a finished session. */
+/** Loads a session's gap report. */
 export async function getReport(sessionId: string): Promise<GapReport> {
   if (MOCK) return mockGetReport(sessionId);
   return json(await fetch(`/api/report?sessionId=${encodeURIComponent(sessionId)}`));
@@ -192,6 +203,7 @@ async function fetchTts(text: string, voice: VoiceKey): Promise<string | null> {
 // The language Clueless speaks in (BCP 47), set by the teach page from the lecture's language.
 let speechLanguage = "en-GB";
 /** Match spoken practice to the lecture language. */
+/** Sets the language the browser's fallback voice speaks, to match the lecture. */
 export function setSpeechLanguage(tag: string) {
   speechLanguage = tag;
 }

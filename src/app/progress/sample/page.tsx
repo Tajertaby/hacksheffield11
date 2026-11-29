@@ -1,3 +1,6 @@
+// Two weeks of a sample learner's history, so a new visitor can see what progress looks like before
+// they've practised.
+
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
@@ -37,8 +40,10 @@ async function DemoProgress() {
   );
 }
 
+/** Browser tab title. */
 export const metadata = { title: "Sample learner progress | Clueless" };
 
+/** Daily average mastery for the seeded demo user. */
 export default function SampleProgressPage() {
   return (
     <main className="page max-w-2xl space-y-6">

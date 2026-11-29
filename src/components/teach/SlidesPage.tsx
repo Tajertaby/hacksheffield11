@@ -1,9 +1,12 @@
 "use client";
 
+// Shows a lecture's slides saved on this device.
+
 import { useEffect, useState } from "react";
 import { readSlides } from "@/lib/client/slides-cache";
 import CloseSlides from "@/components/teach/CloseSlides";
 
+/** The slides PDF from device storage, or a note when none were saved. */
 export default function SlidesPage({ lectureId }: { lectureId: string }) {
   const [url, setUrl] = useState<string | null>(null);
 

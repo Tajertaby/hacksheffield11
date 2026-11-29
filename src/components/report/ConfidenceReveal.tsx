@@ -1,3 +1,6 @@
+// "Confidence isn't knowledge": how sure Clueless sounded against how much it actually knew, before
+// and after you taught it.
+
 /** "How sure Clueless sounded" against "how right it was": the joke the whole session is built on. */
 export default function ConfidenceReveal({
   understanding,

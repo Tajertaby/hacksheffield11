@@ -13,6 +13,9 @@ export const ANSWER_STYLES = {
   },
 } as const;
 
+/** One of the answer styles the bandit chooses between. */
 export type AnswerStyle = keyof typeof ANSWER_STYLES;
+/** Checks untrusted input (e.g. feedback from the browser) is a known style. */
 export const isAnswerStyle = (v: unknown): v is AnswerStyle => typeof v === "string" && v in ANSWER_STYLES;
+/** The bandit arm name for a style, in the ML service's "<interest>:<style>" format. */
 export const styleArm = (style: AnswerStyle) => `general:${style}`;

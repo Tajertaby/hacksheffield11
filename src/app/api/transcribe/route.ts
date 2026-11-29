@@ -1,7 +1,11 @@
+// Turns a recorded spoken answer into text with Gemini. Used when the browser can't do speech
+// recognition itself (some browsers, or after a network error).
+
 import { apiError } from "@/shared/api-error";
 import { generateText } from "ai";
 import { geminiIngestModel, hasGeminiKey } from "@/shared/gemini";
 
+/** Raw audio body in, { text } out. */
 export async function POST(request: Request) {
   if (!hasGeminiKey()) return apiError("Voice transcription is unavailable.", 503);
   const mediaType = request.headers.get("content-type")?.split(";")[0];

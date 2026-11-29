@@ -1,3 +1,5 @@
+// Microphone level bars while the student speaks, so they can see they're being heard.
+
 /** Live microphone bars. Without live levels (e.g. iOS), the bars ripple on their own. */
 export default function Waveform({ bars, live }: { bars: number[]; live: boolean }) {
   return (
