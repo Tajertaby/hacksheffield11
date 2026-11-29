@@ -168,6 +168,41 @@ export async function getProgress(sessionId: string): Promise<Progress | null> {
 let speechGeneration = 0;
 let finishPlayback: (() => void) | null = null;
 
+// One audio element reused for every reply. Phones (iOS Safari especially) only let an element
+// play after a tap has "unlocked" it; a fresh element per reply, created after a network fetch,
+// would be silently blocked in pocket mode where nobody is tapping.
+let player: HTMLAudioElement | null = null;
+function getPlayer() {
+  player ??= new Audio();
+  return player;
+}
+// A tiny silent WAV, played once during a tap to unlock the shared element.
+const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+
+/**
+ * Call from a tap (entering pocket mode): unlocks the reply player and the browser voice so later
+ * replies can play without another tap. Safe to call more than once.
+ */
+export function unlockAudio() {
+  if (typeof window === "undefined") return;
+  try {
+    const audio = getPlayer();
+    if (audio.paused) {
+      audio.src = SILENCE;
+      void audio.play().catch(() => {});
+    }
+  } catch {
+    /* no audio element support: the browser voice still works */
+  }
+  try {
+    const u = new SpeechSynthesisUtterance("");
+    u.volume = 0;
+    window.speechSynthesis?.speak(u);
+  } catch {
+    /* no speech synthesis */
+  }
+}
+
 /** Cut Clueless off mid-sentence (the pending speak() promise resolves). */
 export function stopSpeaking() {
   speechGeneration++;
@@ -245,7 +280,8 @@ export async function speak(text: string, voice: VoiceKey = getVoicePref()): Pro
       const url = await fetchTts(text, voice);
       if (generation !== speechGeneration) return;
       if (url) {
-        const audio = new Audio(url);
+        const audio = getPlayer();
+        audio.src = url;
         await new Promise<void>((resolve, reject) => {
           finishPlayback = () => {
             audio.pause();
