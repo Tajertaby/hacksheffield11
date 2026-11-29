@@ -19,11 +19,12 @@ import StreakBadge from "./StreakBadge";
 export default function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-rule bg-white/85 backdrop-blur-md">
-      <div className="flex h-14 w-full items-center gap-1 px-5 sm:px-8 lg:gap-0 xl:gap-2">
+      {/* Wraps onto a second row when the text-size slider makes the links too wide for one. */}
+      <div className="flex min-h-14 w-full flex-wrap items-center gap-1 px-5 sm:px-8 lg:gap-0 xl:gap-2">
         <Link href="/" aria-label="Clueless home" className="flex min-h-11 shrink-0 items-center">
           <Logo />
         </Link>
-        <nav aria-label="Main" className="hidden shrink-0 items-center gap-0 lg:flex xl:gap-1">
+        <nav aria-label="Main" className="hidden min-w-0 flex-wrap items-center gap-0 lg:flex xl:gap-1">
           <Suspense fallback={<StaticNavLinks />}>
             <NavLinks />
           </Suspense>

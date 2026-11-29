@@ -12,6 +12,9 @@ import ReadingPreferences from "@/components/settings/ReadingPreferences";
 /** Closes on Escape or a tap outside, and returns focus to its button. */
 export default function CompactHeaderMenu() {
   const [open, setOpen] = useState(false);
+  // Where the panel starts: just below the button. The panel is fixed to the screen's right edge,
+  // so it stays on screen even when large text wraps the header and moves the button left.
+  const [top, setTop] = useState(0);
   const menu = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -41,7 +44,10 @@ export default function CompactHeaderMenu() {
         type="button"
         aria-expanded={open}
         aria-controls="compact-header-menu"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          setTop(trigger.current?.getBoundingClientRect().bottom ?? 0);
+          setOpen((value) => !value);
+        }}
         className="btn btn-secondary min-h-11 px-3 py-1.5"
       >
         <svg
@@ -59,7 +65,8 @@ export default function CompactHeaderMenu() {
       <div
         id="compact-header-menu"
         hidden={!open}
-        className="card absolute top-full left-1/2 z-50 mt-2 flex max-h-[min(80dvh,40rem)] w-max min-w-40 -translate-x-1/2 flex-col gap-2 overflow-y-auto overscroll-contain p-3 shadow-lg"
+        style={{ top: top + 8, maxHeight: `calc(100dvh - ${top + 24}px)` }}
+        className="card fixed right-4 z-50 flex w-max max-w-[calc(100vw-2rem)] min-w-40 flex-col gap-2 overflow-y-auto overscroll-contain p-3 shadow-lg"
       >
         <nav aria-label="Main" className="flex flex-col" onClick={() => setOpen(false)}>
           <Suspense fallback={<StaticNavLinks />}>

@@ -64,7 +64,8 @@ function Slider({
 
 /**
  * The header's Accessibility button and its settings panel. Inside the phone menu (inline) the panel
- * opens in place, so it scrolls with the menu instead of floating off the edge of the screen.
+ * opens in place, so it scrolls with the menu instead of floating off the edge of the screen. In the
+ * desktop header it opens from the button's right edge, so large text can't push it off screen.
  */
 export default function ReadingPreferences({ inline = false }: { inline?: boolean }) {
   const [reading, setReading] = useState<Reading>(DEFAULT_READING);
@@ -132,7 +133,7 @@ export default function ReadingPreferences({ inline = false }: { inline?: boolea
         className={`flex flex-col gap-3 text-base ${
           inline
             ? "mt-2 w-[min(18rem,calc(100vw-4rem))] border-t border-rule px-1 pt-3"
-            : "card absolute top-full left-1/2 z-50 mt-2 max-h-[min(80dvh,34rem)] w-[min(20rem,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto overscroll-contain p-4"
+            : "card absolute top-full right-0 z-50 mt-2 max-h-[min(80dvh,34rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain p-4"
         }`}
       >
         <legend className="sr-only">Accessibility settings</legend>

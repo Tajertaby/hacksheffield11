@@ -72,6 +72,8 @@ export default function FriendsLeaderboard() {
       setBusy(false);
     }
   }
+  // The leaderboard is you plus your accepted friends.
+  const friendCount = board ? board.leaderboard.filter((r) => !r.self).length : 0;
   return (
     <section aria-labelledby="friends-title" className="card space-y-4 p-5 sm:p-6">
       <h2 id="friends-title" className="text-xl font-bold">
@@ -87,6 +89,10 @@ export default function FriendsLeaderboard() {
       ) : board ? (
         <>
           <p>Your best explanation of each concept earns up to 100 points. Improve that score to earn more.</p>
+          <p className="font-semibold">
+            You have {friendCount} {friendCount === 1 ? "friend" : "friends"}.
+            {friendCount > 0 && <span className="font-normal text-zinc-600"> Tap a name to see their profile.</span>}
+          </p>
           <table className="w-full text-left">
             <caption className="sr-only">Progression points for you and your friends</caption>
             <thead>
@@ -101,7 +107,12 @@ export default function FriendsLeaderboard() {
                 <tr key={row.username} className="border-b border-rule">
                   <td>{row.rank}</td>
                   <td className="py-2 break-all">
-                    {row.username}
+                    <Link
+                      href={`/friends/${encodeURIComponent(row.username)}`}
+                      className="font-semibold underline decoration-rule underline-offset-4 hover:decoration-ink"
+                    >
+                      {row.username}
+                    </Link>
                     {row.self ? " (you)" : ""}
                   </td>
                   <td className="text-right font-bold tabular-nums">{row.points}</td>
@@ -149,7 +160,9 @@ export default function FriendsLeaderboard() {
           ))}
           {board.leaderboard.length > 1 && (
             <details>
-              <summary className="cursor-pointer font-semibold">Manage friends</summary>
+              <summary className="cursor-pointer font-semibold">
+                Manage friends <span className="tabular-nums">({friendCount})</span>
+              </summary>
               {board.leaderboard
                 .filter((r) => !r.self)
                 .map((r) => (
