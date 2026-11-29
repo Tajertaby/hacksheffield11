@@ -15,7 +15,10 @@ export const auth0Configured = () =>
     process.env.AUTH0_SECRET,
   );
 
-/** Where people land after Auth0: the account page, with ?auth0=... when something went wrong. */
+/**
+ * Where people land after Auth0: the account page, with ?auth0=created for a brand-new account or
+ * ?auth0=failed|unavailable when something went wrong.
+ */
 const ACCOUNT_PAGE = "/sign-in";
 
 const g = globalThis as unknown as { __cluelessAuth0?: Auth0Client };
@@ -36,13 +39,13 @@ export function getAuth0(): Auth0Client | null {
         return to("failed");
       }
       try {
-        const token = await signInWithAuth0({
+        const { token, created } = await signInWithAuth0({
           sub: session.user.sub,
           email: typeof session.user.email === "string" ? session.user.email : undefined,
           email_verified: session.user.email_verified === true,
           name: typeof session.user.name === "string" ? session.user.name : undefined,
         });
-        const res = to();
+        const res = to(created ? "created" : undefined);
         res.cookies.set(COOKIE, token, {
           httpOnly: true,
           sameSite: "lax",

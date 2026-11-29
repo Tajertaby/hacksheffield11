@@ -66,13 +66,14 @@ beforeEach(() => {
 
 describe("signInWithAuth0", () => {
   it("creates an account with no usable password, and signs it in", async () => {
-    const token = await signInWithAuth0({
+    const { token, created } = await signInWithAuth0({
       sub: "google-oauth2|1",
       email: "Alex.Lee@uni.ac.uk",
       email_verified: true,
       name: "Alex Lee",
     });
     expect(token).toMatch(/^[a-f0-9]{64}$/);
+    expect(created).toBe(true);
     expect(accounts).toHaveLength(1);
     expect(accounts[0]).toMatchObject({
       username: "alexlee",
@@ -86,7 +87,8 @@ describe("signInWithAuth0", () => {
 
   it("signs the same Auth0 user back into the same account", async () => {
     await signInWithAuth0({ sub: "google-oauth2|1", email: "alex@uni.ac.uk", email_verified: true });
-    await signInWithAuth0({ sub: "google-oauth2|1", email: "alex@uni.ac.uk", email_verified: true });
+    const again = await signInWithAuth0({ sub: "google-oauth2|1", email: "alex@uni.ac.uk", email_verified: true });
+    expect(again.created).toBe(false);
     expect(accounts).toHaveLength(1);
     expect(logins).toHaveLength(2);
   });

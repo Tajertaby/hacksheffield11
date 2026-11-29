@@ -83,7 +83,7 @@ export function VoiceSelect() {
   }, []);
 
   return (
-    <details ref={menu} className="relative w-full xl:w-auto">
+    <details ref={menu} className="relative">
       <summary
         aria-label={`Clueless voice: ${voice.name}`}
         className="btn btn-secondary h-10 min-h-10 w-full cursor-pointer list-none gap-2 px-3 py-1.5 text-sm whitespace-nowrap xl:w-auto [&::-webkit-details-marker]:hidden"

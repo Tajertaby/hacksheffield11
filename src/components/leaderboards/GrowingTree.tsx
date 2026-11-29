@@ -9,9 +9,8 @@
 // branches with twigs, and a canopy painted in layers of shade and sunlight. The clump
 // layout comes from a fixed seed, so everyone's tree has the same shape and it never jumps around.
 import { useEffect, useRef, useState } from "react";
+import { FEATURE_STEP, FULL_TREE } from "@/lib/client/tree";
 
-const FULL_TREE = 500;
-const FEATURE_STEP = 100;
 const SEEN_KEY = "clueless:tree-points";
 const GROUND = 300;
 const CX = 320;

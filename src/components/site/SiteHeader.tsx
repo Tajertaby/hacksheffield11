@@ -9,6 +9,7 @@ import Logo from "./Logo";
 import NavLinks, { StaticNavLinks } from "./NavLinks";
 import UploadStatus from "./UploadStatus";
 import ReadingPreferences from "@/components/settings/ReadingPreferences";
+import StreakBadge from "./StreakBadge";
 
 /** Show the main navigation or its compact version according to screen width. */
 /**
@@ -33,7 +34,11 @@ export default function SiteHeader() {
             <UploadStatus />
           </Suspense>
         </div>
-        <div className="ml-auto hidden shrink-0 items-center gap-0 lg:flex xl:gap-1">
+        {/* Pushes the account controls right on desktop; on phones it sits beside the menu as before. */}
+        <div className="flex shrink-0 items-center lg:ml-auto">
+          <StreakBadge />
+        </div>
+        <div className="hidden shrink-0 items-center gap-0 lg:flex xl:gap-1">
           <ReadingPreferences />
           <AccountMenu />
         </div>

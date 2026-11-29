@@ -1,32 +1,50 @@
 // Every page's frame: fonts, the header and footer, the offline banner, and the service worker that
 // makes saved lectures work without a connection.
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { Atkinson_Hyperlegible_Next, Fraunces, Kalam } from "next/font/google";
+import { Fraunces, Kalam } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import OfflineBanner from "@/components/offline/OfflineBanner";
 import ServiceWorkerRegister from "@/components/offline/ServiceWorkerRegister";
 import SiteFooter from "@/components/site/SiteFooter";
 import Scenery from "@/components/site/Scenery";
 import SiteHeader from "@/components/site/SiteHeader";
+import TreeGrowthToast from "@/components/site/TreeGrowthToast";
 import { READING_BOOT_SCRIPT } from "@/lib/client/reading";
 
 // Atkinson Hyperlegible was designed for low-vision readers, so it carries the body text. Fraunces
 // is the warm serif for titles and for what Clueless says; Kalam is only for handwritten marks.
-const atkinson = Atkinson_Hyperlegible_Next({
+// Atkinson is served from the repo (the variable font from google/fonts, OFL licensed, every weight
+// in one 48KB file): Next has no size data for it in next/font/google, so loading it from there
+// printed a warning on every compile. A local file lets Next measure the font itself.
+const atkinson = localFont({
+  src: "./fonts/AtkinsonHyperlegibleNext.woff2",
   variable: "--font-atkinson",
-  subsets: ["latin", "latin-ext"],
-  adjustFontFallback: false,
+  weight: "200 800",
+  display: "swap",
 });
 const kalam = Kalam({ variable: "--font-kalam", weight: ["400", "700"], subsets: ["latin"] });
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin", "latin-ext"], axes: ["opsz", "SOFT"] });
 
-/** Default title and description for every page. */
+const description = "Teach the lecture to a classmate who missed it.";
+
+/**
+ * Default title, description and link-preview tags for every page. metadataBase turns the preview
+ * image into a full URL, which sites need to fetch it; APP_BASE_URL is the public address when hosted.
+ */
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.APP_BASE_URL || "http://localhost:3000"),
   title: "Clueless",
-  description: "Teach the lecture to a classmate who missed it.",
+  description,
+  applicationName: "Clueless",
+  openGraph: { title: "Clueless", description, siteName: "Clueless", type: "website", locale: "en_GB" },
+  twitter: { card: "summary_large_image", title: "Clueless", description },
 };
+
+/** Matches the manifest, so the phone's status bar blends with the installed app. */
+export const viewport: Viewport = { themeColor: "#000000" };
 
 /** Wraps every page. The skip link lets keyboard users jump straight to the content. */
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -58,6 +76,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <SiteFooter />
         </Suspense>
         <ServiceWorkerRegister />
+        <TreeGrowthToast />
       </body>
     </html>
   );

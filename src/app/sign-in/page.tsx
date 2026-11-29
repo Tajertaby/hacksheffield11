@@ -17,18 +17,21 @@ export default function SignInPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [removing, setRemoving] = useState<string | null>(null);
+  const [newAccount, setNewAccount] = useState(false);
   useEffect(() => {
     let active = true;
-    const auth0Problem = new URLSearchParams(window.location.search).get("auth0");
-    if (auth0Problem) {
+    const auth0Result = new URLSearchParams(window.location.search).get("auth0");
+    if (auth0Result) {
       // Shown once: drop the flag from the address bar.
       window.history.replaceState(null, "", window.location.pathname);
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setError(
-        auth0Problem === "unavailable"
-          ? "Auth0 signed you in, but accounts are unavailable right now. Please try again."
-          : "Auth0 sign-in didn’t complete. Please try again.",
-      );
+      if (auth0Result === "created") setNewAccount(true);
+      else
+        setError(
+          auth0Result === "unavailable"
+            ? "Auth0 signed you in, but accounts are unavailable right now. Please try again."
+            : "Auth0 sign-in didn’t complete. Please try again.",
+        );
     }
     readAccount()
       .then((data) => {
@@ -168,6 +171,11 @@ export default function SignInPage() {
   if (account) {
     return (
       <main className="page flex max-w-3xl flex-col gap-6">
+        {newAccount && (
+          <p role="status" className="card p-4 text-sm text-zinc-700 dark:text-zinc-300">
+            We made you a new account through Auth0. It starts empty: nothing from a deleted account comes back.
+          </p>
+        )}
         <section className="card flex flex-col gap-5 p-6 sm:flex-row sm:items-center">
           <span
             aria-hidden
@@ -286,8 +294,10 @@ export default function SignInPage() {
       </div>
       {view.auth0 && (
         <div className="flex w-full flex-col gap-3">
-          {/* A plain link, not next/link: prefetching it would start a login. */}
-          <a href="/auth/login" className="btn btn-secondary w-full">
+          {/* A plain link, not next/link: prefetching it would start a login. prompt=login makes Auth0
+              show its sign-in page every time, so after signing out or deleting an account you pick
+              an account instead of being let straight back in. */}
+          <a href="/auth/login?prompt=login" className="btn btn-secondary w-full">
             Continue with Auth0
           </a>
           <p className="text-center text-xs text-zinc-500">Google and other sign-in options, through Auth0.</p>
