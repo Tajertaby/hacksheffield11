@@ -7,39 +7,29 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { StudyPack } from "@/shared/contract";
-import { getStudyPack } from "@/lib/client/api";
-import { cachePack, getCachedPack } from "@/lib/client/identity";
-import { buildDeck, multiplier, pointsFor, SECONDS_PER_CARD, type Card } from "@/lib/client/myth-or-fact";
+import { readLocal as read, writeLocal as write } from "@/lib/client/local-store";
+import { usePack } from "@/lib/client/usePack";
+import {
+  buildDeck,
+  multiplier,
+  pointsFor,
+  RELAXED_KEY,
+  SECONDS_PER_CARD,
+  SOUND_KEY,
+  type Card,
+} from "@/lib/client/myth-or-fact";
 import { earcon } from "@/lib/client/pocket";
 import Confetti from "@/components/teach/Confetti";
 
-const RELAXED_KEY = "clueless:myth-relaxed";
-const SOUND_KEY = "clueless:myth-sound";
 const bestKey = (id: string) => `clueless:myth-best:${id}`;
 const FEEDBACK_MS = 1100;
 const SWIPE_PX = 90;
-
-const read = (key: string) => {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-const write = (key: string, value: string) => {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* only for this visit */
-  }
-};
 
 type Phase = "intro" | "playing" | "done";
 
 /** Loads the lecture (saved copy first, so it works offline) and runs a round. */
 export default function MythOrFact({ lectureId }: { lectureId: string }) {
-  const [pack, setPack] = useState<StudyPack | null | undefined>(undefined);
+  const pack = usePack(lectureId);
   const [phase, setPhase] = useState<Phase>("intro");
   const [deck, setDeck] = useState<Card[]>([]);
   const [index, setIndex] = useState(0);
@@ -59,27 +49,11 @@ export default function MythOrFact({ lectureId }: { lectureId: string }) {
   const [dragFrom, setDragFrom] = useState<number | null>(null);
 
   useEffect(() => {
-    let active = true;
-    const saved = getCachedPack(lectureId);
     // Browser-only state, read after mount: saved settings and best score.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRelaxed(read(RELAXED_KEY) === "1");
     setSound(read(SOUND_KEY) !== "0");
     setBest(Number(read(bestKey(lectureId))) || 0);
-    if (saved) {
-      setPack(saved);
-      return;
-    }
-    getStudyPack(lectureId)
-      .then((p) => {
-        if (!active) return;
-        if (p) cachePack(p);
-        setPack(p);
-      })
-      .catch(() => active && setPack(null));
-    return () => {
-      active = false;
-    };
   }, [lectureId]);
 
   function start() {
@@ -232,9 +206,14 @@ export default function MythOrFact({ lectureId }: { lectureId: string }) {
         {tooSmall ? (
           <p className="text-zinc-600">This lecture doesn&apos;t have enough statements for a round yet.</p>
         ) : (
-          <button type="button" onClick={start} className="btn btn-primary min-h-12 self-start px-8 text-lg">
-            Start
-          </button>
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="button" onClick={start} className="btn btn-primary min-h-12 px-8 text-lg">
+              Start
+            </button>
+            <Link href={`/play/${encodeURIComponent(lectureId)}/catcher`} className="text-sm underline">
+              Want something faster? Play Fact Catcher
+            </Link>
+          </div>
         )}
       </main>
     );

@@ -17,6 +17,11 @@ export const ROUND_SIZE = 10;
 /** Seconds per card, unless relaxed mode turns the timer off. */
 export const SECONDS_PER_CARD = 8;
 
+/** Settings shared by both games: relaxed mode (no timer, slower falling) and sound. */
+export const RELAXED_KEY = "clueless:myth-relaxed";
+/** "0" turns game sounds off. */
+export const SOUND_KEY = "clueless:myth-sound";
+
 function shuffle<T>(items: T[], random: () => number): T[] {
   const a = [...items];
   for (let i = a.length - 1; i > 0; i--) {

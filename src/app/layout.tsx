@@ -3,7 +3,8 @@
 
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { Atkinson_Hyperlegible_Next, Fraunces, Kalam } from "next/font/google";
+import { Fraunces, Kalam } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import OfflineBanner from "@/components/offline/OfflineBanner";
 import ServiceWorkerRegister from "@/components/offline/ServiceWorkerRegister";
@@ -14,10 +15,14 @@ import TreeGrowthToast from "@/components/site/TreeGrowthToast";
 
 // Atkinson Hyperlegible was designed for low-vision readers, so it carries the body text. Fraunces
 // is the warm serif for titles and for what Clueless says; Kalam is only for handwritten marks.
-const atkinson = Atkinson_Hyperlegible_Next({
+// Atkinson is served from the repo (the variable font from google/fonts, OFL licensed, every weight
+// in one 48KB file): Next has no size data for it in next/font/google, so loading it from there
+// printed a warning on every compile. A local file lets Next measure the font itself.
+const atkinson = localFont({
+  src: "./fonts/AtkinsonHyperlegibleNext.woff2",
   variable: "--font-atkinson",
-  subsets: ["latin", "latin-ext"],
-  adjustFontFallback: false,
+  weight: "200 800",
+  display: "swap",
 });
 const kalam = Kalam({ variable: "--font-kalam", weight: ["400", "700"], subsets: ["latin"] });
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin", "latin-ext"], axes: ["opsz", "SOFT"] });
