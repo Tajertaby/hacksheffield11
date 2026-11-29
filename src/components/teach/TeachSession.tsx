@@ -813,6 +813,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 See your gap report
               </Link>
             )}
+            <Link href={`/play/${encodeURIComponent(lectureId)}`} className="btn btn-secondary ms-3 px-6">
+              🃏 Myth or Fact
+            </Link>
           </footer>
         ) : (
           <footer className="border-t border-zinc-200 p-4 dark:border-zinc-800">

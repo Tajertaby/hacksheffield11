@@ -272,6 +272,9 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
         <Link href={`/teach/${encodeURIComponent(report.lectureId)}`} className="btn btn-primary">
           Teach it again
         </Link>
+        <Link href={`/play/${encodeURIComponent(report.lectureId)}`} className="btn btn-secondary">
+          🃏 Myth or Fact
+        </Link>
         {pack && (
           <ShareResult
             result={{
