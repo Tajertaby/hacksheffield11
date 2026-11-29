@@ -9,8 +9,9 @@ interface Daily {
   people: { username: string; self: boolean; points: number[] }[];
 }
 
-// Distinct line colours. Red is left out: elsewhere in Clueless it means a mistake.
-const COLOURS = ["#1b2a4a", "#2e7a4e", "#b7791f", "#6b4fa0", "#0e7c86", "#a23e78", "#4b5669", "#7a5230"];
+// Distinct line colours from the forest palette, yours first in deep forest green. Red and
+// terracotta are left out: elsewhere in Clueless they mean a mistake.
+const COLOURS = ["#1e3f2b", "#b7791f", "#4f7cac", "#6b4fa0", "#0e7c86", "#4a7c59", "#7a5230", "#5c6b5f"];
 
 // A narrow drawing so labels stay readable when the chart shrinks to fit a phone.
 const W = 420;
@@ -75,8 +76,8 @@ export default function DailyPointsChart() {
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-labelledby="daily-heading">
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} stroke="#c5d2e3" strokeWidth="1" />
-            <text x={PAD.left - 6} y={y(t) + 4} textAnchor="end" fontSize="12" fill="#5f6b7e">
+            <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} stroke="#dce3d5" strokeWidth="1" />
+            <text x={PAD.left - 6} y={y(t) + 4} textAnchor="end" fontSize="12" fill="#5c6b5f">
               {t}
             </text>
           </g>
@@ -86,7 +87,7 @@ export default function DailyPointsChart() {
           const last = data.days.length - 1;
           if ((last - i) % 3 !== 0) return null;
           return (
-            <text key={d} x={x(i)} y={H - 8} textAnchor={i === last ? "end" : "middle"} fontSize="12" fill="#5f6b7e">
+            <text key={d} x={x(i)} y={H - 8} textAnchor={i === last ? "end" : "middle"} fontSize="12" fill="#5c6b5f">
               {i === last ? "Today" : dayLabel(d)}
             </text>
           );
