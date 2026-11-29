@@ -74,3 +74,12 @@ export function useWakeLock(active: boolean) {
 export function isRepeatCommand(text: string): boolean {
   return /^(say (that|it) again|repeat( that)?|what( was that)?|pardon|sorry)\??$/i.test(text.trim());
 }
+
+/** Recognize a standalone tutor request, allowing punctuation added by transcription. */
+export function isTutorHelpCommand(text: string): boolean {
+  const words = text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}']+/gu, " ")
+    .trim();
+  return /^(?:please )?(?:(?:can|could|would) you )?help me understand? this idea(?: please)?$/.test(words);
+}

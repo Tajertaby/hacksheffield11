@@ -4,7 +4,7 @@
 // spoken: live captions where the browser has speech recognition, a recorded clip otherwise.
 
 import { useEffect, useRef, useState } from "react";
-import { stopSpeaking } from "@/lib/client/api";
+import { speak, stopSpeaking } from "@/lib/client/api";
 import { useSpeechRecognition } from "@/lib/client/useSpeechRecognition";
 import type { StudyPack } from "@/shared/contract";
 import { noEvidence, type TutorReply } from "@/shared/tutor";
@@ -16,6 +16,8 @@ export default function LectureTutor({
   pack,
   index,
   character,
+  spoken,
+  readAloud,
   pocket,
   cloudAvailable,
   onPocket,
@@ -24,6 +26,8 @@ export default function LectureTutor({
   pack: StudyPack;
   index: number;
   character: string;
+  spoken: boolean;
+  readAloud: boolean;
   pocket: boolean;
   cloudAvailable: boolean;
   onPocket: (enabled: boolean) => void;
@@ -53,6 +57,12 @@ export default function LectureTutor({
   // Live captions show in the box while the student talks.
   const shown = stt.listening ? joined(typedBeforeMic, stt.transcript) : draft;
   const liveMic = stt.supported && !stt.networkFailed;
+
+  useEffect(() => {
+    if (pocket || !spoken || !readAloud) return;
+    void speak(prompt);
+    return stopSpeaking;
+  }, [pocket, spoken, readAloud, prompt]);
 
   function back() {
     active.current?.abort();
@@ -110,6 +120,7 @@ export default function LectureTutor({
       <p className="text-sm font-semibold">Tutor</p>
       <h1 className="mb-4 text-2xl font-bold">{topic.name}</h1>
       <p className="mb-5">{topic.summary}</p>
+      {spoken && cloudAvailable && !busy && <RecordedAnswer onText={(text) => void answer(text)} />}
       <form
         className="flex flex-col gap-3"
         onSubmit={async (e) => {
@@ -171,7 +182,7 @@ export default function LectureTutor({
         </p>
         {stt.error && <p className="text-sm text-red-600">{stt.error}</p>}
         {/* No live captions in this browser (or they failed): record a clip and transcribe it instead. */}
-        {!liveMic && cloudAvailable && (
+        {!liveMic && cloudAvailable && !spoken && (
           <div className="flex flex-col items-start gap-2">
             <RecordedAnswer onText={(heard) => setDraft((d) => joined(d, heard))} />
           </div>
