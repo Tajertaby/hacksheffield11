@@ -14,7 +14,7 @@ function ConceptNodeView({ data }: NodeProps<ConceptNode>) {
   const s = STATUS_STYLE[c.status];
   return (
     <div
-      className={`w-44 cursor-pointer rounded-2xl border-2 px-3 py-2 text-center shadow-[0_6px_16px_-10px_rgb(30_63_43/0.45)] ${s.node}`}
+      className={`leaf w-44 cursor-pointer border-2 px-3 py-2 text-center shadow-[0_6px_16px_-10px_rgb(30_63_43/0.45)] ${s.node}`}
     >
       <Handle type="target" position={Position.Left} className="!opacity-0" />
       <p className="text-sm leading-tight font-semibold">{c.name}</p>

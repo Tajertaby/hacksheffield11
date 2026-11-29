@@ -117,10 +117,7 @@ export default function LectureTutor({
         </button>
       </header>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,0.42fr)]">
-        <section
-          aria-labelledby="tutor-topic"
-          className="min-w-0 overflow-hidden rounded-2xl border border-rule bg-white shadow-sm"
-        >
+        <section aria-labelledby="tutor-topic" className="card min-w-0 overflow-hidden">
           <header className="flex items-center gap-4 border-b border-rule bg-violet-50 px-5 py-5 sm:px-7">
             <Image src="/book.png" alt="" width={56} height={56} className="size-12 shrink-0 sm:size-14" />
             <div className="min-w-0">
@@ -181,7 +178,7 @@ export default function LectureTutor({
           </form>
         </section>
         <aside className="min-w-0 space-y-5">
-          <section className="rounded-xl border border-rule bg-white p-5" aria-labelledby="tutor-outline">
+          <section className="card p-5" aria-labelledby="tutor-outline">
             <h2 id="tutor-outline" className="text-lg font-bold">
               Lesson outline
             </h2>

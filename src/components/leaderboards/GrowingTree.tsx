@@ -304,6 +304,7 @@ function Bird() {
     </g>
   );
 }
+/** The sun, always up in the top corner of the sky. */
 function Sun() {
   return (
     <g transform="translate(570 60)">
@@ -312,19 +313,59 @@ function Sun() {
     </g>
   );
 }
-function Clouds() {
+
+// Clouds float at the height a fully grown canopy reaches, so a tall tree passes behind them. The
+// sun is up and to the right, so each cloud's shadow falls a little to the left of it on the ground.
+const CLOUDS = [
+  { x: 360, y: 50, s: 1.15, shadow: 330, delay: "0s" },
+  { x: 150, y: 84, s: 0.95, shadow: 118, delay: "-9s" },
+  { x: 505, y: 128, s: 0.7, shadow: 480, delay: "-17s" },
+];
+
+/** One soft cloud, centred on (0, 0): rounded puffs over a flat base with a shaded underside. */
+function Cloud() {
   return (
     <g>
-      {[
-        [110, 64],
-        [410, 44],
-      ].map(([x, y]) => (
-        <g key={x} opacity="0.95">
-          <ellipse cx={x + 24} cy={y + 10} rx="44" ry="10" fill="#dde8ee" />
-          <circle cx={x} cy={y} r="16" fill="white" />
-          <circle cx={x + 22} cy={y - 8} r="21" fill="white" />
-          <circle cx={x + 46} cy={y} r="15" fill="white" />
-          <ellipse cx={x + 24} cy={y + 6} rx="42" ry="9" fill="white" />
+      <ellipse cx="0" cy="12" rx="54" ry="11" fill="#d9e4ea" />
+      <circle cx="-30" cy="2" r="18" fill="white" />
+      <circle cx="-6" cy="-10" r="25" fill="white" />
+      <circle cx="22" cy="-4" r="20" fill="white" />
+      <circle cx="40" cy="5" r="13" fill="white" />
+      <ellipse cx="0" cy="8" rx="52" ry="10" fill="white" />
+    </g>
+  );
+}
+
+/** Cloud shadows: soft dark patches on the ground under each cloud, drifting with it. */
+function CloudShadows() {
+  return (
+    <g>
+      {CLOUDS.map((c) => (
+        <g key={c.x} className="tree-drift" style={{ animationDelay: c.delay }}>
+          <ellipse
+            cx={c.shadow}
+            cy={GROUND + 16}
+            rx={56 * c.s}
+            ry={7 * c.s}
+            fill="#2f4a26"
+            opacity="0.24"
+            filter="url(#tree-soft)"
+          />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** The clouds themselves: partly see-through, so a tree that grows into them still shows. */
+function Clouds() {
+  return (
+    <g opacity="0.62">
+      {CLOUDS.map((c) => (
+        <g key={c.x} className="tree-drift" style={{ animationDelay: c.delay }}>
+          <g transform={`translate(${c.x} ${c.y}) scale(${c.s})`}>
+            <Cloud />
+          </g>
         </g>
       ))}
     </g>
@@ -396,17 +437,15 @@ function LittleTree() {
 }
 
 /** What appears, in order, once the tree is fully grown: one more every FEATURE_STEP points. */
-// Each feature has a layer so nothing hides behind something drawn later: sky behind everything,
-// ground scenery behind the tree, and animals in front of it.
-type Layer = "sky" | "ground" | "front";
+// Each feature has a layer so nothing hides behind something drawn later: ground scenery behind the
+// tree, and animals in front of it. The sun and clouds are always there, so they are not rewards.
+type Layer = "ground" | "front";
 const FEATURES: { name: string; layer: Layer; Draw: () => React.ReactElement }[] = [
   { name: "flowers", layer: "ground", Draw: Flowers },
   { name: "grass", layer: "ground", Draw: Grass },
   { name: "a bush", layer: "ground", Draw: Bush },
   { name: "butterflies", layer: "front", Draw: Butterflies },
   { name: "a bird", layer: "front", Draw: Bird },
-  { name: "the sun", layer: "sky", Draw: Sun },
-  { name: "clouds", layer: "sky", Draw: Clouds },
   { name: "mushrooms", layer: "ground", Draw: Mushrooms },
   { name: "a rabbit", layer: "front", Draw: Rabbit },
   { name: "a pond", layer: "ground", Draw: Pond },
@@ -461,6 +500,7 @@ function Scene({ points }: { points: number }) {
       <Defs />
       {/* Sky, distant hills and the meadow */}
       <rect width="640" height="360" fill="url(#tree-sky)" />
+      <Sun />
       <path
         d={`M0 ${GROUND - 34} Q120 ${GROUND - 70} 250 ${GROUND - 38} T520 ${GROUND - 46} T640 ${GROUND - 30} V360 H0Z`}
         fill="#b9d3ad"
@@ -471,8 +511,8 @@ function Scene({ points }: { points: number }) {
       />
       <path d={`M0 ${GROUND} Q160 ${GROUND - 12} 320 ${GROUND} T640 ${GROUND} V360 H0Z`} fill="url(#tree-ground)" />
 
-      {layer("sky")}
       {layer("ground")}
+      <CloudShadows />
 
       {/* Soft shadow under the tree */}
       {p >= 0.04 && (
@@ -582,6 +622,9 @@ function Scene({ points }: { points: number }) {
           <ellipse cx="-2.5" cy="-2.5" rx="2" ry="1.3" fill="white" opacity="0.55" />
         </g>
       ))}
+
+      {/* Clouds last: in front of everything, but see-through */}
+      <Clouds />
     </svg>
   );
 }

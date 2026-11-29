@@ -19,7 +19,7 @@ export default function Notebook({ notes, name }: { notes: Note[]; name: string 
   return (
     <section
       aria-labelledby="notebook-heading"
-      className="ruled card flex min-h-0 flex-1 flex-col overflow-hidden"
+      className="ruled wood-frame flex min-h-0 flex-1 flex-col overflow-hidden"
       translate="no"
     >
       <h2 id="notebook-heading" className="ps-[5.25rem] pt-3 pb-1 text-sm font-semibold text-zinc-500">

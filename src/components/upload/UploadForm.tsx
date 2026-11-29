@@ -173,7 +173,7 @@ export default function UploadForm() {
 
   if (phase === "done" && pack) {
     return (
-      <div className="flex flex-col gap-5 rounded-2xl border border-rule bg-white p-5 shadow-sm sm:p-7">
+      <div className="card flex flex-col gap-5 p-5 sm:p-7">
         <div
           className="rounded-xl bg-emerald-50 p-4 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
           role="status"
@@ -222,11 +222,7 @@ export default function UploadForm() {
 
   return (
     <div className="flex flex-col gap-8">
-      <form
-        onSubmit={submit}
-        className="flex flex-col gap-5 rounded-2xl border border-rule bg-white p-5 shadow-sm sm:gap-6 sm:p-7"
-        aria-busy={busy}
-      >
+      <form onSubmit={submit} className="card flex flex-col gap-5 p-5 sm:gap-6 sm:p-7" aria-busy={busy}>
         {!online && (
           <p className="rounded-lg bg-zinc-100 p-3 text-sm dark:bg-zinc-900">
             You&apos;re offline. Uploading needs a connection, but your saved lectures below still work.

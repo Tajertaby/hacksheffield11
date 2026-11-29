@@ -180,13 +180,15 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
             <article key={c.conceptId} id={`concept-${c.conceptId}`} className="card scroll-mt-4 p-5">
               <div className="flex items-start justify-between gap-2">
                 <h2 className="font-semibold">{c.name}</h2>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${s.pill}`}>
+                <span
+                  className={`shrink-0 rounded-[0.9rem_0.2rem_0.9rem_0.2rem] px-2.5 py-0.5 text-xs font-medium ${s.pill}`}
+                >
                   {s.icon} {s.label}
                 </span>
               </div>
 
               <div
-                className="mt-3 h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
+                className="track-wood mt-3 h-2 w-full overflow-hidden rounded-full"
                 role="meter"
                 aria-label={`${c.name} mastery`}
                 aria-valuemin={0}

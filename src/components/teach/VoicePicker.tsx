@@ -34,7 +34,7 @@ export default function VoicePicker({ localOnly = false }: { localOnly?: boolean
               aria-checked={isSelected}
               onClick={() => (playing === v.key ? (stopSpeaking(), setPlaying(null)) : void choose(v.key))}
               data-persona={v.key}
-              className="persona-card flex flex-col items-center gap-1 rounded-2xl border-2 bg-white p-3 text-center transition"
+              className="persona-card leaf flex flex-col items-center gap-1 border-2 p-3 text-center"
             >
               <span className="flex h-8 w-8 items-center justify-center" aria-hidden>
                 {v.icon ? (
