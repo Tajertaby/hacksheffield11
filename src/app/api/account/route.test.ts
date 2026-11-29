@@ -18,7 +18,17 @@ const pool = {
     }
     return { rowCount: 0, rows: [] }; // housekeeping DELETE, history SELECT
   }),
+  // A transaction client for removing one practice: records its SQL, and owns only "sess-mine".
+  connect: vi.fn(async () => ({
+    query: vi.fn(async (sql: string, params: unknown[] = []) => {
+      txLog.push(sql.split(" ").slice(0, 3).join(" "));
+      if (sql.startsWith("DELETE FROM sessions")) return { rowCount: params[0] === "sess-mine" ? 1 : 0, rows: [] };
+      return { rowCount: 1, rows: [] };
+    }),
+    release: vi.fn(),
+  })),
 };
+const txLog: string[] = [];
 const authenticate = vi.fn();
 const renameAccount = vi.fn();
 const changePassword = vi.fn<(...a: unknown[]) => Promise<string>>(async () => "changed");
@@ -35,7 +45,7 @@ vi.mock("@/lib/auth/account", () => ({
   renameAccount: (...a: unknown[]) => renameAccount(...a),
 }));
 
-const { GET, POST } = await import("./route");
+const { DELETE, GET, POST } = await import("./route");
 
 const post = (body: Record<string, unknown>, ip = "1.1.1.1") =>
   POST(
@@ -267,5 +277,43 @@ describe("GET /api/account when signed out", () => {
       account: null,
       auth0: false,
     });
+  });
+});
+
+describe("DELETE /api/account?sessionId= (remove one recent practice)", () => {
+  const sam = { id: "user-sam", username: "sam" };
+  const remove = (sessionId: string, header = true) =>
+    DELETE(
+      new Request(`http://localhost/api/account?sessionId=${sessionId}`, {
+        method: "DELETE",
+        headers: header ? { "x-clueless-account": "1" } : {},
+      }),
+    );
+  beforeEach(() => {
+    txLog.length = 0;
+  });
+
+  it("needs the account header and a valid id", async () => {
+    expect((await remove("sess-mine", false)).status).toBe(400);
+    expect((await remove("not%20valid!")).status).toBe(400);
+  });
+
+  it("needs a signed-in account", async () => {
+    accountFor.mockResolvedValueOnce(null);
+    expect((await remove("sess-mine")).status).toBe(401);
+  });
+
+  it("won't touch a session that isn't yours", async () => {
+    accountFor.mockResolvedValueOnce(sam);
+    expect((await remove("sess-other")).status).toBe(404);
+    expect(txLog).toEqual(["BEGIN", "DELETE FROM sessions", "ROLLBACK"]);
+  });
+
+  it("removes your session and its teach events in one transaction", async () => {
+    accountFor.mockResolvedValueOnce(sam);
+    const res = await remove("sess-mine");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(txLog).toEqual(["BEGIN", "DELETE FROM sessions", "DELETE FROM teach_events", "COMMIT"]);
   });
 });

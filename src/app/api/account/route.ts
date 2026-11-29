@@ -5,6 +5,7 @@
 
 /** Serve signed-in account details and account management actions. */
 import { hasTaAccess } from "@/lib/teaching/reviews";
+import { isValidId } from "@/lib/db/validate";
 import { apiError } from "@/shared/api-error";
 import { NextResponse } from "next/server";
 import {
@@ -61,6 +62,47 @@ export async function GET(request: Request) {
   } catch (err) {
     logFailure("GET /api/account", err);
     return apiError("Accounts are temporarily unavailable.", 503);
+  }
+}
+
+/**
+ * DELETE /api/account?sessionId= → remove one practice from your "Recent practice": the session and
+ * its teach events go (traces and TA reviews follow by cascade), so its points leave the leaderboard
+ * too. Only your own sessions can be removed, and it needs the x-clueless-account header so another
+ * site can't trigger it. The lecture itself is shared content and stays.
+ */
+export async function DELETE(request: Request) {
+  const sessionId = new URL(request.url).searchParams.get("sessionId");
+  if (request.headers.get("x-clueless-account") !== "1" || !sessionId || !isValidId(sessionId)) {
+    return apiError("Invalid request.", 400);
+  }
+  try {
+    const account = await accountFor(request);
+    if (!account) return apiError("Sign in to manage your practice.", 401);
+    const client = await accountPool().connect();
+    try {
+      await client.query("BEGIN");
+      // Delete the session first, scoped to this account: if it isn't theirs, nothing else is touched.
+      const removed = await client.query("DELETE FROM sessions WHERE session_id = $1 AND user_id = $2", [
+        sessionId,
+        account.id,
+      ]);
+      if (!removed.rowCount) {
+        await client.query("ROLLBACK");
+        return apiError("That practice isn't in your history.", 404);
+      }
+      await client.query("DELETE FROM teach_events WHERE session_id = $1 AND user_id = $2", [sessionId, account.id]);
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+    return json({ ok: true });
+  } catch (err) {
+    logFailure("DELETE /api/account", err);
+    return apiError("Couldn't remove it just now. Try again in a minute.", 503);
   }
 }
 

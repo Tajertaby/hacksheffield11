@@ -16,6 +16,7 @@ export default function SignInPage() {
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [removing, setRemoving] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     const auth0Problem = new URLSearchParams(window.location.search).get("auth0");
@@ -74,6 +75,28 @@ export default function SignInPage() {
       setError(err instanceof Error ? err.message : "Couldn’t reach the server.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  // Remove one practice from "Recent practice" (and its points), after the learner confirms.
+  async function removePractice(session: { id: string; title: string }) {
+    if (!window.confirm(`Remove this "${session.title}" practice from your history? Its points go too.`)) return;
+    setRemoving(session.id);
+    setError("");
+    try {
+      const response = await fetch(`/api/account?sessionId=${encodeURIComponent(session.id)}`, {
+        method: "DELETE",
+        headers: { "x-clueless-account": "1" },
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(result?.error?.message ?? "Couldn’t remove it.");
+      }
+      setView((v) => (v ? { ...v, history: v.history?.filter((s) => s.id !== session.id) } : v));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn’t reach the server.");
+    } finally {
+      setRemoving(null);
     }
   }
 
@@ -206,21 +229,31 @@ export default function SignInPage() {
           </h2>
           {view.history?.length ? (
             <ul className="card divide-y divide-zinc-200 dark:divide-zinc-800">
-              {view.history.map((s) => (
-                <li key={s.id}>
-                  <Link
-                    className="flex items-center justify-between gap-3 px-5 py-4 hover:bg-zinc-50 dark:hover:bg-zinc-800/60"
-                    href={`/report/${encodeURIComponent(s.id)}`}
-                  >
-                    <span className="font-medium">{s.title}</span>
-                    <span className="flex items-center gap-3 text-sm text-zinc-500">
-                      <time dateTime={s.date}>
-                        {new Date(s.date).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+              {view.history.map((s) => {
+                const day = new Date(s.date).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+                return (
+                  <li key={s.id} className="flex items-center">
+                    <Link
+                      className="flex min-w-0 flex-1 items-center justify-between gap-3 py-4 ps-5 pe-2 hover:bg-zinc-50/60"
+                      href={`/report/${encodeURIComponent(s.id)}`}
+                    >
+                      <span className="min-w-0 font-medium break-words">{s.title}</span>
+                      <time dateTime={s.date} className="shrink-0 text-sm text-zinc-500">
+                        {day}
                       </time>
-                    </span>
-                  </Link>
-                </li>
-              ))}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => void removePractice(s)}
+                      disabled={removing === s.id}
+                      aria-label={`Remove ${s.title} practice from ${day}`}
+                      className="btn btn-ghost me-2 min-h-11 shrink-0 px-3 text-sm hover:text-pen"
+                    >
+                      {removing === s.id ? "Removing…" : "Remove"}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p className="card p-5 text-sm text-zinc-600 dark:text-zinc-400">
