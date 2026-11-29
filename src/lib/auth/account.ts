@@ -136,9 +136,10 @@ export function usernameFrom(user: Auth0User) {
 /**
  * Signs in someone Auth0 has authenticated, and returns a Clueless login token. Finds their account
  * by Auth0 id; else links an existing account with the same email if Auth0 verified that email;
- * else creates an account (username from their email, no usable password).
+ * else creates an account (username from their email, no usable password). `created` says a new
+ * account was made, so someone who deleted theirs isn't misled into thinking it came back.
  */
-export async function signInWithAuth0(user: Auth0User): Promise<string> {
+export async function signInWithAuth0(user: Auth0User): Promise<{ token: string; created: boolean }> {
   const client = await accountPool().connect();
   const token = randomBytes(32).toString("hex");
   try {
@@ -154,6 +155,7 @@ export async function signInWithAuth0(user: Auth0User): Promise<string> {
         )
       ).rows[0]?.id;
     }
+    const created = !id;
     if (!id) {
       const salt = AUTH0_SALT_PREFIX + randomBytes(16).toString("hex");
       const hash = ((await derive(randomBytes(32).toString("hex"), salt, 64)) as Buffer).toString("hex");
@@ -185,7 +187,7 @@ export async function signInWithAuth0(user: Auth0User): Promise<string> {
     }
     await startLogin(client, id, token);
     await client.query("COMMIT");
-    return token;
+    return { token, created };
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;

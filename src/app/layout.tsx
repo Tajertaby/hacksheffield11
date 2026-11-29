@@ -1,7 +1,7 @@
 // Every page's frame: fonts, the header and footer, the offline banner, and the service worker that
 // makes saved lectures work without a connection.
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Atkinson_Hyperlegible_Next, Fraunces, Kalam } from "next/font/google";
 import "./globals.css";
@@ -21,11 +21,23 @@ const atkinson = Atkinson_Hyperlegible_Next({
 const kalam = Kalam({ variable: "--font-kalam", weight: ["400", "700"], subsets: ["latin"] });
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin", "latin-ext"], axes: ["opsz", "SOFT"] });
 
-/** Default title and description for every page. */
+const description = "Teach the lecture to a classmate who missed it.";
+
+/**
+ * Default title, description and link-preview tags for every page. metadataBase turns the preview
+ * image into a full URL, which sites need to fetch it; APP_BASE_URL is the public address when hosted.
+ */
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.APP_BASE_URL || "http://localhost:3000"),
   title: "Clueless",
-  description: "Teach the lecture to a classmate who missed it.",
+  description,
+  applicationName: "Clueless",
+  openGraph: { title: "Clueless", description, siteName: "Clueless", type: "website", locale: "en_GB" },
+  twitter: { card: "summary_large_image", title: "Clueless", description },
 };
+
+/** Matches the manifest, so the phone's status bar blends with the installed app. */
+export const viewport: Viewport = { themeColor: "#000000" };
 
 /** Wraps every page. The skip link lets keyboard users jump straight to the content. */
 export default function RootLayout({ children }: LayoutProps<"/">) {
