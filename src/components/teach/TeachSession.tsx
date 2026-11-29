@@ -603,7 +603,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   return (
     <div
       data-persona={voiceKey}
-      className={`teach-desk mx-auto flex h-[calc(100dvh-3.5rem)] w-full sm:px-3 ${slidesOpen ? "max-w-none gap-2" : "max-w-3xl justify-center md:max-w-[96rem] md:gap-6"}`}
+      className={`teach-desk mx-auto flex h-[calc(100dvh-var(--site-header,3.5rem))] w-full sm:px-3 ${slidesOpen ? "max-w-none gap-2" : "max-w-3xl justify-center md:max-w-[96rem] md:gap-6"}`}
     >
       {!slidesOpen && (
         <aside
@@ -622,9 +622,10 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
           )}
         </aside>
       )}
-      {/* The field notebook on the desk: a cream page with a wooden header plank. */}
+      {/* The field notebook on the desk: a cream page with a wooden header plank. If large text makes the
+          toolbar and controls taller than the screen, the whole page scrolls rather than hiding them. */}
       <div
-        className={`flex min-w-0 flex-col bg-white sm:my-3 sm:rounded-3xl sm:border sm:border-timber sm:shadow-[0_2px_0_#cdb68f,0_18px_36px_-20px_rgb(92_62_30/0.6)] ${slidesOpen ? "w-1/2 max-w-3xl shrink-0" : "w-full max-w-3xl"}`}
+        className={`@container flex min-h-0 min-w-0 flex-col overflow-y-auto bg-white sm:my-3 sm:rounded-3xl sm:border sm:border-timber sm:shadow-[0_2px_0_#cdb68f,0_18px_36px_-20px_rgb(92_62_30/0.6)] ${slidesOpen ? "w-1/2 max-w-3xl shrink-0" : "w-full max-w-3xl"}`}
       >
         <header className="wood border-0 border-b px-5 pt-4 pb-3 shadow-none sm:rounded-t-3xl sm:px-8 [@media(max-height:500px)]:pt-2 [@media(max-height:500px)]:pb-2">
           <div className="flex flex-col gap-2">
@@ -669,12 +670,13 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
                 <SessionSapling done={done.size} total={pack.concepts.length} />
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <div className="flex items-center gap-2 text-sm">
                 {MOCK && <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-800">mock</span>}
                 {offline && <span className="rounded bg-zinc-200 px-2 py-0.5 text-zinc-700">offline</span>}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              {/* Narrow (a phone, or large text): one row you can swipe, instead of a tall stack. */}
+              <div className="flex min-w-0 flex-wrap items-center gap-2 @max-[30rem]:w-full @max-[30rem]:flex-nowrap @max-[30rem]:overflow-x-auto @max-[30rem]:pb-1.5">
                 {showNotes && (
                   <button
                     type="button"
@@ -737,7 +739,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
         </header>
 
         <main
-          className="relative flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:last:rounded-b-3xl"
+          className="relative min-h-[45dvh] flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:last:rounded-b-3xl"
           style={{ backgroundColor: "var(--persona-wash)" }}
           aria-live="polite"
         >

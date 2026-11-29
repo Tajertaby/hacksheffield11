@@ -8,6 +8,7 @@ import CompactHeaderMenu from "./CompactHeaderMenu";
 import Logo from "./Logo";
 import NavLinks, { StaticNavLinks } from "./NavLinks";
 import UploadStatus from "./UploadStatus";
+import HeaderHeight from "./HeaderHeight";
 import ReadingPreferences from "@/components/settings/ReadingPreferences";
 import StreakBadge from "./StreakBadge";
 
@@ -18,13 +19,19 @@ import StreakBadge from "./StreakBadge";
  */
 export default function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-rule bg-white/85 backdrop-blur-md">
-      {/* Wraps onto a second row when the text-size slider makes the links too wide for one. */}
-      <div className="flex min-h-14 w-full flex-wrap items-center gap-1 px-5 sm:px-8 lg:gap-0 xl:gap-2">
+    <header className="@container sticky top-0 z-40 border-b border-rule bg-white/85 backdrop-blur-md">
+      {/* A size container: the full links show only while they fit at the current text size (container
+          queries measure rem at the reader's chosen size, unlike screen breakpoints), else the Menu.
+          Wrapping stays as a last resort, and HeaderHeight tells full-height pages how tall it is. */}
+      <HeaderHeight />
+      <div className="flex min-h-14 w-full flex-wrap items-center gap-1 px-5 sm:px-8 @min-[72rem]:gap-0 @min-[80rem]:gap-2">
         <Link href="/" aria-label="Clueless home" className="flex min-h-11 shrink-0 items-center">
           <Logo />
         </Link>
-        <nav aria-label="Main" className="hidden min-w-0 flex-wrap items-center gap-0 lg:flex xl:gap-1">
+        <nav
+          aria-label="Main"
+          className="hidden min-w-0 flex-wrap items-center gap-0 @min-[72rem]:flex @min-[80rem]:gap-1"
+        >
           <Suspense fallback={<StaticNavLinks />}>
             <NavLinks />
           </Suspense>
@@ -35,11 +42,11 @@ export default function SiteHeader() {
             <UploadStatus />
           </Suspense>
         </div>
-        {/* Pushes the account controls right on desktop; on phones it sits beside the menu as before. */}
-        <div className="flex shrink-0 items-center lg:ml-auto">
+        {/* Pushes the account controls (or the Menu) to the right. */}
+        <div className="ml-auto flex shrink-0 items-center">
           <StreakBadge />
         </div>
-        <div className="hidden shrink-0 items-center gap-0 lg:flex xl:gap-1">
+        <div className="hidden shrink-0 items-center gap-0 @min-[72rem]:flex @min-[80rem]:gap-1">
           <ReadingPreferences />
           <AccountMenu />
         </div>

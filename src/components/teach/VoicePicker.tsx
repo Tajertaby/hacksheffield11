@@ -61,6 +61,15 @@ export function VoiceSelect() {
   const selected = useVoicePref();
   const voice = getVoice(selected);
   const menu = useRef<HTMLDetailsElement>(null);
+  // Where to draw the list: fixed to the screen under the button, so a scrolling toolbar can't clip it.
+  const [spot, setSpot] = useState<{ top: number; left: number } | null>(null);
+  function place() {
+    const button = menu.current?.querySelector("summary")?.getBoundingClientRect();
+    if (!button) return;
+    const half = 120; // roughly half the list's width: keep it inside the screen edges
+    const centre = button.left + button.width / 2;
+    setSpot({ top: button.bottom + 8, left: Math.min(Math.max(centre, half + 8), window.innerWidth - half - 8) });
+  }
 
   useEffect(() => {
     const close = (event: Event) => {
@@ -83,7 +92,7 @@ export function VoiceSelect() {
   }, []);
 
   return (
-    <details ref={menu} className="relative">
+    <details ref={menu} className="relative" onToggle={(e) => e.currentTarget.open && place()}>
       <summary
         aria-label={`Clueless voice: ${voice.name}`}
         className="btn btn-secondary h-10 min-h-10 w-full cursor-pointer list-none gap-2 px-3 py-1.5 text-sm whitespace-nowrap xl:w-auto [&::-webkit-details-marker]:hidden"
@@ -103,7 +112,8 @@ export function VoiceSelect() {
       <div
         role="group"
         aria-label="Choose Clueless voice"
-        className="card absolute top-full left-1/2 z-50 mt-2 flex max-h-[min(70dvh,24rem)] w-max -translate-x-1/2 flex-col gap-1 overflow-y-auto overscroll-contain p-2"
+        style={spot ? { top: spot.top, left: spot.left } : undefined}
+        className="card fixed z-50 flex max-h-[min(70dvh,24rem)] w-max -translate-x-1/2 flex-col gap-1 overflow-y-auto overscroll-contain p-2"
       >
         {VOICES.map((v) => (
           <button

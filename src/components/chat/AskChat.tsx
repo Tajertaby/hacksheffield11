@@ -305,7 +305,7 @@ export default function AskChat() {
   );
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-6xl">
+    <div className="mx-auto flex h-[calc(100dvh-var(--site-header,3.5rem))] w-full max-w-6xl">
       <aside className="hidden w-72 shrink-0 flex-col border-r border-rule p-5 lg:flex">{list}</aside>
 
       {listOpen && (
