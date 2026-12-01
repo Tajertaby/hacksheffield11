@@ -29,6 +29,7 @@ import { earcon, isRepeatCommand, isTutorHelpCommand, primeAudio, useWakeLock } 
 import { practiceDone } from "@/lib/client/tree";
 import { useOnline } from "@/lib/client/useOnline";
 import { useSpeechRecognition } from "@/lib/client/useSpeechRecognition";
+import { isVisualRequest } from "@/lib/visual/plan";
 
 import PocketView, { type PocketState } from "./PocketView";
 import SpeakerIcon from "./SpeakerIcon";
@@ -67,6 +68,8 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   const [awaitingReview, setAwaitingReview] = useState(false);
   const [tutoring, setTutoring] = useState<"spoken" | "button" | null>(null);
   const [tutorFeedback, setTutorFeedback] = useState("");
+  // The tutor opens straight into the visual explanation when the student asked to see the idea.
+  const [tutorVisual, setTutorVisual] = useState(false);
   const [phase, setPhase] = useState<Phase>("loading");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [userId, setUserId] = useState("");
@@ -277,6 +280,13 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
   async function submit(raw: string) {
     const text = raw.trim();
     if (!text || !pack || tutoring || !conceptId || !canTalk) return;
+    // "Can you show me?" isn't an explanation to grade: open the visual explanation of this idea.
+    // Not in pocket mode, where the screen is meant to stay dark.
+    if (!pocketRef.current && !awaitingReview && isVisualRequest(text)) {
+      setDraft("");
+      openTutor("button", true);
+      return;
+    }
     stopSpeaking();
     const turn = ++turnRef.current;
 
@@ -480,8 +490,9 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
     />
   );
 
-  function openTutor(source: "spoken" | "button") {
+  function openTutor(source: "spoken" | "button", visual = false) {
     ++turnRef.current;
+    setTutorVisual(visual);
     stopSpeaking();
     if (stt.listening) void stt.stop();
     setPhase("your_turn");
@@ -506,6 +517,7 @@ export default function TeachSession({ lectureId }: { lectureId: string }) {
         pocket={pocket}
         cloudAvailable={cloudAvailable}
         spoken={tutoring === "spoken"}
+        startVisual={tutorVisual}
         readAloud={voiceOn}
         onPocket={setPocketMode}
         onReturn={async (feedback) => {
